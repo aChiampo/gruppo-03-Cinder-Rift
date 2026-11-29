@@ -1,6 +1,8 @@
 # Gioco di carte collezionabili digitale
 
-Rinumerazione F03 del **2026-11-27**: pacchetti e slot diventano V13/V14; V12 è riservata all’altra PR e non è inclusa in questo branch. Gli undici script correnti sono V1–V8, V11 e V13–V14. [Compatibilità, ordine di integrazione e limiti](docs/BackEnd/acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
+Rinumerazione F03 del **2026-11-27**: pacchetti e slot diventano V13/V14; V12 è riservata all’altra PR e non è inclusa in questo branch. Con i seed CR02 e F03, la catena corrente comprende V1–V8, V11 e V13–V16 (13 script). [Compatibilità, ordine di integrazione e limiti](docs/BackEnd/acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
+
+Aggiornamento F03/F04/D03 del **2026-11-29**, su richiesta dell’utente: V15 importa 30 carte CR02 adattate allo schema database, portando il catalogo a 60 carte; V16 inserisce pacchetti standard CR01 e CR02 acquistabili a 100 Scaglie e relativi slot. La compilazione dei sorgenti backend e test è riuscita con l’esecuzione dei test saltata; le verifiche Flyway su PostgreSQL non sono state eseguite perché questa sessione non dispone di PostgreSQL o Docker. Dettagli nel [contratto F03](docs/BackEnd/acquisto-pacchetti.md).
 
 Verifica finale acquisto F03 del **2026-11-27**: **412 test backend superati**, zero fallimenti/errori/casi saltati, e JAR prodotto con JDK 21.0.11 e PostgreSQL 18.6 isolato. Incluse 49 prove di acquisto e 5 del lettore prenotazioni condiviso. Nessuna migrazione o modifica al database applicativo; frontend e flussi F06 esclusi. [Comando, copertura e limiti](springboot_app/app/README.md#verifica-acquisto-f03-del-2026-11-27).
 

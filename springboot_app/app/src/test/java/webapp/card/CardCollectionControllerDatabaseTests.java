@@ -83,6 +83,41 @@ class CardCollectionControllerDatabaseTests {
     }
 
     @Test
+    void showsBothSeededExpansionsAndTheirCardProfiles() throws Exception {
+        for (String expansion : new String[]{"CR01", "CR02"}) {
+            mvc.perform(get("/api/cards")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                            .param("expansion", expansion)
+                            .param("size", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(30));
+        }
+
+        String catalog = mvc.perform(get("/api/cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .param("expansion", "CR02")
+                        .param("size", "100"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode items = objectMapper.readTree(catalog).path("items");
+        JsonNode shadowVeil = null;
+        for (JsonNode item : items) {
+            if (item.path("name").asText().equals("Velo di Ombra")) {
+                shadowVeil = item;
+                break;
+            }
+        }
+        assertThat(shadowVeil).isNotNull();
+        assertThat(shadowVeil.path("rarity").isNull()).isTrue();
+
+        String profile = mvc.perform(get("/api/cards/{cardId}", shadowVeil.path("id").asInt())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(profile).path("rarity").isNull()).isTrue();
+    }
+
+    @Test
     void appliesCatalogFiltersAndStablePagination() throws Exception {
         mvc.perform(get("/api/cards")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))

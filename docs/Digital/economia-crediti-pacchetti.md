@@ -1,13 +1,13 @@
 # Economia delle risorse e dei pacchetti
 
-Decisione dell’utente del **2026-11-27**: gli hold monetari F06 riservano Scaglie e non sono spendibili nell’acquisto. [Acquisto F03 implementato](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) con addebito e pacchetti chiusi atomici, senza cronologia acquisti o deduplicazione. Prezzi e seed commerciale restano da definire; non sono introdotte nuove regole di assegnazione o conversione delle risorse.
+Decisione dell’utente del **2026-11-27**: gli hold monetari F06 riservano Scaglie e non sono spendibili nell’acquisto. Aggiornamento del **2026-11-29**: i pacchetti standard CR01/CR02 costano 100 Scaglie; le distribuzioni per rarità sono quelle riportate nel [contratto F03](../BackEnd/acquisto-pacchetti.md). Restano da definire prezzi e configurazioni di eventuali altri prodotti, senza nuove regole di assegnazione o conversione delle risorse.
 
-Aggiornamento F03 del **2026-11-26**, su decisione dell’utente: la cancellazione amministrativa di un pacchetto rimborsa le quantità ancora possedute in Scaglie (`cobalt_shards`) al `pack_price` corrente. Il prezzo originario non è registrato. Disabilitare l’acquisizione conserva il possesso; PUT e DELETE eliminano i progressi mercy relativi. [Contratto e limiti](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Restano configurabili distribuzioni per rarità e disponibilità, senza nuovi prezzi commerciali o regole di apertura; gli acquisti usano Scaglie e i prezzi del seed restano in definizione.
+Aggiornamento F03 del **2026-11-26**, su decisione dell’utente: la cancellazione amministrativa di un pacchetto rimborsa le quantità ancora possedute in Scaglie (`cobalt_shards`) al `pack_price` corrente. Il prezzo originario non è registrato. Disabilitare l’acquisizione conserva il possesso; PUT e DELETE eliminano i progressi mercy relativi. [Contratto e limiti](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Restano configurabili distribuzioni per rarità e disponibilità dei futuri pacchetti; i seed standard attuali sono definiti il 2026-11-29.
 
 ID: D03 · Perimetro: confermato; specifica sintetica.
 Implementazione: non iniziata. Responsabile: DA DEFINIRE (Digital Strategist).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-27**, confermata dall’utente la corrispondenza degli hold monetari F06 con le Scaglie e l’acquisto senza cronologia o deduplicazione. Rimborso amministrativo al prezzo corrente e accredito delle carte al solo possesso confermati il 2026-11-26; percentuali artwork del 2026-11-24 e terminologia economica del 2026-11-09 invariate. Verifiche dei materiali Digital: non eseguite.
+Ultimo aggiornamento significativo: **2026-11-29**, l’utente ha definito prezzo e probabilità dei pacchetti standard seedati. Le altre decisioni elencate sotto restano invariate. Verifiche dei materiali Digital: non eseguite.
 
 ## Obiettivo e decisioni note
 
@@ -50,7 +50,7 @@ Con soglia dieci e rarità minima epica, la decima apertura senza una precedente
 
 - Modalità di assegnazione delle Scaglie, acquisto dei Nuclei Rift e recupero dei Rotami dai doppioni.
 - Acquisti F03 in Scaglie confermati; conversioni e trasferibilità restano da definire. Nessuna equivalenza fra risorse.
-- Offerte di pacchetti, prezzi, quantità per rarità e ipotesi economiche. Nessun limite commerciale di possesso; i limiti tecnici seguono F03.
+- Prezzi e distribuzioni dei pacchetti standard CR01/CR02 definiti per i seed; le offerte future e le ipotesi economiche restano da definire. Nessun limite commerciale di possesso; i limiti tecnici seguono F03.
 - Costi e sostenibilità coerenti con gli obiettivi della traccia.
 - Valori iniziali di soglia e rarità per ciascun pacchetto. Sostituzione dell’ultimo slot e cancellazione dei progressi dopo PUT sono confermate.
 

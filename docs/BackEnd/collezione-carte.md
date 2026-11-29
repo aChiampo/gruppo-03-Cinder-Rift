@@ -2,7 +2,7 @@
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: 2026-11-27, riscrittura approvata dello schema V3 e del seed V5 con ID generati e arti definitive, rimozione dei tre campi carta e delle migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+Ultimo aggiornamento significativo: **2026-11-29**, aggiunta della seconda serie CR02 tramite V15 con 30 carte e ID generati; il catalogo contiene 60 carte. Il contratto HTTP resta invariato. I sorgenti backend e test sono stati compilati con `-DskipTests`; verifica API e database CR02 non eseguita perché PostgreSQL non è disponibile in questa sessione. La revisione V3/V5 del 2026-11-27 ha rimosso i tre campi carta e le migrazioni V9/V10. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
 
 ## Obiettivo e decisioni note
 
@@ -51,6 +51,8 @@ Gli intervalli devono avere limiti non negativi e il minimo non può superare il
 La riscrittura delle migrazioni del **2026-11-27** non cambia richieste o risposte HTTP. I campi rimossi `cards.code`, `transfer_and_discard` e `duration` non facevano parte dei payload; `flavor_text` resta nel database e non è esposto. Le proprietà `code` nei riferimenti di tipo, fazione, rarità ed espansione restano valide: appartengono ai relativi cataloghi, non a `cards`.
 
 Ogni elemento contiene `id`, `name`, `faction`, `rarity`, `energyCost`, `attack`, `defense`, `power`, `type`, `expansion` e `artworks`. Un riferimento ha `id`, `code` e `name`; statistiche e riferimenti opzionali possono essere `null`. Ogni elemento di `artworks` contiene `cardArtId`, `artCode` e `imageUrl`, che può essere `null`. `artCode` ammette soltanto `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, vincolati da V13; V5 crea già `STANDARD`. Showcase e livelli di effetti speciali sono esclusi. [Tipi e probabilità F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork).
+
+Dal **2026-11-29**, V15 aggiunge l’espansione `CR02` con 30 carte oltre alle 30 `CR01`; il payload e la paginazione non cambiano. Gli equipaggiamenti CR02 sono associati a `NEUTRAL` per renderli eleggibili ai filtri di estrazione; la rarità non approvata di `Velo di Ombra` resta `null`, quindi non è trattata come leggendaria. Il campo `lore` del JSON sorgente confluisce in `cards.description`; `flavor` in `flavor_text`. Campi UI (`id`, `order`, `accent`, `duration`, ritagli) e bozze `effect` non fanno parte del seed persistito.
 
 Esempio illustrativo:
 
