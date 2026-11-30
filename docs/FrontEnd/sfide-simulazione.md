@@ -8,7 +8,7 @@ Ultimo aggiornamento significativo: **2026-11-27**, flussi client documentati in
 
 Per endpoint, header, payload, codici di errore e vincoli temporali usare esclusivamente [API delle battaglie PvE](../BackEnd/app-battaglie-api.md). `BattleScreen` e `battleService` chiamano l'endpoint applicativo con la sessione F01; questa pagina descrive soltanto il client. Orchestrazione, validazione, pulizia del resoconto, lock e recupero sono definiti in [App battaglie](../BackEnd/app-battaglie.md).
 
-La schermata carica i mazzi dell'utente, richiede lo stage, mostra l'attesa e impedisce un nuovo avvio dalla stessa schermata. Al successo apre `BattleResultScreen`; il report è navigabile e riproducibile localmente, ma si perde al ricaricamento o all'uscita. Questo risultato in memoria non è lo storico F08.
+La schermata carica i mazzi dell'utente, richiede lo stage, mostra l'attesa e impedisce un nuovo avvio dalla stessa schermata. Al successo apre `BattleResultScreen`; il report mostrato è navigabile e riproducibile localmente, ma la schermata non consulta lo storico F08. Il backend conserva l'esito PvE e attribuisce il premio; la lettura dello storico resta separata e il client non ha ancora un flusso F08.
 
 ## Flusso client PvP da implementare
 
@@ -38,9 +38,9 @@ Il polling è HTTP; il backend non dichiara un intervallo o una strategia di bac
 
 ## Report e storico
 
-Il report PvP è contenuto in `battle` ed è una voce F08 con `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt` (oltre all'ID). Ranked e Friendly persistono; `rankingDelta` è fisso a `0`, senza Elo, classifica o ricompense.
+Il report PvP è contenuto in `battle` ed è una voce F08 con `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt` (oltre all'ID). Per Ranked l'oggetto include anche `rewards`; per Friendly la proprietà è assente e non vengono accreditate Scaglie. `rankingDelta` è fisso a `0`, senza Elo o classifica.
 
-Il client F08 resta da implementare. L'API `GET /api/battles/history` restituisce un array per l'utente autenticato, con filtro facoltativo `mode` e senza paginazione; il contratto canonico è in [Storico F08](../BackEnd/storico-partite.md). Le simulazioni PvE non vengono salvate in questo storico.
+Il client F08 resta da implementare. L'API `GET /api/battles/history` restituisce un array per l'utente autenticato, con filtro facoltativo `mode` e senza paginazione; il contratto canonico è in [Storico F08](../BackEnd/storico-partite.md). Il backend include anche i record PvE con `rewards`; il risultato React corrente non mostra ancora lo storico persistito né `shardsAwarded`.
 
 ## Risultato PvE della sessione
 

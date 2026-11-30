@@ -2,7 +2,7 @@
 
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
 Implementazione: backend disponibile nel branch `feature/f01-accesso-utenti`; integrazione FrontEnd da avviare. Responsabile: DA DEFINIRE.
-Ultimo aggiornamento significativo: **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 resta da implementare. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
+Ultimo aggiornamento significativo: **2026-11-30**, cleanup del ledger premi F07/F08 nella transazione F01; il cleanup degli scambi F06 resta da implementare. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-autenticazione-e-autorizzazione).
 
 ## Riepilogo API
@@ -313,14 +313,14 @@ Gli errori MVC usano `application/problem+json` con i campi standard `type`, `ti
 
 ## Cancellazione account
 
-Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-11-22** il servizio elimina anche tutte le amicizie del destinatario nella stessa transazione. Il cleanup degli scambi F06 resta da implementare: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
+Le operazioni seguenti descrivono il comportamento F01 implementato. Il servizio elimina le amicizie e le righe `battle_rewards` del destinatario nella stessa transazione del soft delete. Il cleanup degli scambi F06 resta da implementare: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
 
 `DELETE /api/auth/users/{userId}` non ha body e richiede `Authorization: Bearer <accessToken>`, cookie `__Host-cinder-csrf` e header `X-XSRF-TOKEN`. L’ID deve essere un intero positivo nel dominio Java `int`.
 
 - `USER` può cancellare soltanto il proprio account. Un altro ID restituisce `403` prima della ricerca del destinatario, anche se inesistente.
 - `ADMIN` può cancellare qualsiasi account, inclusi altri amministratori o account con ruolo non ammesso all’accesso. Un ID inesistente restituisce `404`; ripetere la cancellazione di un destinatario già cancellato restituisce `204`.
-- Il servizio blocca chiamante e destinatario in ordine crescente di ID, ricontrolla ruolo e stato del chiamante, poi revoca tutte le sessioni del destinatario, elimina tutti i suoi token di recupero e imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
-- Le righe utente, inventario, collezione e mazzi sono conservate; non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
+- Il servizio blocca chiamante e destinatario in ordine crescente di ID, ricontrolla ruolo e stato del chiamante, poi revoca tutte le sessioni, elimina i token di recupero, amicizie e premi del destinatario e imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
+- Le righe utente, inventario, collezione, mazzi e storico battaglie sono conservate; il ledger `battle_rewards` del destinatario viene eliminato esplicitamente perché `is_deleted` non attiva le FK. Non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
 - Il successo restituisce `204` senza body. Se il destinatario è il chiamante, scade anche `__Host-cinder-refresh`; il client elimina il JWT in memoria e torna all’accesso. Cancellare un altro account non cambia il cookie del chiamante.
 - ID malformato o non positivo: `400`; Bearer assente o non valido, con CSRF valido: `401`; CSRF mancante/non valido o permesso insufficiente: `403`. Il filtro CSRF precede l’autorizzazione e può quindi restituire `403` anche senza Bearer.
 
@@ -328,7 +328,7 @@ Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-
 
 ### Integrazione prevista con F13 e F06
 
-Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il solo cleanup amicizie F13; scambi F06 ancora da implementare.
+Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il cleanup amicizie F13 e il **2026-11-30** per il ledger premi F07/F08; scambi F06 ancora da implementare.
 
 - La cancellazione logica deve eliminare tutte le richieste `pending` e le amicizie `accepted` che coinvolgono il destinatario, da entrambi i lati della coppia, secondo [F13](amicizie.md#cancellazione-degli-account-e-notifiche). Impostare `is_deleted` non attiva le cascate delle FK.
 - Gli scambi aperti pubblici e privati devono essere ripuliti, con rilascio degli hold di entrambi i partecipanti; gli scambi completati e il loro storico si conservano. Se il destinatario è il rispondente a un annuncio pubblico altrui ancora valido, il cleanup segue il rifiuto: originale ripubblicato con offerte e scadenza iniziali, senza hold. Se è già scaduto, nessuna ripubblicazione. Casi e responsabilità sono definiti in [F06](scambi-mercato.md#amicizie-e-cancellazione-degli-account).

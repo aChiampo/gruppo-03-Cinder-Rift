@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,6 +51,7 @@ class BattleFlowDatabaseTests {
     private static volatile boolean block;
     private static volatile int engineStatus;
     private static volatile String engineBody;
+    private static volatile String engineOutcome;
     private static final ExecutorService HTTP_WORKERS = Executors.newVirtualThreadPerTaskExecutor();
     private static final HttpServer ENGINE = startEngine();
 
@@ -85,8 +87,13 @@ class BattleFlowDatabaseTests {
                     if (block) release.await(15, TimeUnit.SECONDS);
                     ObjectNode result = JSON.createObjectNode();
                     result.put("stageId", "stage_01").put("stageNumber", 1).put("stageTitle", "Tutorial: title")
-                            .put("enemyName", "Bot").put("outcome", "VICTORY")
-                            .put("winner", request.get("challenger").get("displayName").stringValue());
+                            .put("enemyName", "Bot").put("outcome", engineOutcome)
+                            .put("winner", switch (engineOutcome) {
+                                case "VICTORY" -> request.get("challenger").get("displayName").stringValue();
+                                case "DEFEAT" -> "Bot";
+                                case "DRAW" -> "NONE";
+                                default -> throw new IllegalStateException("Unexpected test outcome");
+                            });
                     result.set("challenger", request.get("challenger"));
                     result.putArray("tutorialHints").add("hint");
                     result.putArray("battleLog").add("hint").add("  combat\nline  ").add("[EFFECT] event").add("hint");
@@ -111,6 +118,7 @@ class BattleFlowDatabaseTests {
         block = false;
         engineStatus = 200;
         engineBody = null;
+        engineOutcome = "VICTORY";
         CALLS.set(0);
         SNAPSHOT.set(null);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
@@ -170,6 +178,7 @@ class BattleFlowDatabaseTests {
         MvcResult response = finish(send());
         assertThat(response.getResponse().getStatus()).isEqualTo(200);
         JsonNode result = JSON.readTree(response.getResponse().getContentAsString());
+        assertThat(result.get("shardsAwarded").intValue()).isEqualTo(35);
         assertThat(result.has("tutorialHints")).isFalse();
         assertThat(result.get("battleLog").get(0).stringValue()).isEqualTo("  combat\nline  ");
         assertThat(result.get("battleLog").get(2).stringValue()).isEqualTo("hint");
@@ -181,7 +190,55 @@ class BattleFlowDatabaseTests {
         assertThat(entries.get(0).get("cardId").isIntegralNumber()).isTrue();
         assertThat(entries.get(0).get("faction").stringValue()).isEqualTo("CYBORG");
         assertThat(entries.get(0).get("effects").get(0).get("code").stringValue()).isEqualTo("STARTING_DEFENSE_MODIFIER");
+        int historyId = jdbc.sql("""
+                SELECT id FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user ORDER BY id DESC LIMIT 1
+                """).param("user", owner.user().id()).query(Integer.class).single();
+        assertThat(jdbc.sql("SELECT ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :id")
+                .param("id", historyId).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(35);
+        JsonNode history = JSON.readTree(mvc.perform(get("/api/battles/history?mode=PVE")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(history.get(0).get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
         try (var next = guards.acquire(owner.user().id(), BattleBudget.start(Clock.systemUTC()))) { assertThat(next).isNotNull(); }
+    }
+
+    @Test
+    void everyCompletedPveRequestPersistsAndCreditsASeparateBattle() throws Exception {
+        JsonNode first = JSON.readTree(finish(send()).getResponse().getContentAsString());
+        JsonNode second = JSON.readTree(finish(send()).getResponse().getContentAsString());
+        assertThat(first.get("shardsAwarded").intValue()).isEqualTo(35);
+        assertThat(second.get("shardsAwarded").intValue()).isEqualTo(35);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user
+                """).param("user", owner.user().id()).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM battle_rewards r JOIN battle_history h ON h.id = r.battle_history_id
+                WHERE h.mode = 'PVE' AND h.player_a_id = :user
+                """).param("user", owner.user().id()).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(70);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DEFEAT,10", "DRAW,10"})
+    void awardsPveLossesAndDraws(String outcome, int expectedAmount) throws Exception {
+        engineOutcome = outcome;
+        JsonNode result = JSON.readTree(finish(send()).getResponse().getContentAsString());
+        assertThat(result.get("outcome").stringValue()).isEqualTo(outcome);
+        assertThat(result.get("shardsAwarded").intValue()).isEqualTo(expectedAmount);
+        assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(expectedAmount);
+        assertThat(jdbc.sql("SELECT outcome FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
+                .param("user", owner.user().id()).query(String.class).single()).isEqualTo(outcome);
+        Integer winnerId = jdbc.sql("""
+                SELECT winner_id FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user
+                """).param("user", owner.user().id()).query(Integer.class).optional().orElse(null);
+        if ("VICTORY".equals(outcome)) assertThat(winnerId).isEqualTo(owner.user().id());
+        else assertThat(winnerId).isNull();
     }
 
     @ParameterizedTest
@@ -275,6 +332,10 @@ class BattleFlowDatabaseTests {
         assertThat(result.getResponse().getStatus()).isEqualTo(504);
         assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isLessThan(10000);
         try (var next = guards.acquire(owner.user().id(), BattleBudget.start(Clock.systemUTC()))) { assertThat(next).isNotNull(); }
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
+                .param("user", owner.user().id()).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isZero();
         assertThat(CALLS.get()).isEqualTo(1);
     }
 
@@ -305,6 +366,10 @@ class BattleFlowDatabaseTests {
         assertThat(inactive.getResponse().getStatus()).isEqualTo(409);
         assertThat(JSON.readTree(inactive.getResponse().getContentAsString()).get("eventCode").stringValue())
                 .isEqualTo("BLOOD_MOON");
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
+                .param("user", owner.user().id()).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isZero();
     }
 
     @Test
