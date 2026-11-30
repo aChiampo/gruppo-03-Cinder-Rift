@@ -24,6 +24,7 @@ export default function App() {
   const [page, setPage] = useState("home");
   const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
   const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
+  const [showLanding, setShowLanding] = useState(true); // true all'avvio: prima si vede la landing
   const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
   const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
   const [message, toast] = useToast();
@@ -58,6 +59,7 @@ export default function App() {
       setPageParams(null);
       setBattle(null);
       setAuthMode("login"); // dopo un logout si torna all'accesso, non alla registrazione
+      setShowLanding(true); // dopo un logout si torna alla landing
     }
   }, [user]);
 
@@ -69,8 +71,24 @@ export default function App() {
       </div>
     );
 
-  // La prima schermata è il login: dopo l'accesso (user valorizzato) si vede la Home
-  if (!user) return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />;
+  // Utente non autenticato: prima la landing, poi il login/registrazione
+  if (!user) {
+    if (showLanding) {
+      return (
+        <LandingScreen
+          onLogin={() => {
+            setAuthMode("login");
+            setShowLanding(false);
+          }}
+          onRegister={() => {
+            setAuthMode("register");
+            setShowLanding(false);
+          }}
+        />
+      );
+    }
+    return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />;
+  }
 
   // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
   const navPage = { campagna: "home", "risultato-battaglia": "home", catalogo: "collezione" }[page] ?? page;
