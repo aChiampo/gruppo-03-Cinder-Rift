@@ -1,6 +1,8 @@
 # Area BackEnd
 
-Schema F06 implementato il **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Servizi, endpoint, regolamento e integrazioni cleanup/catalogo restano da implementare; le quindici rotte F06 restano `Planned`. Database applicativo non modificato. [Migrazione, coordinamento e limiti](scambi-mercato.md#migrazione-f06-v18).
+Query F06 implementate il **2026-11-30** su `feature/trades`: nove GET per annunci, trattative, storico, carte scambiabili e disponibilità del principal; DTO canonici, Bearer USER/ADMIN, visibilità, filtri e paginazione. Scadenze e hold verificati senza worker; nessun dato privato altrui esposto. Sei mutazioni, lifecycle, regolamento, cleanup F06 e frontend restano da implementare; nessun seed di scambi. [Implementazione e verifica mirata](scambi-mercato.md#query-f06-del-2026-11-30).
+
+Schema F06 implementato il **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Servizi, endpoint, regolamento e integrazioni cleanup/catalogo restano da implementare; le quindici rotte F06 erano allora `Planned`. Database applicativo non modificato. [Migrazione, coordinamento e limiti](scambi-mercato.md#migrazione-f06-v18).
 
 Pianificazione precedente F06 del **2026-11-30**, su decisione dell’utente: lock minimi non attendenti, cleanup account con eliminazione degli annunci aperti coinvolti senza ripubblicazione e storico completato conservato. Riservata **V18**, nome previsto `V18__create_f06_trades_schema.sql`; file non creato o applicato. Versioni intermedie lasciate ai branch dei colleghi, da integrare prima di verificare la catena combinata. Messaggi e FrontEnd rinviati. [Contratto corrente](scambi-mercato.md).
 

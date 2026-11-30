@@ -1,7 +1,7 @@
 # Scambi e marketplace
 
 ID: **F06**. Perimetro: confermato, scambi pubblici e privati di carte e token.
-Specifica: **in approfondimento**. Implementazione: **schema V18, guard e lock comuni, lettore/validatore di prenotazioni monetarie e carte e addebito ordinario disponibili; lifecycle, endpoint e flussi del mercato non implementati**.
+Specifica: **in approfondimento**. Implementazione: **schema V18, guard e lock comuni, validazioni delle prenotazioni, addebito ordinario e nove rotte GET disponibili; lifecycle, sei rotte di mutazione, regolamento e cleanup F06 non implementati**.
 Responsabile: **DA DEFINIRE (Software Developer)**.
 Ultimo aggiornamento significativo: **2026-11-30**, su decisione dell’utente cleanup account senza ripubblicazione, storico conservato, configurazione lock minima e schema V18 implementato su richiesta dell’utente; messaggi e FrontEnd rinviati. Le carte prenotate restano giocabili e l’aggiornamento della scambiabilità è assunto come dipendenza della collezione; contratti HTTP, limiti e filtri definiti su delega, retry/deduplicazione/recovery esclusi. Guard catalogo e coordinamento dei lock dei servizi esistenti implementati in questa attività; regolamento dedicato, cleanup account atomico F06 e controllo catalogo restrittivo restano da implementare. Le copie ricevute aumentano solo il possesso e quelle cedute riducono possesso e scambiabilità del cedente; regola documentata, non implementata. Il **2026-11-27**, su conferma dell’utente gli hold monetari riservano Scaglie; introdotti `ReservationReader` e `DebitService` condivisi senza migrazione F06. Le precedenti decisioni del 2026-11-18 riguardano la propagazione delle decisioni dell'utente su amicizie, cancellazione account, conservazione degli scambi completati e ripubblicazione dell'annuncio pubblico della controparte. L'allineamento ai saldi distinti dell'inventario risale al 2026-11-09; la corrispondenza degli importi monetari con le Scaglie è ora confermata. Verifiche dei flussi del mercato: **non eseguite**; servizi condivisi verificati con F03 secondo il contratto collegato sotto.
 Fonte dati e invarianti: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-scambi-e-negoziazioni).
@@ -353,7 +353,7 @@ Prima di eliminare un annuncio si chiudono trattative e hold. La FK `CURRENT_NEG
 
 ## Endpoint necessari
 
-Contratto definito il **2026-11-30** su delega esplicita dell’utente per HTTP, limiti e filtri. **Nessuna rotta F06 è implementata.** Tutti i percorsi usano `/api`; richieste con body e risposte usano JSON, gli errori `application/problem+json`.
+Contratto definito il **2026-11-30** su delega esplicita dell’utente per HTTP, limiti e filtri. **Le nove rotte GET sono implementate; le sei mutazioni restano pianificate e non sono esposte come segnaposto.** Tutti i percorsi usano `/api`; richieste con body e risposte usano JSON, gli errori `application/problem+json`.
 
 ### Accesso e tipi comuni
 
@@ -518,7 +518,7 @@ Il client mostra gli errori e i valori autorevoli del server; non ricostruisce s
 
 ## Criteri di accettazione
 
-Scenari previsti, **non eseguiti**. Gli ID locali restano stabili; gli esiti sono allineati alla v1.1.
+Gli scenari dei flussi restano previsti, **non eseguiti**; le letture di F06-43 e F06-46 sono coperte dalla verifica query sotto. Gli ID locali restano stabili; gli esiti sono allineati alla v1.1.
 
 | ID | Dato / quando | Risultato previsto |
 | --- | --- | --- |
@@ -572,6 +572,16 @@ Scenari previsti, **non eseguiti**. Gli ID locali restano stabili; gli esiti son
 | F06-48 | Installazione della migrazione F06 V18 | Installazione locale e aggiornamento da V14 coperti dai test PostgreSQL; catena integrata dei colleghi ancora da verificare; nessuna versione intermedia occupata da F06 |
 
 ## Verifiche, decisioni aperte e impatto
+
+### Query F06 del 2026-11-30
+
+Su richiesta dell’utente implementate le nove GET del contratto su `feature/trades`: annunci marketplace/propri e dettaglio, trattative proprie e dettaglio, storico proprio e dettaglio, carte scambiabili e disponibilità Scaglie del principal. DTO e importi/versioni in stringhe decimali, Bearer F01 e permessi identici `USER`/`ADMIN`; risorse fuori visibilità restituiscono `404`. Nessun saldo o dettaglio delle prenotazioni altrui è serializzato. Le tre quantità private delle carte sono assenti per altri utenti; `imageUrl` resta presente anche se null.
+
+Le letture usano una transazione read-only `REPEATABLE READ`: conteggio, pagina e validazione di tutti gli hold condividono la fotografia database; un cutoff `clock_timestamp()` governa scadenze e disponibilità. Nessuna GET scrive stato o elimina prenotazioni. Gli aperti scaduti sono rappresentati come `EXPIRED`, esclusi dal marketplace e dalle trattative attive; gli stati terminali restano invariati. Il validatore condiviso impedisce disponibilità libera in presenza di hold incoerenti. Le riserve scadute coerenti non contano anche senza worker.
+
+Filtri cumulativi, whitelist dei parametri, ordinamenti e spareggi, paginazione a base zero e offset in `long` seguono la sezione canonica. Query non valide, sconosciute o ripetute ricevono `400 INVALID_QUERY`; identificativi di percorso non validi ricevono `400 INVALID_PATH`. Dettagli e disponibilità non accettano parametri di query. Nessuna migrazione, seed di scambi, mutazione, frontend o worker aggiunto. Lifecycle, regolamento, cleanup account F06 e controllo catalogo restrittivo restano da implementare. [Comando e risultati della verifica mirata](../../springboot_app/app/README.md#verifica-query-f06-del-2026-11-30).
+
+Verifica mirata: **72 test query F06 e 36 test sicurezza superati**, zero fallimenti/errori/casi saltati, con JDK 21.0.11 e PostgreSQL 18.6 isolato. I **46 test del lettore prenotazioni** sono passati nella selezione precedente. Verificati anche snapshot read-only durante modifica concorrente, scadenze senza worker, errori Problem Details e assenza di rotte di mutazione. Suite applicativa completa non eseguita su richiesta dell’utente; nessun JAR o test frontend/motore prodotto da questa attività.
 
 Verifica SQL del **2026-11-30**, su richiesta dell’utente: **83 test mirati superati** con JDK 21.0.11 e PostgreSQL 18.7 isolato, nessun fallimento, errore o caso saltato. Inclusi **28 casi F06** per installazione vuota, aggiornamento da V14 e conservazione dei dati/checksum, default, ID generati, vincoli, indici, cascate degli hold e storico indipendente dalla cancellazione dell’annuncio e dal soft delete. Le fixture dei servizi condivisi usano ora V18 reale. La successiva verifica completa su un database nuovo isolato supera **440 test backend** senza fallimenti, errori o casi saltati e produce il JAR con dodici migrazioni identiche ai sorgenti. Database applicativo non modificato; catena dei colleghi, servizi/endpoint e transazioni F06 restano da verificare dopo la loro implementazione. [Comandi, copertura e limiti](../../springboot_app/app/README.md#verifica-dello-schema-f06-v18-del-2026-11-30).
 

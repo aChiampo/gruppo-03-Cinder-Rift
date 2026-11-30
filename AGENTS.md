@@ -37,7 +37,9 @@
   richiede una conversione separata. Frontend F13 e F06 restano da completare.
   V18 crea le cinque tabelle F06. Guard catalogo `(1806, 0)`, lock comuni non attendenti
   e validazioni monetarie/carte sono implementati; coordinati F03/F04/F05/F07/F10,
-  cancellazione F01 e scritture F13. Lifecycle, endpoint, regolamento, cleanup F06
+  cancellazione F01 e scritture F13. Le nove GET F06 sono implementate con DTO canonici,
+  visibilità, disponibilità validate e snapshot read-only REPEATABLE READ; nessun seed di scambi.
+  Lifecycle, sei mutazioni, regolamento, cleanup F06
   e controllo restrittivo dei riferimenti catalogo restano da implementare. Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.

@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import webapp.deck.CardArtworkKey;
 
-/** Validates exact F06 holds; callers hold the catalog guard and owner's exclusive user lock. */
+/** Validates exact F06 holds. Writers hold the catalog/user locks; read-only queries use a consistent snapshot. */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 public class ReservationReader {

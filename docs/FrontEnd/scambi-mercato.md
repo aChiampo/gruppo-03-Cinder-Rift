@@ -15,7 +15,7 @@ Ultimo aggiornamento significativo: **2026-11-30**, contratto HTTP e liste F06 d
 
 ## Integrazione del contratto definito
 
-Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico HTTP](../BackEnd/scambi-mercato.md#endpoint-necessari); non sono ancora disponibili nel backend e non viene introdotta una modalità simulata. Il client conserva come stringhe le versioni e gli importi F06 e usa i codici Problem Details descritti dal contratto per gli errori.
+Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico HTTP](../BackEnd/scambi-mercato.md#endpoint-necessari). Dal **2026-11-30** le nove GET sono disponibili nel backend; le sei mutazioni restano pianificate. Il frontend resta rinviato e non viene introdotta una modalità simulata. Il futuro client conserva come stringhe le versioni e gli importi F06 e usa i codici Problem Details descritti dal contratto per gli errori.
 
 Gli elenchi consumano la pagina server e i filtri ammessi; il client non scarica tutti i dati per ricostruire paginazione o disponibilità. Consenso e modifica usano la versione corrente ricevuta. Un hold F06 non disabilita l’uso della carta nei mazzi o nel gioco.
 
