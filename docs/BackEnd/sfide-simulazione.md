@@ -4,7 +4,7 @@ ID: F07 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: endpoint interno del motore, orchestrazione applicativa PvE e client React disponibili; funzionalità complete PvP e persistenza da realizzare. Responsabile: DA DEFINIRE (Software Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo il 2026-11-20, implementazione applicativa PvE e completamento del validatore F05 su richiesta dell'utente. [Verifiche applicative e del motore](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/73ad701a20b4fbd3e540689e92b5569a4c1e4da0/docs/report/2026-11-20-orchestrazione-pve.md); browser, distribuzione e bilanciamento definitivo restano da verificare.
+Ultimo aggiornamento significativo il **2026-11-30**, allineamento documentale alla decisione F06 sulle copie prenotate giocabili, senza modifiche applicative. Il 2026-11-20, implementazione applicativa PvE e completamento del validatore F05 su richiesta dell'utente. [Verifiche applicative e del motore](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/73ad701a20b4fbd3e540689e92b5569a4c1e4da0/docs/report/2026-11-20-orchestrazione-pve.md); browser, distribuzione e bilanciamento definitivo restano da verificare.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#storico-battaglie).
 
 ## Obiettivo e decisioni note
@@ -21,7 +21,7 @@ Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#storico-b
 - `BATTLE_HISTORY` conserva due partecipanti, vincitore nullable, `deck_player1` e `deck_player2` JSONB obbligatori, data e `ranking_reward` nullable. Vincitore nullo significa pareggio; altrimenti il `CHECK` lo limita a uno dei partecipanti. La diversità dei partecipanti è applicativa.
 - `ranking_reward` non nullo è la variazione con segno applicata esclusivamente a `player1_id`, nella transazione del risultato. `player2_id` non riceve variazioni per questa battaglia; nelle amichevoli il valore è `NULL`. Le formule non sono fissate dallo schema.
 - Gli snapshot preservano carte e arti usate dopo modifiche dei mazzi o del catalogo. Lo schema non contiene sfide attive, log dei round o un vincolo contro doppi avvii della stessa partita; contratto JSON e idempotenza restano da definire.
-- Validazione e snapshot devono condividere un confine coerente con il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune). Giocabilità delle copie prenotate e lock per tutta la partita restano aperti.
+- Validazione e snapshot devono condividere un confine coerente con il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune), la cui integrazione resta da implementare. Decisione F06 del **2026-11-30**: le copie prenotate restano giocabili; il controllo usa il possesso senza sottrarre gli hold o la scambiabilità. Il solo hold non introduce lock per tutta la partita e non modifica uno snapshot PvE già creato. Gli effetti dei trasferimenti completati sui mazzi restano da concordare nel [contratto F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata).
 
 ## Riferimenti alla proposta di regolamento
 

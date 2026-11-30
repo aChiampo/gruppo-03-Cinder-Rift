@@ -3,12 +3,12 @@
 ID: **F06**. Perimetro: confermato, scambi pubblici e privati di carte e token.
 Specifica: **in approfondimento**. Implementazione: **lettore prenotazioni e servizio di addebito condivisi disponibili; migrazione e flussi del mercato non implementati**.
 Responsabile: **DA DEFINIRE (Software Developer)**.
-Ultimo aggiornamento significativo: **2026-11-27**, su conferma dell’utente gli hold monetari riservano Scaglie; introdotti `ReservationReader` e `DebitService` condivisi senza migrazione F06. Le precedenti decisioni del 2026-11-18 riguardano la propagazione delle decisioni dell'utente su amicizie, cancellazione account, conservazione degli scambi completati e ripubblicazione dell'annuncio pubblico della controparte. L'allineamento ai saldi distinti dell'inventario risale al 2026-11-09; la corrispondenza degli importi monetari con le Scaglie è ora confermata. Verifiche dei flussi del mercato: **non eseguite**; servizi condivisi verificati con F03 secondo il contratto collegato sotto.
+Ultimo aggiornamento significativo: **2026-11-30**, su decisione dell’utente cleanup account senza ripubblicazione, storico conservato, configurazione lock minima e migrazione futura V18; messaggi e FrontEnd rinviati. Le carte prenotate restano giocabili e l’aggiornamento della scambiabilità è assunto come dipendenza della collezione; contratti HTTP, limiti e filtri definiti su delega, retry/deduplicazione/recovery esclusi. Sono approvati regolamento dedicato, guard catalogo di transazione, cleanup account atomico e catalogo restrittivo della prima versione; integrazioni non implementate. Le copie ricevute aumentano solo il possesso e quelle cedute riducono possesso e scambiabilità del cedente; regola documentata, non implementata. Il **2026-11-27**, su conferma dell’utente gli hold monetari riservano Scaglie; introdotti `ReservationReader` e `DebitService` condivisi senza migrazione F06. Le precedenti decisioni del 2026-11-18 riguardano la propagazione delle decisioni dell'utente su amicizie, cancellazione account, conservazione degli scambi completati e ripubblicazione dell'annuncio pubblico della controparte. L'allineamento ai saldi distinti dell'inventario risale al 2026-11-09; la corrispondenza degli importi monetari con le Scaglie è ora confermata. Verifiche dei flussi del mercato: **non eseguite**; servizi condivisi verificati con F03 secondo il contratto collegato sotto.
 Fonte dati e invarianti: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-scambi-e-negoziazioni).
 
 ## Obiettivo, perimetro e dipendenze
 
-Questa pagina descrive il contratto tecnico F06 in conformità alla base di dati v1.1. La specifica del database è autonoma e prevale per struttura e invarianti; API ed errori qui proposti richiedono ancora accordo.
+Questa pagina descrive il contratto tecnico F06 in conformità alla base di dati v1.1. La specifica del database è autonoma e prevale per struttura e invarianti; contratto HTTP, limiti e filtri sono definiti in questa pagina su delega esplicita dell’utente del 2026-11-30. Restano distinti codice disponibile, dipendenze assunte e integrazioni non implementate.
 
 A è il pubblicatore e B il rispondente o destinatario privato. Gli identificativi sono `int`; le PK autonome sono auto-incrementali. Destinatari e partecipanti usano `USERS.id`, senza un secondo identificativo pubblico. Le FK e le chiavi composte ereditano gli interi e non generano valori.
 
@@ -54,7 +54,7 @@ L'acquisizione cambia `PUBLISHED → PENDING` solo se pubblico e non scaduto al 
 
 ## Amicizie e cancellazione degli account
 
-Decisioni confermate dall'utente il **2026-11-18**, ancora da implementare e verificare. Il [contratto F13](amicizie.md) definisce richieste e amicizie; il [contratto F01](accesso-utenti.md#integrazione-prevista-con-f13-e-f06) distingue la cancellazione account già disponibile dalla futura pulizia coordinata.
+Decisioni dell’utente del **2026-11-18**, aggiornate il **2026-11-30** per semplificare il cleanup account; ancora da implementare e verificare. Il [contratto F13](amicizie.md) definisce richieste e amicizie; il [contratto F01](accesso-utenti.md#integrazione-prevista-con-f13-e-f06) distingue la cancellazione account già disponibile dalla futura pulizia coordinata.
 
 ### Rimozione dell'amicizia
 
@@ -62,19 +62,23 @@ Un'amicizia `accepted` è necessaria per avviare un nuovo scambio privato. Rimuo
 
 ### Cancellazione logica dell'account
 
-Il cleanup riguarda le operazioni ancora aperte (`PUBLISHED` o `PENDING`); gli scambi completati, il relativo storico e i trasferimenti già conclusi si conservano. Si applicano i seguenti esiti:
+Decisione dell’utente del **2026-11-30**: alla cancellazione account si eliminano gli annunci aperti `PUBLISHED` o `PENDING` che lo coinvolgono, pubblici e privati, dopo il rilascio degli hold di entrambi e la rimozione delle trattative. Il criterio comprende il pubblicatore e il rispondente/destinatario; si eliminano anche i pubblici altrui cui l’account partecipa come rispondente, indipendentemente dal TTL. Lo storico `TRADES_COMPLETED` e i trasferimenti conclusi si conservano senza scadenza o job di cancellazione. Questa decisione sostituisce la precedente ripubblicazione in caso di soft delete; il normale rifiuto fra account attivi conserva invece il proprio comportamento.
 
 | Posizione dell'account eliminato | Comportamento richiesto |
 | --- | --- |
 | Pubblicatore di un annuncio pubblico aperto | Chiudere l'eventuale trattativa, rilasciare tutti gli hold di entrambi i lati ed eliminare l'annuncio aperto del destinatario della cancellazione. |
 | Partecipante a uno scambio privato aperto | Chiudere la trattativa, rilasciare tutti gli hold di entrambi i lati ed eliminare l'annuncio privato coinvolto, senza trasformarlo in pubblico. |
-| Rispondente a un annuncio pubblico altrui ancora valido | Trattare la chiusura come rifiuto: eliminare trattativa e hold, ripubblicare l'annuncio originale senza prenotazioni, con offerte originali e `expires_at` invariato. Le controproposte non diventano l'offerta ripubblicata. |
-| Rispondente a un annuncio pubblico altrui già scaduto | Chiudere la trattativa e rilasciare gli hold; annuncio `EXPIRED`, senza ripubblicazione o rinnovo. |
+| Rispondente a un annuncio pubblico altrui ancora valido | Rilasciare gli hold di entrambi, eliminare trattativa e annuncio aperto; nessuna ripubblicazione. |
+| Rispondente a un annuncio pubblico altrui con TTL esaurito ma ancora memorizzato aperto | Rilasciare gli hold residui ed eliminare trattativa e annuncio aperto; nessuna ripubblicazione. |
 | Partecipante a uno scambio completato | Conservare lo scambio e lo storico; non invertire i trasferimenti e non cancellarli per effetto del soft delete. |
 
-La pulizia deve riconoscere il destinatario della cancellazione anche quando è soltanto rispondente o destinatario privato; non basta cercare gli annunci di cui è pubblicatore. `USERS` resta presente con `is_deleted = true`, mantenendo i riferimenti dello storico. Visibilità dello storico alla controparte e rappresentazione dell'account eliminato restano **DA DEFINIRE**, senza esporre dati riservati.
+La pulizia deve riconoscere il destinatario della cancellazione anche quando è soltanto rispondente o destinatario privato; non basta cercare gli annunci di cui è pubblicatore. `USERS` resta presente con `is_deleted = true`, mantenendo i riferimenti dello storico. La controparte ancora attiva conserva l’accesso allo storico secondo il contratto HTTP; la rappresentazione dell’account eliminato è rinviata insieme al FrontEnd, senza esporre dati riservati.
 
-Il protocollo transazionale comune richiede il coordinamento dei partecipanti e il rilascio degli hold prima della rimozione delle risorse. Il cutoff per decidere la ripubblicazione si legge dopo i lock e richiede `expires_at > cutoff`. Confine atomico con F01, individuazione e lock di tutti i partecipanti, ripetizione del cleanup, completamento concorrente e recupero da guasti restano **DA DEFINIRE**. Questi requisiti non sono trigger o nuove cascate del database e non sono implementati dalla revisione documentale.
+Decisione approvata dall’utente il **2026-11-30**, da implementare: cleanup F06, cleanup amicizie F13, revoca delle sessioni, rimozione dei token di recupero e soft delete F01 condividono una sola transazione. Un errore annulla tutti gli effetti; una ripetizione non duplica trasferimenti o storico e non riapre annunci terminali.
+
+Prima dei lock utente si individuano le controparti degli scambi aperti coinvolti. Dopo il guard catalogo condiviso, si bloccano in ordine crescente tutti gli utenti necessari, inclusi chiamante e destinatario della cancellazione. Si rileggono poi annunci e trattative e si verifica che l’insieme sia completo. Se emerge una controparte non bloccata, si esegue rollback senza aggiungere lock fuori ordine e si restituisce `503 TEMPORARILY_UNAVAILABLE`. Si usano i lock non attendenti della configurazione minima sotto; nessun retry automatico o timeout applicativo aggiuntivo da configurare. La verifica dopo i lock e il lock esclusivo del destinatario coordinano il cleanup con nuovi scambi e completamenti concorrenti.
+
+Il cleanup account è sincrono nella transazione F01/F13/F06: nessun worker dedicato, aggregazione o conversione precede la cancellazione degli aperti. Il cutoff non decide più alcuna ripubblicazione al soft delete. Si conserva lo storico completato e non si eseguono compensazioni, retry automatici o workflow di recovery. Le normali letture autorizzate restano disponibili. La cancellazione fisica degli annunci segue il rilascio hold e la rimozione delle trattative; non è prodotta da trigger o nuove cascate.
 
 ## Attori, autorizzazioni e offerte
 
@@ -90,9 +94,15 @@ type CardOffer = {
 };
 ```
 
-Ogni coppia compare una sola volta. Il backend controlla ID interi validi, arte appartenente alla carta, quantità positive, importi generici non negativi e disponibilità al momento della prenotazione. Non sono FK annidate e non si sostituisce implicitamente un'arte. Gli importi `*_token_offer`, `token_amount` e `offer_version` restano `bigint`: serializzazione a 64 bit e payload definitivi sono da concordare. I saldi di inventario sono invece `int`; gli aggiornamenti devono rispettarne il dominio e usare la corrispondenza confermata con le Scaglie.
+Ogni coppia compare una sola volta. Il backend controlla ID interi validi, arte appartenente alla carta, quantità positive, importi generici non negativi e disponibilità al momento della prenotazione. Non sono FK annidate e non si sostituisce implicitamente un'arte. Gli importi `*_token_offer`, `token_amount` e `offer_version` restano `bigint`: il contratto HTTP sotto usa stringhe decimali canoniche per preservarne la precisione; le offerte monetarie sono limitate al dominio dei saldi `int`. I saldi di inventario sono invece `int`; gli aggiornamenti devono rispettarne il dominio e usare la corrispondenza confermata con le Scaglie.
 
 ## Modello dati: annunci, negoziazioni e prenotazioni
+
+### Migrazione F06 pianificata
+
+Decisione dell’utente del **2026-11-30**: riservare **V18** per F06, con nome previsto `V18__create_f06_trades_schema.sql`, lasciando libere le versioni intermedie per i branch dei colleghi. Nessun file SQL viene creato o applicato da questa attività. Il branch corrente contiene ancora soltanto V1–V8, V11 e V13–V14; localmente V18 non è presente.
+
+Integrare e verificare le migrazioni dei colleghi prima di applicare la catena combinata con V18. Una versione alta riduce le sovrapposizioni previste ma va comunque coordinata prima del merge. V12 resta assegnata all’altro lavoro già documentato. L’inserimento successivo di versioni inferiori su un database che ha già applicato V18 richiede una procedura esplicita; non si abilita `outOfOrder` né si usa `repair` automaticamente.
 
 Le cinque tabelle seguenti derivano dalla v1.1. Gli ID autonomi si generano nel database; i riferimenti storici e le componenti delle PK degli hold non si auto-incrementano. Non è modellato un registro dei movimenti o delle revisioni intermedie.
 
@@ -136,7 +146,7 @@ Conserva soltanto la proposta corrente e viene eliminata quando la trattativa te
 
 ### TRADES_COMPLETED
 
-Conserva una fotografia definitiva per il periodo di conservazione previsto. L’unicità di `announce_id` impedisce un secondo completamento; l’assenza di FK all’annuncio permette di mantenerla dopo la pulizia. Le FK verso gli utenti restano nel DBML: cancellazione fisica e anonimizzazione sono ancora da definire.
+Conserva la fotografia definitiva senza scadenza o job di cancellazione, su decisione dell’utente del 2026-11-30. L’unicità di `announce_id` impedisce un secondo completamento; l’assenza di FK all’annuncio permette di mantenerla dopo la pulizia. Le FK verso gli utenti restano nel DBML: cancellazione fisica e anonimizzazione sono ancora da definire.
 
 | Campo | Tipo | Significato |
 | --- | --- | --- |
@@ -184,6 +194,12 @@ Conserva gli hold uscenti per variante, con PK `(negotiation_id, id_user, id_car
 
 `CARDS_ARTS` usa PK `(id_card, art_code)`, `id_art` intero auto-incrementale univoco e unicità `(id_card, id_art)`. Collezione, mazzi e hold verificano la coppia carta/arte. Il possesso è la tripla `COLLECTIONS(id_user, id_card, id_card_art)`. Gli hold non riferiscono la riga volatile di possesso: quantità e proprietà sono controlli backend.
 
+### Dipendenza dalla collezione e uso in gioco
+
+Decisione dell’utente del **2026-11-30**: l’aggiornamento di `tradable_replica` compete alla collezione ed è assunto disponibile come dipendenza di F06. La relativa funzione manca nel codice corrente e non viene implementata, simulata con seed o esposta con nuove rotte da questa attività. F06 usa il valore persistito: le aperture e i trasferimenti in entrata non lo incrementano.
+
+Il futuro scrittore della collezione deve acquisire il medesimo lock esclusivo utente e rispettare `0 <= tradable_replica <= owned_replica`; una riduzione non può scendere sotto gli hold vivi della variante. Tale vincolo è un contratto di integrazione, non una funzionalità già verificata. Le copie prenotate restano utilizzabili nei mazzi e nelle partite secondo la decisione sopra; disponibilità allo scambio e disponibilità al gioco sono distinte.
+
 Per ogni trattativa attiva:
 
 1. Proprietario degli hold fra i due partecipanti, versione corrente e scadenza originale.
@@ -197,17 +213,17 @@ Per ogni trattativa attiva:
 Pubblicare non riserva. Avvio sull'originale e invio privato prenotano A; una prima controproposta finisce senza hold. Ogni accettazione riserva l'esatto lato uscente della versione corrente.
 
 ```text
-// Conceptual monetary calculation after the resource mapping is defined.
+// F06 monetary holds reserve Scaglie.
 reservedAmount(user) = SUM(token_amount WHERE id_user = user AND expires_at > cutoff)
-availableAmount(user) = balanceOfMappedResource(user) - reservedAmount(user)
+availableAmount(user) = cobaltShards(user) - reservedAmount(user)
 
 reservedCopies(user, card, art) = SUM(quantity for that triple WHERE expires_at > cutoff)
 availableTradableCopies(user, card, art) = tradable_replica - reservedCopies(user, card, art)
 ```
 
-`balanceOfMappedResource` è un segnaposto concettuale per il saldo della risorsa concordata, non una funzione o colonna presente nel DBML. Gli hold attuali non hanno un discriminatore di risorsa; la somma generica non può essere sottratta da tutti e tre i saldi o usata per prenotazioni di risorse diverse senza adeguamento del modello. Somme vuote valgono zero. Una tripla assente vale zero dopo una lettura riuscita. Si contano tutti gli hold non scaduti: incoerenze impediscono l'operazione, senza ignorare record per liberare artificialmente risorse.
+`cobaltShards(user)` indica il saldo `inventory.cobalt_shards`, non una funzione SQL. Gli hold attuali non hanno un discriminatore di risorsa; la somma generica non può essere sottratta da tutti e tre i saldi o usata per prenotazioni di risorse diverse senza adeguamento del modello. Somme vuote valgono zero. Una tripla assente vale zero dopo una lettura riuscita. Si contano tutti gli hold non scaduti: incoerenze impediscono l'operazione, senza ignorare record per liberare artificialmente risorse.
 
-Prenotare non modifica `cobalt_shards`, `rift_cores`, `scraps`, `owned_replica` o `tradable_replica`. Il completamento, una volta definita la corrispondenza della risorsa, consuma i propri hold e preserva quelli altrui, senza sottrarre due volte la propria riserva o finanziare l'uscita con i beni attesi in entrata.
+Prenotare non modifica `cobalt_shards`, `rift_cores`, `scraps`, `owned_replica` o `tradable_replica`. Il completamento usa l’operazione dedicata di regolamento, consuma i propri hold e preserva quelli altrui, senza sottrarre due volte la propria riserva o finanziare l'uscita con i beni attesi in entrata.
 
 ## Stati, transizioni e scadenza
 
@@ -224,7 +240,7 @@ Prenotare non modifica `cobalt_shards`, `rift_cores`, `scraps`, `owned_replica` 
 | Annullamento del pubblicatore | `CANCELLED`, o `EXPIRED` se scaduto | Tutti rilasciati |
 | Scadenza | `EXPIRED` | Non contano già al cutoff; poi eliminati |
 | Completamento | `COMPLETED`, trattativa eliminata | Consumati con trasferimenti e storico |
-| Invalidazione forzata | Annuncio aperto annullato | Tutti rilasciati prima della conversione |
+| Invalidazione forzata del catalogo | Fuori dalla prima versione F06 | Estensione futura; nessuna conversione automatica nel perimetro corrente |
 
 Il cutoff viene letto dopo i lock; serve `expires_at > cutoff`, mentre l'uguaglianza è già scadenza. Il worker non è l'autorità della scadenza e non riapre stati terminali. Il default a due giorni non impedisce da solo scritture applicative errate.
 
@@ -232,67 +248,257 @@ Il cutoff viene letto dopo i lock; serve `expires_at > cutoff`, mentre l'uguagli
 
 ### Guard comuni e ordine dei lock
 
-Applicare il [protocollo transazionale comune v1.1](Database/database-schema-v1.1.md#protocollo-transazionale-comune): guard catalogo condiviso, utenti per ID numerico crescente, eventuali mazzi, annunci, trattative e dettagli in ordine deterministico. Le cancellazioni di catalogo usano il guard esclusivo; la primitiva comune fra processi resta da definire.
+Configurazione minima scelta su richiesta dell’utente del **2026-11-30**, da implementare: un solo guard catalogo advisory di transazione, con coppia di chiavi fissa `(1806, 0)`, comune a tutti i processi coinvolti. Usare `pg_try_advisory_xact_lock_shared(1806, 0)` per utilizzare il catalogo e `pg_try_advisory_xact_lock(1806, 0)` per modificarlo. Se il tentativo restituisce false, rollback e `503 TEMPORARILY_UNAVAILABLE`. Le righe utenti e risorse F06 usano lock espliciti `FOR UPDATE NOWAIT` negli ordini descritti sotto; indisponibilità del lock produce lo stesso errore, senza retry. Nessuna nuova variabile d’ambiente, durata configurabile o lock di sessione. Questo guard si rilascia a fine transazione ed è distinto dal namespace F07 `0x463037` riscontrato nel codice corrente. Le scritture SQL mantengono le normali garanzie e i limiti tecnici del database: non si promette una durata massima dell’intera richiesta. [Funzioni advisory PostgreSQL 18](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS).
 
-Le righe stabili `USERS` serializzano anche risorse ancora assenti. Usare `READ COMMITTED`, letture aggiornate dopo i lock e `clock_timestamp()` per il cutoff dopo l'attesa. Se servono altri guard si annulla e si ripianifica. Nessuna transazione resta aperta in attesa della persona.
+Applicare il [protocollo transazionale comune v1.1](Database/database-schema-v1.1.md#protocollo-transazionale-comune): guard catalogo, utenti per ID numerico crescente, eventuali mazzi, annunci e trattative per ID crescente, poi dettagli di inventario, collezione e hold in ordine deterministico. L’adozione deve essere coordinata con F03/F04/F05/F07/F10 e cleanup F01; un guard acquisito soltanto da F06 non protegge dagli scrittori esterni. I flussi pacchetti con `NOWAIT` richiedono una verifica esplicita dell’ordine e una variante non bloccante del guard dove necessaria per preservare il rifiuto immediato. L’isolamento `REPEATABLE READ` dello snapshot PvE esistente non viene modificato da questa decisione documentale.
+
+Le righe stabili `USERS` serializzano anche risorse ancora assenti. Usare `READ COMMITTED`, letture aggiornate dopo i lock e `clock_timestamp()` per il cutoff dopo l'attesa. Se emerge un altro partecipante da bloccare si annulla e si restituisce `503`, senza acquisizioni fuori ordine o retry automatici. Nessuna transazione resta aperta in attesa della persona.
 
 ### Accettazione e modifica atomiche
 
-Accettare autorizza il partecipante, verifica stato, versione e scadenza, riserva il suo lato e pone il flag nello stesso commit. Un retry già accettato verifica gli hold esatti e non li duplica; una mancanza di risorse annulla soltanto la richiesta corrente e preserva lo stato precedentemente committato.
+Accettare autorizza il partecipante, verifica stato, versione e scadenza, riserva il suo lato e pone il flag nello stesso commit. Un consenso già presente sulla stessa versione verifica gli hold esatti e non crea nuove righe; una mancanza di risorse annulla soltanto la richiesta corrente e preserva lo stato precedentemente committato.
 
 Modificare richiede negoziabilità e versione attesa; valida la proposta, rilascia entrambi gli insiemi di hold, incrementa versione e azzera i flag atomicamente. Nessuna prenotazione della nuova proposta viene conservata prima dei nuovi consensi. Se la modifica fallisce, proposta, versione, flag e hold precedenti restano intatti.
 
-### Completamento e recupero
+### Completamento atomico
 
 1. Verificare identità, stato, cutoff, versione, doppio consenso e hold esatti non scaduti.
 2. Verificare possesso, scambiabilità, saldo e copertura delle altre prenotazioni: un ID d'arte valido non dimostra possesso.
-3. Consumare gli hold e trasferire carte/token; creare triple ricevute mancanti ed eliminare quelle a possesso finale zero, preservando gli altri hold vivi.
+3. Trasferire carte/token con l’[operazione dedicata di regolamento](#regolamento-delle-risorse-prenotate), secondo le [regole delle copie trasferite](#copie-trasferite-al-completamento); consumare i propri hold prima di eliminare eventuali triple a possesso finale zero e preservare quelli altrui.
 4. Inserire lo storico unico per `announce_id`, impostare `COMPLETED` ed eliminare la trattativa.
-5. Committare tutti gli effetti oppure annullarli. Le notifiche diventano inviabili dopo il commit; consegna affidabile da definire.
+5. Committare tutti gli effetti oppure annullarli. Eventuali notifiche future appartengono all’attività rinviata e potranno seguire soltanto il commit.
 
-La cascata dalla trattativa elimina gli hold residui, ma non sostituisce i controlli. Dopo un commit incerto si rilegge lo stato e lo storico autorizzato per `announce_id`, senza trasferire di nuovo. PK e versioni rendono ripetibili le accettazioni; la creazione di annunci non ha una deduplicazione generale già modellata.
+La cascata dalla trattativa elimina gli hold residui, ma non sostituisce i controlli. Flag, versione e storico unico per annuncio proteggono le transizioni della trattativa. Non si aggiungono deduplicazione delle richieste, retry automatici o workflow di recupero; una nuova creazione identica è una nuova operazione.
+
+### Regolamento delle risorse prenotate
+
+Decisione approvata dall’utente il **2026-11-30**, da implementare: F06 usa un’operazione interna dedicata al regolamento delle risorse prenotate. `DebitService` resta il servizio di spesa ordinaria F03; il completamento non elimina prima gli hold per poi chiamare `debitScaglie`. Tale sequenza farebbe rilevare a `ReservationReader` un’offerta monetaria accettata e ancora attiva senza il proprio hold.
+
+L’operazione partecipa alla stessa transazione del secondo consenso e non esegue commit autonomi. Dopo i lock dei partecipanti e delle risorse, usa un solo cutoff del database e verifica identità, account attivi, stato, scadenza, versione, doppio consenso ed esattezza degli hold di entrambi i lati. Tutti gli hold vivi devono essere coerenti; non si ignorano record anomali per liberare risorse. Gli hold dello scambio restano presenti durante questi controlli.
+
+Prima di qualunque accredito, per ogni partecipante:
+
+```text
+thisTradeReserved = validatedOutgoingAmount
+otherReserved = totalLiveReserved - thisTradeReserved
+balanceAfterOutgoing = balanceBefore - validatedOutgoingAmount
+
+require otherReserved >= 0
+require balanceAfterOutgoing >= otherReserved
+balanceAfter = balanceAfterOutgoing + incomingAmount
+require 0 <= balanceAfter <= 2147483647
+```
+
+Si verificano anche saldo iniziale non negativo e copertura di tutti gli hold vivi. Per un’offerta monetaria zero non esiste riga hold e `thisTradeReserved` vale zero. Somme e risultati intermedi sono controllati nel dominio `long`; i saldi persistiti restano `int`. Le risorse in entrata non finanziano preventivamente le uscite di nessuna delle parti. Per ogni variante carta/arte valgono controlli analoghi su copie possedute, scambiabili e prenotate da altri scambi, oltre alle regole della sezione successiva.
+
+Solo dopo la validazione di entrambi i partecipanti si applicano trasferimenti, consumo dei propri hold, fotografia univoca in `TRADES_COMPLETED`, stato `COMPLETED` e rimozione della trattativa. Gli hold altrui restano invariati. Nessuna chiamata alla spesa ordinaria o rilettura del lettore ordinario interviene fra consumo degli hold e rimozione della trattativa. Ogni errore, compreso un overflow o un guasto dopo una prima scrittura, annulla anche il secondo consenso e preserva lo stato precedentemente committato. Nomi delle classi e firme interne restano scelte implementative, non nuove API HTTP.
+
+### Copie trasferite al completamento
+
+Decisione dell’utente del **2026-11-30**, da implementare: per ogni precisa variante carta/arte, le copie ricevute incrementano soltanto `owned_replica`. Non incrementano `tradable_replica`: su una tripla già esistente la ricezione lascia invariato quel contatore; su una tripla nuova il contatore parte da `0`. Ogni copia ceduta decrementa di una unità sia `owned_replica` sia `tradable_replica` del cedente. La regola si applica a entrambi i partecipanti e non modifica i contatori alla sola prenotazione o al rilascio degli hold.
+
+Per ciascun partecipante e variante, considerando soltanto le quantità trasferite nello scambio completato:
+
+```text
+ownedAfter = ownedBefore - outgoingQuantity + incomingQuantity
+tradableAfter = tradableBefore - outgoingQuantity
+```
+
+Le formule valgono anche quando la stessa variante compare in entrambi i lati: le copie in entrata non ripristinano la scambiabilità consumata dall’uscita. Possesso e scambiabilità iniziali di una tripla assente valgono zero dopo una lettura riuscita. Restano obbligatori disponibilità uscente verificata prima degli accrediti, copertura degli altri hold vivi, `0 <= tradableAfter <= ownedAfter` e dominio `int`. Tutti gli aggiornamenti condividono il commit del completamento; una tripla a possesso finale zero viene eliminata.
+
+Esempio illustrativo per la stessa variante scambiata in entrambe le direzioni, senza altri hold vivi:
+
+| Partecipante | Possesso iniziale | Scambiabilità iniziale | Uscite | Entrate | Possesso finale | Scambiabilità finale |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 5 | 3 | 2 | 1 | 4 | 1 |
+| B | 4 | 2 | 1 | 2 | 5 | 1 |
+
+Il possesso complessivo resta 9; le entrate non ripristinano la scambiabilità di nessuna delle parti. Se invece una variante viene ricevuta per la prima volta, due copie in entrata e nessuna uscita producono possesso 2 e scambiabilità 0.
 
 ## Operazioni esterne e invalidazione forzata
 
 Acquisti, regali, scambi, conversioni e riduzioni di scambiabilità rispettano gli stessi guard e le somme vive. Una riduzione ordinaria che intaccherebbe hold viene rifiutata.
 
-Cancellare logicamente una carta o espansione richiede il guard esclusivo, identificazione di annunci e trattative interessati, lock di tutti i partecipanti, annullamento e rilascio di tutti gli hold anche della controparte. Solo dopo si convertono copie e si puliscono collezione e mazzi. I pubblici senza trattativa non hanno hold, ma vanno comunque invalidati se coinvolgono il catalogo cancellato. Lotti, tassi, frammenti e ripresa idempotente restano aperti.
+Decisione approvata dall’utente il **2026-11-30**, da implementare per la prima versione: si conserva il rifiuto F10 delle modifiche o cancellazioni di carte presenti in collezioni o mazzi e lo si estende alla cancellazione o sostituzione delle arti coinvolte in annunci o trattative aperti e non scaduti. Sotto il guard catalogo esclusivo si controllano entrambe le offerte originali e correnti, anche le carte solo richieste; un riferimento aperto produce conflitto `409`, senza annullare scambi o convertire copie. I pubblici `PUBLISHED` senza trattativa devono essere controllati anche se non hanno hold. Il codice applicativo è `CATALOG_IN_USE_BY_TRADE`.
 
-Le prenotazioni non cambiano possesso o righe dei mazzi. I mazzi scelgono già l'arte in `DECKS_CARDS.id_card_art`; la giocabilità delle copie prenotate resta da concordare, così come gli effetti dei trasferimenti sui mazzi e i lock per l'intera partita.
+Un controllo sotto il guard condiviso deve impedire nuove offerte con carte o arti non più valide. Chiudere gli annunci tramite le normali operazioni autorizzate o attenderne la scadenza rimuove il solo impedimento F06; restano i vincoli su collezioni e mazzi. Non si aggiungono privilegi amministrativi per annullare annunci altrui. Lo storico completato viene conservato. La stessa politica va applicata alle eventuali future operazioni sulle espansioni, senza presumere endpoint già disponibili.
+
+Invalidazione forzata con annullamento automatico, conversione e pulizia di collezioni/mazzi è un’estensione futura, esclusa dalla prima versione. Compensazioni, tassi, frammenti, lotti e ripresa dopo guasto restano **DA DEFINIRE** soltanto per tale estensione.
+
+Decisione dell’utente del **2026-11-30**: una copia prenotata per uno scambio resta giocabile. Prenotare non cambia possesso o righe dei mazzi; per questo vincolo F05/F07 usano `owned_replica` senza sottrarre gli hold F06, né la scambiabilità. Il trasferimento completato cambia invece il possesso: gli effetti sui mazzi restano da concordare. Lo snapshot PvE già creato resta quello della partita in corso; non si aggiungono blocchi di durata pari alla partita per il solo fatto della prenotazione.
 
 ## Messaggi, statistiche e pulizia
 
-Il servizio separato correla i messaggi all'annuncio prima della risposta e alla trattativa durante la negoziazione; le cinque tabelle non contengono testo dei messaggi. Notifiche e recupero della consegna seguono il commit.
+Messaggistica, notifiche e FrontEnd sono rinviati su richiesta dell’utente del **2026-11-30** e non bloccano il backend F06. Nessun endpoint messaggi, canale real-time, worker di consegna o schermata viene introdotto. Le cinque tabelle F06 non contengono testo dei messaggi; un’eventuale futura integrazione dovrà correlare annuncio/trattativa e rispettare il commit. I requisiti UI già raccolti restano note per un’attività successiva.
 
-Aggregazione prima della rimozione, deduplicazione dei conteggi, frequenza e lotti sono da definire. Non è modellato un registro di aggregazione o un timestamp di annullamento; `CANCELLED` non permette di ricostruirne il momento esatto.
+Alla cancellazione account gli aperti vengono rimossi nella stessa transazione; nessuna aggregazione preliminare è richiesta. `TRADES_COMPLETED` resta conservata senza job di cancellazione o statistiche obbligatorie. La pulizia periodica degli scaduti non è definita da questa scelta sul soft delete: il TTL continua a essere verificato sul database e gli hold scaduti non contano anche senza worker.
 
 Prima di eliminare un annuncio si chiudono trattative e hold. La FK `CURRENT_NEGOTIATIONS.announce_id` impedisce orfani. Lo storico concluso non dipende dall'annuncio, ma mantiene le FK utenti. Eliminare una trattativa privata non conclusa rimuove B dall'annuncio: non è garantita una consultazione storica per il destinatario né l'autorizzazione ricavabile da messaggi separati.
 
 ## Endpoint necessari
 
-Proposte da concordare, **non API implementate**. Prefisso `/api`, risorse nominali e ID interi; status, payload, paginazione, errori e serializzazione degli importi restano da definire.
+Contratto definito il **2026-11-30** su delega esplicita dell’utente per HTTP, limiti e filtri. **Nessuna rotta F06 è implementata.** Tutti i percorsi usano `/api`; richieste con body e risposte usano JSON, gli errori `application/problem+json`.
 
-| Metodo e percorso proposto | Responsabilità |
+### Accesso e tipi comuni
+
+Ogni rotta richiede Bearer JWT F01 e un account attivo con ruolo `USER` o `ADMIN`. I due ruoli hanno gli stessi permessi sulle proprie risorse; `ADMIN` non legge trattative private né gestisce annunci altrui per il solo ruolo. Le mutazioni sono autorizzate dal principal, non da ID attore nel body. Nessun token CSRF è richiesto dalle rotte Bearer F06.
+
+Pubblici `PUBLISHED` non scaduti e carte scambiabili sono consultabili da entrambi i ruoli autenticati. Annunci pubblici `PENDING`, annunci privati e trattative sono consultabili soltanto da A/B; negli altri stati l’annuncio è consultabile dal pubblicatore finché conservato. Lo storico completato è accessibile soltanto ai suoi partecipanti. Una risorsa fuori dal perimetro di lettura restituisce `404`, senza rivelarne l’esistenza; una mutazione non autorizzata su un pubblico altrimenti visibile restituisce `403`.
+
+| Tipo | Contratto |
 | --- | --- |
-| `POST /api/announcements` | Pubblico: annuncio senza hold. Privato: destinatario `USERS.id`, amicizia, annuncio/trattativa e hold di A atomicamente |
-| `GET /api/announcements?scope=marketplace` | Soli pubblici `PUBLISHED` non scaduti, senza acquisizione |
-| `GET /api/announcements?scope=mine` | Annunci del pubblicatore finché conservati |
-| `GET /api/announcements/{announceId}` | Proposta originale e stato con autorizzazioni; `PENDING` solo ai partecipanti |
-| `POST /api/announcements/{announceId}/negotiations` | Avvio originale, accettazione diretta o prima controproposta secondo versioni e hold sopra |
-| `GET /api/negotiations?scope=mine` | Trattative attive cui partecipa l'utente |
-| `GET /api/negotiations/{negotiationId}` | Proposta, versione, consensi e scadenza; disponibilità privata solo al proprietario |
-| `PUT /api/negotiations/{negotiationId}/offers/current` | Sostituzione completa, rilascio di tutti gli hold, versione incrementata e flag azzerati |
-| `POST /api/negotiations/{negotiationId}/acceptances` | Prenota il lato della versione attesa; il secondo consenso completa |
-| `POST /api/negotiations/{negotiationId}/rejections` | Rilascia tutto; pubblico valido ripubblicato senza hold, privato cancellato, scaduto `EXPIRED` |
-| `POST /api/announcements/{announceId}/cancellations` | Il pubblicatore annulla, rilasciando hold ed eliminando l'eventuale trattativa |
-| `GET /api/trades?scope=mine`, `GET /api/trades/{tradeId}` | Storico concluso ai soli partecipanti |
-| `GET /api/users/{userId}/tradable-cards` | Varianti visibili e disponibilità al netto degli hold, senza saldo o prenotazioni private altrui |
+| ID, quantità e conteggi | Numeri JSON interi a 32 bit; ID positivi, conteggi non negativi. Nessun ID è dedotto dall’ordine del seed. |
+| Importi in Scaglie | Stringhe decimali canoniche, senza segno, zeri iniziali, frazioni o spazi; `"0"` è valido. L’offerta è compresa fra `"0"` e `"2147483647"`, coerente con il saldo `int`; persistenza di offerte e hold resta `bigint`. |
+| Versione | Stringa decimale canonica fra `"1"` e `"9223372036854775807"`. `expectedOfferVersion` usa lo stesso tipo. |
+| Date | Stringhe ISO 8601 UTC con suffisso `Z`; create e validate dal server. |
+| `CardOffer` | `{cardId, cardArtId, quantity}`: ID positivi, quantità da 1 a 99. |
+| `Offer` | `{cards: CardOffer[], scaglie: string}`; entrambi obbligatori. Array da 0 a 30 varianti, senza duplicati carta/arte. |
 
-Nessun CRUD pubblico degli hold. Le operazioni di messaggistica sono separate; pulizia e scadenza sono processi interni. Identità, partecipanti e autorizzazioni non sono campi client autorevoli.
+Le offerte vuote restano ammesse secondo gli invarianti del consenso; un lato vuoto è `{"cards":[],"scaglie":"0"}`. Ogni ID annidato deve identificare una variante attiva coerente. La disponibilità si verifica quando si prenota, non alla sola pubblicazione o controproposta. Proprietà inattese nei body vengono rifiutate con `400 INVALID_REQUEST`; il client non può inviare consensi, hold, scadenza, stato, autore o versione corrente come campi autorevoli.
+
+Sono consentiti al massimo **20 annunci aperti non scaduti pubblicati dallo stesso utente**, contando insieme `PUBLISHED` e `PENDING`, pubblici e privati. Il controllo è sotto il lock utente; la scadenza libera il posto anche se il worker non è passato. Nessun limite al numero di risposte è introdotto oltre alla disponibilità e all’unicità della trattativa per annuncio. I limiti sono scelte tecniche documentate su delega, non regole di bilanciamento delle carte.
+
+### Oggetti restituiti
+
+Tutti i campi elencati sono obbligatori; `null` è ammesso soltanto dove indicato. Non vengono esposti email, saldi o dettagli degli hold altrui.
+
+| Oggetto | Campi |
+| --- | --- |
+| `AnnouncementView` | `id`, `publisherId`, `createdAt`, `expiresAt`, `status`, `isPrivate`, `isNegotiable`, `originalPublisherOffer: Offer`, `originalResponderOffer: Offer`, `negotiationId: int oppure null`. Le offerte originali non cambiano. |
+| `NegotiationView` | `id`, `announcementId`, `publisherId`, `responderId`, `isPrivate`, `isNegotiable`, `expiresAt`, `announcementStatus`, `offerVersion`, `publisherOffer: Offer`, `responderOffer: Offer`, `publisherAccepted`, `responderAccepted`. Non esiste un `createdAt` proprio della trattativa nel modello. |
+| `CompletedTradeView` | `id`, `announcementId`, `publisherId`, `responderId`, `isPrivate`, `completedAt`, `publisherOffer: Offer`, `responderOffer: Offer`. Le offerte sono quelle definitivamente trasferite. |
+| `TradeActionResult` | `announcement: AnnouncementView`, `negotiation: NegotiationView oppure null`, `trade: CompletedTradeView oppure null`. |
+| `TradeAvailabilityView` | `cobaltShards`, `reservedCobaltShards`, `availableCobaltShards` come stringhe decimali non negative e `asOf` UTC; esclusivamente per il principal. |
+| `TradableCardView` | `cardId`, `cardArtId`, `artCode`, `imageUrl: string oppure null`, `name`, `availableQuantity`. Solo quando `userId` è il principal si aggiungono `ownedReplica`, `tradableReplica`, `reservedQuantity`; questi tre campi sono assenti per altri utenti. |
+
+Le liste restituiscono `{items, page, size, totalElements, totalPages}`; `items` contiene l’oggetto indicato dalla rotta, gli altri campi sono interi non negativi, salvo `size >= 1`. Lista vuota: `items: []`, `totalElements: 0`, `totalPages: 0`; pagina oltre i risultati: `200` con `items: []` e conteggi totali reali. Come F04, pagina a base zero; non si duplica il payload del catalogo F04 nelle offerte.
+
+`status` e `announcementStatus` usano `PUBLISHED`, `PENDING`, `EXPIRED`, `COMPLETED`, `CANCELLED`. Le letture rappresentano come `EXPIRED` un annuncio aperto il cui TTL è già esaurito, anche se il worker non ha aggiornato la riga; ciò non riapre stati terminali e non rende le GET mutazioni. Le liste attive escludono gli scaduti. I dati di disponibilità sono uno stato al cutoff e non promettono risorse al successivo consenso.
+
+### Rotte e richieste
+
+| Metodo e percorso | Body / autorizzazione | Successo |
+| --- | --- | --- |
+| `POST /api/announcements` | `{isPrivate, isNegotiable, recipientId, publisherOffer, responderOffer}`. `recipientId` obbligatorio: `null` per pubblico, ID positivo per privato; privato solo verso un altro account attivo con amicizia `accepted`. | `201 TradeActionResult`; `Location: /api/announcements/{id}`. Pubblico: trattativa e trade null; privato: trattativa presente, trade null. |
+| `GET /api/announcements?scope=marketplace` | `scope` obbligatorio; consultazione senza acquisizione. | `200` pagina di `AnnouncementView`, solo pubblici pubblicati non scaduti. |
+| `GET /api/announcements?scope=mine` | Annunci pubblicati dal principal, pubblici/privati e stati conservati. | `200` pagina di `AnnouncementView`. Non sostituisce l’elenco dei privati ricevuti, presente nelle trattative. |
+| `GET /api/announcements/{announceId}` | Visibilità secondo la sezione accesso. | `200 AnnouncementView`. |
+| `POST /api/announcements/{announceId}/negotiations` | `{mode, proposal}`: `mode` è `START`, `ACCEPT` o `COUNTEROFFER`; `proposal` obbligatorio e `null` nei primi due casi, `{publisherOffer, responderOffer}` nel terzo. Solo B distinto da A, pubblico pubblicato valido; controproposta solo negoziabile. | `201 TradeActionResult`. START: versione `"1"`, A accettante, `Location` della trattativa. COUNTEROFFER: `"2"`, entrambi falsi e nessun hold, stessa Location. ACCEPT: trade completo e trattativa null, `Location: /api/trades/{id}`. |
+| `GET /api/negotiations?scope=mine` | `scope=mine` obbligatorio; sole trattative attive del principal come A o B. | `200` pagina di `NegotiationView`. |
+| `GET /api/negotiations/{negotiationId}` | Solo A/B finché conservata. | `200 NegotiationView`; `404` se già rimossa. |
+| `PUT /api/negotiations/{negotiationId}/offers/current` | `{expectedOfferVersion, publisherOffer, responderOffer}`. Solo A/B; sostituisce l’intera proposta se negoziabile, senza cambiare partecipanti o flag di configurazione. | `200 TradeActionResult`; versione incrementata, entrambi falsi, tutti gli hold rilasciati. |
+| `POST /api/negotiations/{negotiationId}/acceptances` | `{expectedOfferVersion}`. Solo A/B per il proprio consenso. | `200 TradeActionResult`; trattativa presente se manca l’altro consenso, altrimenti trade completo e trattativa null. Un consenso già presente sulla stessa versione verifica gli hold senza crearne altri. |
+| `POST /api/negotiations/{negotiationId}/rejections` | `{expectedOfferVersion}`. Solo A/B, versione corrente. | `200 TradeActionResult`, trattativa e trade null; pubblico valido ripubblicato, privato valido cancellato, scaduto `EXPIRED`, hold rilasciati. |
+| `POST /api/announcements/{announceId}/cancellations` | Nessun body; solo pubblicatore di annuncio aperto. | `200 TradeActionResult`, trattativa e trade null; `CANCELLED` se ancora valido, altrimenti `EXPIRED`. |
+| `GET /api/trades?scope=mine` | `scope=mine` obbligatorio; solo storico completato del principal. | `200` pagina di `CompletedTradeView`. |
+| `GET /api/trades/{tradeId}` | Solo uno dei due partecipanti storici ancora autenticabile. | `200 CompletedTradeView`; il soft delete dell’altro partecipante non cancella il record. |
+| `GET /api/users/{userId}/tradable-cards` | Account attivo, varianti attive con `availableQuantity > 0`; nessuna sostituzione arte. | `200` pagina di `TradableCardView`. Utente inesistente/eliminato: `404`. |
+| `GET /api/users/me/trade-availability` | Solo saldo del principal; tutte le riserve vive vengono validate allo stesso cutoff. | `200 TradeAvailabilityView`. Storage incoerente non produce disponibilità libera. |
+
+Nessun CRUD pubblico degli hold o endpoint di scrittura della scambiabilità fa parte di F06. La creazione pubblica/privata richiede tutti i campi indicati e non accetta offerte parziali. Non si aggiunge un endpoint di recupero operazioni.
+
+### Filtri, ordinamento e paginazione
+
+Su ogni lista: `page` intero da 0, default `0`; `size` intero da 1 a 100, default `20`; `direction=asc|desc`. Interi di query nel dominio `int`; offset calcolato senza overflow. Parametri sconosciuti, ripetuti, non ammessi per la rotta o valori fuori dominio restituiscono `400 INVALID_QUERY`. I filtri si combinano con AND; parametri omessi non filtrano. La paginazione riguarda i dati correnti e non garantisce una fotografia stabile fra richieste distinte.
+
+| Lista | Filtri consentiti | Ordinamento |
+| --- | --- | --- |
+| Marketplace | `publisherId`, `isNegotiable`; `offeredCardId`, `offeredCardArtId`, `requestedCardId`, `requestedCardArtId` sulle offerte originali; `offeredScaglieMin/Max`, `requestedScaglieMin/Max` come stringhe decimali nel dominio delle offerte. | `sort=createdAt\|expiresAt`; default `createdAt`, `desc`. |
+| Annunci propri | Stessi filtri sulle offerte e negoziabilità; `status` singolo, `isPrivate`, senza `publisherId` altrui. | Come marketplace. |
+| Trattative proprie | `role=publisher\|responder`, `counterpartyId`, `isPrivate`, `awaitingMyAcceptance=true\|false`. Quest’ultimo confronta il flag del chiamante con la versione corrente. | `sort=expiresAt\|announcementId`; default `expiresAt`, `asc`. |
+| Storico proprio | `counterpartyId`, `isPrivate`, `completedFrom`, `completedTo` UTC inclusivi. | Solo `sort=completedAt`, default `desc`. |
+| Carte scambiabili | `cardId`, `cardArtId`, `name`, `faction`, `rarity`, `type`, `expansion`, `artCode`. `name`: ricerca parziale senza distinzione maiuscole/minuscole, 1–100 caratteri dopo trim. Codici catalogo: confronto esatto senza distinzione maiuscole/minuscole, 1–100 caratteri. `artCode`: uno dei quattro valori canonici. | `sort=name\|cardId\|availableQuantity`; default `name`, `asc`. |
+
+Un filtro sull’arte richiede il corrispondente filtro carta; sulla lista carte `cardArtId` richiede `cardId`. Minimo maggiore del massimo, date invertite o identificativi non positivi sono query non valide. Ogni ordinamento usa come spareggio l’ID della risorsa crescente; sulle varianti carta/arte gli ID carta e arte crescenti. I filtri delle carte nelle offerte controllano la presenza della coppia richiesta; non implicano prenotazione o disponibilità. Nessun filtro ricerca email o saldi privati.
+
+### Esempi HTTP
+
+ID, date, quantità e importi seguenti sono illustrativi, non dati di seed o prezzi approvati.
+
+Pubblicazione pubblica negoziabile:
+
+```http
+POST /api/announcements
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "isPrivate": false,
+  "isNegotiable": true,
+  "recipientId": null,
+  "publisherOffer": {
+    "cards": [{"cardId": 101, "cardArtId": 201, "quantity": 2}],
+    "scaglie": "0"
+  },
+  "responderOffer": {"cards": [], "scaglie": "300"}
+}
+```
+
+Risposta `201`, `Location: /api/announcements/501`:
+
+```json
+{
+  "announcement": {
+    "id": 501,
+    "publisherId": 11,
+    "createdAt": "2026-11-30T10:00:00Z",
+    "expiresAt": "2026-12-02T10:00:00Z",
+    "status": "PUBLISHED",
+    "isPrivate": false,
+    "isNegotiable": true,
+    "originalPublisherOffer": {
+      "cards": [{"cardId": 101, "cardArtId": 201, "quantity": 2}],
+      "scaglie": "0"
+    },
+    "originalResponderOffer": {"cards": [], "scaglie": "300"},
+    "negotiationId": null
+  },
+  "negotiation": null,
+  "trade": null
+}
+```
+
+La prima risposta di B a `POST /api/announcements/501/negotiations` con `{"mode":"START","proposal":null}` restituisce `201 TradeActionResult`, `Location: /api/negotiations/601`, e crea la trattativa versione `"1"`, A accettante e B non accettante; `negotiation` contiene `NegotiationView`. B accetta con `POST /api/negotiations/601/acceptances`, body `{"expectedOfferVersion":"1"}`: il secondo consenso restituisce `200 TradeActionResult` con annuncio `COMPLETED`, trattativa null e trade valorizzato. In alternativa a START, la prima risposta diretta `{"mode":"ACCEPT","proposal":null}` alla stessa rotta dell’annuncio produce il completamento con `201 TradeActionResult` e `Location: /api/trades/{id}`, senza trattativa intermedia committata.
+
+Esempio lista vuota per `GET /api/announcements?scope=marketplace&page=0&size=20`:
+
+```json
+{"items": [], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0}
+```
 
 ## Errori e comportamento del client
 
-Dopo conflitto, scadenza o commit incerto il client rilegge lo stato. Mostra saldo totale/riservato/disponibile solo dal server e distingue le arti. Categorie da distinguere: identità/proprietà, arte incoerente, offerta invalida, versione superata, annuncio occupato o terminale, disponibilità insufficiente e guasto transazionale. Nessuna esposizione di risorse altrui o scrittura parziale.
+Ogni errore F06 usa `{type, title, status, detail, instance, code}`, tutti obbligatori: `type="about:blank"`, `status` numero HTTP, altri campi stringhe. `detail` è un messaggio leggibile, non un contratto da confrontare; `instance` è il percorso richiesto, senza token o dati riservati. `401` include `WWW-Authenticate: Bearer`. Il formato si applica anche ai rifiuti dei filtri di sicurezza F06, senza modificare F01/F03/F04/F13.
+
+| HTTP | Codici e condizioni |
+| --- | --- |
+| `400` | `INVALID_REQUEST`: JSON malformato, tipo incompatibile o proprietà sconosciuta; `INVALID_QUERY`: query non valida; `INVALID_PATH`: ID percorso non interpretabile come intero positivo. |
+| `401` | `UNAUTHORIZED`: Bearer assente, scaduto, revocato o account non più autenticabile. |
+| `403` | `FORBIDDEN`: ruolo non ammesso o azione non consentita su un pubblico visibile. |
+| `404` | `ANNOUNCEMENT_NOT_FOUND`, `NEGOTIATION_NOT_FOUND`, `TRADE_NOT_FOUND`, `USER_NOT_FOUND`: risorsa assente o fuori visibilità. |
+| `409` | `ANNOUNCEMENT_UNAVAILABLE`: pubblico occupato o annuncio terminale; `VERSION_CONFLICT`: versione attesa superata; `NOT_NEGOTIABLE`; `FRIENDSHIP_REQUIRED`; `INSUFFICIENT_SCAGLIE`; `INSUFFICIENT_TRADABLE_COPIES`; `ANNOUNCEMENT_LIMIT_REACHED`; `CATALOG_IN_USE_BY_TRADE` per il futuro controllo F10. |
+| `410` | `ANNOUNCEMENT_EXPIRED`: avvio, modifica o consenso dopo il TTL. Nessun nuovo hold o trasferimento; rifiuto/annullamento dello scaduto seguono invece il successo `200` descritto sopra. |
+| `415` | `UNSUPPORTED_MEDIA_TYPE`: body fornito con Content-Type diverso da JSON. |
+| `422` | `VALIDATION_FAILED`: campi obbligatori assenti o fuori limite, combinazioni mode/proposal/recipientId incoerenti, variante duplicata o carta/arte non valida; `SELF_TRADE_NOT_ALLOWED`: pubblico proprio o privato verso sé stessi. |
+| `500` | `RESERVATION_STATE_INVALID`: hold o saldi incoerenti; `INTERNAL_ERROR`: guasto, overflow o inventario obbligatorio assente. |
+| `503` | `TEMPORARILY_UNAVAILABLE`: conflitto lock, timeout o insieme dei partecipanti cleanup cambiato; operazione annullata, senza retry automatico. |
+
+Per una mutazione su risorsa visibile si controllano identità/proprietà, stato e TTL, versione se richiesta, validità dell’offerta e disponibilità; nessun errore espone dati riservati della controparte. Codici e messaggi del controllo catalogo F10 devono essere integrati nel suo gestore esistente durante l’implementazione.
+
+Esempio di conflitto:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "The offer has changed. Refresh the negotiation before accepting it.",
+  "instance": "/api/negotiations/601/acceptances",
+  "code": "VERSION_CONFLICT"
+}
+```
+
+Il client mostra gli errori e i valori autorevoli del server; non ricostruisce saldi o hold e non compie addebiti locali. Può aggiornare normalmente le viste tramite GET, senza trasformare ciò in un workflow di recupero. Su scelta esplicita dell’utente del **2026-11-30** sono esclusi chiavi di idempotenza, deduplicazione delle creazioni, retry automatici di client/server, endpoint di stato delle richieste e workflow di recovery dopo esiti incerti. Due pubblicazioni riuscite identiche sono due annunci distinti, entro il limite degli aperti; nessun header identifica una ripetizione. Restano necessari transazioni atomiche, controlli di versione, flag e unicità dello storico per impedire trasferimenti duplicati sulla stessa trattativa.
 
 ## Criteri di accettazione
 
@@ -304,37 +510,62 @@ Scenari previsti, **non eseguiti**. Gli ID locali restano stabili; gli esiti son
 | F06-02 | Due rispondenti sullo stesso annuncio | Una sola trattativa, nessun effetto parziale per il perdente |
 | F06-03 | Due trattative prenotano gli stessi beni | Esito seriale, totale riservato entro disponibilità |
 | F06-04 | Arte richiesta insufficiente ma un'altra posseduta | Nessuna sostituzione; accettazione rifiutata senza hold parziali |
-| F06-05 | Retry di consenso della stessa versione | Nessun raddoppio di hold o trasferimento |
+| F06-05 | Consenso già presente sulla stessa versione di una trattativa ancora attiva | Verifica degli hold esatti senza crearne altri; controllo dello stato, senza retry automatici o deduplicazione delle richieste |
 | F06-06 | Modifica e consenso concorrenti | Versione precedente rifiutata o invalidata; modifica rilascia tutto e azzera i flag |
 | F06-07 | Risorse insufficienti all'avvio originale, invio privato o accettazione | Rollback dell'operazione; nessun nuovo hold parziale; stato prima della richiesta preservato |
 | F06-08 | Scadenza durante attesa dei lock, worker in ritardo | Cutoff dopo i lock; nessun consenso/completamento; hold scaduti non conteggiati |
-| F06-09 | Dopo la definizione della corrispondenza, un acquisto tenta di spendere la risorsa prenotata | Rifiuto senza intaccare gli hold vivi del saldo identificato |
+| F06-09 | Un acquisto tenta di spendere Scaglie prenotate | Rifiuto senza intaccare gli hold vivi |
 | F06-10 | Secondo consenso valido | Trasferimenti, consumo hold, storico e chiusura atomici |
 | F06-11 | Guasto durante il completamento | Rollback di trasferimenti, hold e stato |
-| F06-12 | Rifiuto, annullamento, scadenza o retry dopo completamento | Rilascio senza doppio trasferimento; ripubblicazione pubblica valida senza hold |
-| F06-13 | Cancellazione catalogo con annunci/trattative coinvolti | Invalidazione e rilascio di entrambi i lati prima della conversione |
+| F06-12 | Rifiuto, annullamento o scadenza; successiva azione su uno scambio già completato | Rilascio degli hold nei primi casi; solo il rifiuto pubblico valido ripubblica senza hold. Dopo il completamento: nessun trasferimento o ripubblicazione aggiuntivi, `404` sulla trattativa rimossa e `409 ANNOUNCEMENT_UNAVAILABLE` sull’annuncio terminale visibile |
+| F06-13 | Cancellazione o sostituzione arti con riferimenti aperti non scaduti, anche soltanto richiesti | Conflitto `409`; annunci, trattative, hold e collezioni invariati; invalidazione forzata rinviata |
 | F06-14 | Privato ad amico, non amico o sé stesso | Solo amico accettato e distinto; casi rifiutati senza hold |
 | F06-15 | Offerta vuota accettata | Consenso nel flag, nessuna riga token/carte vuota |
 | F06-16 | Ultima copia trasferita, vecchi hold scaduti | Rimozione della tripla a zero senza FK al possesso |
 | F06-17 | Prima controproposta pubblica negoziabile | Versione 2, entrambi falsi e nessun hold |
 | F06-18 | Prima risposta accetta direttamente | Prenotazione di entrambi e completamento nello stesso commit; fallimento lascia pubblico senza hold |
 | F06-19 | Rifiuto pubblico prima/dopo scadenza | Prima: originale ripubblicato senza hold; dopo: `EXPIRED`; TTL immutato |
-| F06-20 | Messaggi prima e durante la trattativa | Correlazione annuncio/trattativa nel servizio separato |
-| F06-21 | Pulizia ripetuta | Storico concluso preservato; deduplicazione statistiche richiede il meccanismo da definire |
+| F06-20 | Messaggi e FrontEnd | Attività rinviate; nessuna implementazione o verifica richiesta in questa porzione backend |
+| F06-21 | Pulizia account e storico concluso | Aperti eliminati senza aggregazioni; TRADES_COMPLETED conservata senza job di cancellazione |
 | F06-22 | Modifica di carte/arti/quantità/token | Tutti gli hold rilasciati al commit, versione incrementata e flag falsi |
 | F06-23 | Nuova offerta valida ma risorse non disponibili | Modifica senza prenotazione; la successiva accettazione insufficiente fallisce senza effetti parziali |
 | F06-24 | Lato accettato con offerta vuota, poi modifica non vuota | Flag azzerato; nessun hold fino al nuovo consenso |
 | F06-25 | Rimozione dell'amicizia durante uno scambio pubblico o privato | Trattativa conservata con TTL invariato e normali transizioni; nuovi scambi privati rifiutati finché manca un'amicizia `accepted` |
 | F06-26 | Soft delete del pubblicatore o di un partecipante privato | Pulizia delle operazioni aperte coinvolte e rilascio degli hold di entrambi i lati; scambi completati preservati |
-| F06-27 | Soft delete del rispondente pubblico prima della scadenza | Originale ripubblicato senza hold, con offerte originali e scadenza invariata |
-| F06-28 | Soft delete del rispondente pubblico a TTL esaurito | Nessuna ripubblicazione; annuncio `EXPIRED`, trattativa chiusa e hold rilasciati |
-| F06-29 | Soft delete con scambi completati e operazioni concorrenti | Storico e trasferimenti conclusi conservati; atomicità e recupero del cleanup da concordare prima della verifica |
+| F06-27 | Soft delete del rispondente pubblico prima della scadenza | Annuncio aperto e trattativa eliminati, hold di entrambi rilasciati; nessuna ripubblicazione |
+| F06-28 | Soft delete del rispondente pubblico a TTL esaurito con annuncio ancora aperto in archivio | Annuncio aperto e trattativa eliminati, hold residui rilasciati; storico concluso intatto |
+| F06-29 | Soft delete con scambi completati e operazioni concorrenti | Unica transazione F01/F13/F06; storico conservato, partecipanti riletti dopo i lock, rollback e 503 se ne manca uno; nessun retry automatico |
+| F06-30 | Completamento con copie cedute | Per ogni variante il cedente perde la quantità ceduta sia da `owned_replica` sia da `tradable_replica`; altri hold vivi preservati |
+| F06-31 | Ricezione di una variante già posseduta | `owned_replica` aumenta della quantità ricevuta; la ricezione non incrementa `tradable_replica` |
+| F06-32 | Ricezione di una variante non posseduta | Nuova tripla con possesso pari alla quantità ricevuta e `tradable_replica = 0` |
+| F06-33 | Stessa variante offerta da entrambi i partecipanti | Possesso finale calcolato con entrate e uscite; scambiabilità finale diminuita delle sole uscite, senza compensazione delle entrate |
+| F06-34 | Completamento con risorse sufficienti ma non spendibili ordinariamente perché prenotate dallo scambio | Regolamento dedicato riuscito, senza doppio conteggio della propria riserva; copertura degli hold altrui preservata |
+| F06-35 | Hold monetario mancante o incoerente al regolamento | Operazione rifiutata senza trasferimenti, consumo parziale o nuovo consenso committato |
+| F06-36 | Entrate attese sufficienti ma risorse uscenti non coperte prima degli accrediti | Rollback; nessun finanziamento delle uscite con le entrate |
+| F06-37 | Guasto nel cleanup account dopo il rilascio degli hold | Rollback comune di scambi, amicizie, token e soft delete |
+| F06-38 | Pubblico senza trattativa richiede una carta oggetto di cancellazione o sostituzione arti | Conflitto catalogo anche senza possesso del pubblicatore o hold |
+| F06-39 | Operazione catalogo e creazione di un’offerta concorrenti | Ordine seriale sotto guard condiviso/esclusivo; nessun nuovo riferimento aperto a una variante rimossa |
+| F06-40 | Copia posseduta e prenotata in F06 usata in F05/F07 | Prenotazione non sottratta dal possesso per il gioco; nessun rifiuto dovuto al solo hold |
+| F06-41 | Collezione aggiorna la scambiabilità con hold vivi | Lock utente comune e riduzione rifiutata sotto il totale prenotato; integrazione assunta, non implementata da F06 |
+| F06-42 | Pubblicazione oltre i 20 annunci aperti oppure offerta oltre i limiti | 409 per limite annunci, 422 per limiti offerta; nessuna scrittura parziale |
+| F06-43 | Liste vuote, filtri combinati, pagina oltre i risultati o query invalida | Pagina 200 e conteggi coerenti nei primi casi; 400 INVALID_QUERY per query non valida |
+| F06-44 | Due creazioni identiche riuscite | Due annunci distinti entro i limiti; nessuna deduplicazione o chiave di idempotenza |
+| F06-45 | Versione o importo JSON fuori dal formato decimale canonico | 400 per tipo incompatibile, 422 per stringa fuori dominio; nessuna perdita di precisione |
+| F06-46 | Consultazione o azione fuori proprietà/visibilità, anche ADMIN | 404 per risorsa non visibile, 403 per azione vietata su pubblico visibile; nessun dato riservato esposto |
+| F06-47 | Lock incompatibile sul catalogo o sulla riga utente F06 | Tentativo non attendente, rollback e 503 senza retry automatico |
+| F06-48 | Installazione della futura migrazione F06 | V18 da verificare sulla catena integrata dei colleghi; nessuna versione intermedia occupata da F06 |
 
 ## Verifiche, decisioni aperte e impatto
 
-Allineamento documentale alla v1.1; nessuna API, migrazione, pulizia o prenotazione è implementata. Le prove transazionali devono essere eseguite dopo l'implementazione.
+Revisione documentale del **2026-11-30**, su approvazione dell’utente: regolamento dedicato, guard catalogo di transazione, cleanup account atomico e politica catalogo restrittiva della prima versione. Lettore prenotazioni e addebito ordinario esistono già; nessuna API, migrazione, scrittura hold, operazione di regolamento o integrazione cleanup/catalogo F06 viene implementata da questa revisione. I criteri sopra sono previsti, **non eseguiti**.
 
-Gli importi monetari generici rappresentano Scaglie. Restano da definire eventuali estensioni multirisorsa; inoltre rotte e payload definitivi, errori, serializzazione a 64 bit, paginazione F06, deduplicazione delle creazioni, guard catalogo, timeout/retry, lotti, statistiche, altre politiche di conservazione, frammenti, giocabilità e consegna affidabile. Sono confermati la permanenza degli scambi dopo rimozione dell'amicizia, il cleanup dei soli scambi aperti al soft delete, la conservazione dello storico completato e il rifiuto/ripubblicazione per l'annuncio pubblico valido della controparte. Il coordinamento transazionale F01/F13 e la visibilità dello storico dopo cancellazione account restano aperti. L'assenza di paginazione è una decisione F13 e non definisce la paginazione degli elenchi F06. Non sono più lacune della v1.1 la prenotazione di pubblicazione o lo stato separato di lato già prenotato: questi comportamenti non fanno parte del modello corrente.
+Verifica documentale della baseline del **2026-11-30**, checkout `feature/trades`: controllati link relativi e frammenti nei Markdown di `docs/` e nei riferimenti generali README/linee guida/AGENTS, senza riferimenti locali irrisolti. Le 56 voci della guida API comprendono 15 F06 `Planned`, tutte corrispondenti alle rotte di questa pagina. I quattro esempi JSON/HTTP sono sintatticamente validi; verificati TTL dell’esempio e calcoli di possesso/scambiabilità. Colonne e tipi delle cinque tabelle F06 coincidono fra questa pagina, DBML e i due diagrammi Mermaid della specifica; il file di layout contiene le cinque tabelle. Confermata l’assenza di V18 fra gli undici script correnti. Controlli statici documentali, senza eseguire test applicativi, flussi HTTP, SQL o migrazioni; le evidenze implementative F03 precedenti restano distinte.
+
+Gli importi monetari rappresentano Scaglie. Contratto HTTP, ruoli, errori, serializzazione, limiti e filtri sono definiti su delega dell’utente; carte prenotate giocabili e gestione della scambiabilità tramite collezione sono decisioni confermate. La funzione collezione è assunta come dipendenza e non ancora implementata. Retry, deduplicazione e workflow di recovery sono fuori perimetro, non decisioni bloccanti.
+
+Restano da concordare gli effetti dei trasferimenti completati sui mazzi, il riutilizzo delle copie fra mazzi e l’eventuale pulizia periodica degli scaduti. Lock minimi, cleanup account sincrono senza ripubblicazione, storico conservato e versione F06 V18 sono definiti. Messaggi, notifiche, presentazione dello storico e FrontEnd sono rinviati. La compatibilità della futura V18 con i branch dei colleghi va verificata all’integrazione, senza applicare migrazioni in questa attività.
+
+Regolamento delle risorse prenotate, mancato incremento della scambiabilità in entrata, consumo della scambiabilità in uscita, primitiva del guard e confine atomico F01/F13/F06 sono decisioni approvate, ancora da implementare. Restano confermati TTL, consenso, permanenza dopo rimozione amicizia e conservazione dello storico completato. L’assenza di paginazione F13 non definisce gli elenchi F06. Invalidazione forzata e conversione sono rinviate; non bloccano la prima versione restrittiva.
 
 ## Collegamenti
 

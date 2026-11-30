@@ -3,7 +3,7 @@
 ID funzionalità: **F13**; dipendenze: **F01** e **F06**.
 Perimetro: richieste e amicizie reciproche; contratto API definito e backend implementato, frontend e F06 da completare.
 Implementazione: **backend F13 e cleanup amicizie F01 disponibili nella copia di lavoro** del branch `feature/f13-friendships-backend`; frontend e F06 esclusi dall'attività su scelta dell'utente. Responsabile: **DA DEFINIRE**.
-Ultimo aggiornamento significativo: **2026-11-24**, migrazione amicizie V11. Il contratto API risale al **2026-11-20**; ruoli, errori, elenchi completi e requisiti F01/F06 al **2026-11-18**.
+Ultimo aggiornamento significativo: **2026-11-30**, approvato il futuro cleanup atomico F01/F13/F06; integrazione F06 non implementata. Il **2026-11-24**, migrazione amicizie V11. Il contratto API risale al **2026-11-20**; ruoli, errori, elenchi completi e requisiti F01/F06 al **2026-11-18**.
 Fonti dati e invarianti: [specifica canonica v1.1](Database/database-schema-v1.1.md) e [DBML](Database/db_schema-v1.1.dbml). V11 realizza i vincoli F13 del modello esistente.
 Aggiornamento implementativo: **2026-11-24**. Migrazione V11, API e cleanup atomico F01; verifiche e problemi dell'attività nel [report](../report/2026-11-22-implementazione-amicizie.md). Le evidenze precedenti restano storiche.
 
@@ -235,10 +235,10 @@ Decisioni confermate dall'utente il **2026-11-18**:
 
 - Alla cancellazione logica dell'account devono essere eliminate tutte le sue righe `FRIENDSHIPS`, sia `pending` sia `accepted`, indipendentemente dal lato della coppia e da `requested_by`.
 - Alla cancellazione logica si puliscono soltanto gli scambi ancora aperti dell'account, pubblici e privati: annunci `PUBLISHED` e trattative `PENDING`, con le rispettive prenotazioni. Gli scambi completati e il relativo storico si conservano; non vengono annullati i trasferimenti già conclusi. Il cleanup non è una cancellazione indiscriminata di tutte le righe F06 riferite all'account.
-- Se l'account eliminato è il rispondente a un annuncio pubblico di un altro utente, la chiusura segue il rifiuto F06: si elimina la trattativa, si rilasciano tutti gli hold di entrambi i lati e si ripubblica l'annuncio originale senza hold, con le offerte originali e lo stesso `expires_at`. Nessuna controproposta sostituisce l'offerta originale ripubblicata. Se il TTL è già esaurito al controllo autorevole, l'annuncio passa a `EXPIRED` e non viene ripubblicato.
+- Decisione dell’utente del **2026-11-30**: se l’account eliminato è rispondente a un pubblico altrui aperto, si rilasciano entrambi gli insiemi di hold e si eliminano trattativa e annuncio, anche se il TTL non è esaurito. Nessuna ripubblicazione al soft delete; la precedente regola del 2026-11-18 è superata. Il normale rifiuto tra utenti attivi segue invece il contratto F06.
 - Alla sola rimozione di una propria amicizia da parte di un partecipante `USER` o `ADMIN`, gli scambi pubblici e privati esistenti persistono con il TTL originario F06. La rimozione non li annulla, non li rinnova e non ne modifica consensi o prenotazioni; restano possibili le normali transizioni F06.
 
-La pulizia delle amicizie al soft delete avviene nella transazione F01, con rollback comune. Il cleanup degli scambi, la conservazione dello storico F06 e la ripubblicazione degli annunci della controparte restano requisiti futuri F06; atomicità, recupero e rappresentazione dello storico F06 sono DA DEFINIRE.
+La pulizia delle amicizie al soft delete avviene nella transazione F01, con rollback comune. Il cleanup degli scambi, la conservazione dello storico F06 e l’eliminazione degli annunci aperti della controparte coinvolti restano requisiti futuri F06; l’atomicità comune F01/F13/F06 e la scoperta/lock/rilettura dei partecipanti sono approvate dall’utente il **2026-11-30**, ancora da implementare secondo il [contratto F06](scambi-mercato.md#amicizie-e-cancellazione-degli-account). Lock minimi non attendenti definiti nel contratto F06; storico conservato senza job di cancellazione e sua presentazione rinviata al FrontEnd. Su scelta dell’utente del 2026-11-30 F06 non introduce retry automatici, deduplicazione delle richieste o workflow di recovery; un insieme di partecipanti cambiato dopo i lock produce rollback e `503`.
 
 Il cleanup delle sole amicizie è implementato con F01 nella stessa transazione dal **2026-11-22**. Gli effetti sugli scambi e sul relativo storico restano specifiche F06 da implementare; questa attività non introduce tabelle o servizi di scambio.
 
@@ -267,10 +267,10 @@ La tabella mantiene i criteri di accettazione del contratto, inclusi gli scenari
 | Ordinamento delle richieste e degli amici | Richieste per `createdAt` decrescente, amici per `acceptedAt` decrescente; a parità di data `otherUserId` crescente. |
 | Consultazione di relazione assente verso utente accessibile | `200` con profilo pubblico minimo, `relationship = "none"` e timestamp nulli. |
 | Cancellazione fisica e logica | Cascata soltanto nel primo caso; al soft delete pulizia applicativa di tutte le richieste e amicizie, su entrambi i lati. |
-| Cancellazione logica con scambi pubblici e privati in corso | Pulizia delle operazioni aperte e rilascio degli hold di entrambi i lati; annuncio pubblico valido della controparte ripubblicato come da rifiuto F06. |
+| Cancellazione logica con scambi pubblici e privati in corso | Hold di entrambi rilasciati, trattative e annunci aperti coinvolti eliminati senza ripubblicazione; storico completato conservato |
 | Cancellazione logica con scambi completati | Scambi e storico completati conservati, senza inversione dei trasferimenti. |
-| Account eliminato rispondente a un annuncio pubblico ancora valido | Trattativa e hold eliminati; annuncio originale `PUBLISHED`, offerte originali e `expires_at` invariati. |
-| Account eliminato rispondente a un annuncio pubblico già scaduto | Nessuna ripubblicazione, stato `EXPIRED` e hold rilasciati secondo F06. |
+| Account eliminato rispondente a un annuncio pubblico ancora valido | Hold di entrambi rilasciati, trattativa e annuncio aperto eliminati; nessuna ripubblicazione |
+| Account eliminato rispondente a un annuncio pubblico già scaduto ma ancora aperto in archivio | Hold residui rilasciati, trattativa e annuncio aperto eliminati; storico completato intatto |
 | Rimozione della propria amicizia, da `USER` o `ADMIN`, con scambi esistenti | Scambi pubblici e privati conservati, scadenza originaria invariata e normali transizioni F06 applicabili. |
 | Scambio privato verso non amico o relazione `pending` | Rifiuto senza creazione di trattativa o hold, secondo F06. |
 
@@ -281,7 +281,7 @@ I test F13 sono `FriendshipControllerDatabaseTests`, `FriendshipConcurrencyDatab
 - Concordare responsabili e attività delle aree, collegandole alla funzionalità F13.
 - Il contratto API è definito: percorsi, Bearer JWT, payload, codici HTTP, formato degli errori, ordine dei controlli ed elenchi completi ordinati dal più recente. Non restano approvazioni API pendenti; la definizione non attesta implementazione.
 - Dettagliare schermate, conferme e stati dell'interfaccia, accessibilità e integrazione con F01, mantenendo i campi e l'ordinamento fissati dal contratto.
-- Integrare in futuro F06 con il cleanup F01/F13 disponibile: scambi aperti, hold, storico completato e ripubblicazione richiedono ancora implementazione e verifiche. Nessuna integrazione F06 viene attestata dai test F13.
+- Integrare in futuro F06 con il cleanup F01/F13 disponibile: eliminazione degli annunci aperti coinvolti senza ripubblicazione, rilascio hold e storico completato conservato secondo la decisione del 2026-11-30. Nessuna integrazione F06 viene attestata dai test F13.
 - Valutare eventuali indici solo con evidenze pertinenti; le estensioni escluse dalla prima versione non bloccano l'API semplice descritta qui.
 
 [Indice BackEnd](README.md) · [Indice generale](../README.md) · [Accesso utenti F01](accesso-utenti.md) · [Scambi F06](scambi-mercato.md) · [Interfaccia amicizie](../FrontEnd/amicizie.md) · [Interfaccia scambi](../FrontEnd/scambi-mercato.md)

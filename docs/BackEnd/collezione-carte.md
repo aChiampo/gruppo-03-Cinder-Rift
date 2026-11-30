@@ -2,7 +2,7 @@
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: 2026-11-27, riscrittura approvata dello schema V3 e del seed V5 con ID generati e arti definitive, rimozione dei tre campi carta e delle migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+Ultimo aggiornamento significativo: 2026-11-30, collegamento alla politica catalogo F06 restrittiva approvata e non implementata. Il 2026-11-27, riscrittura approvata dello schema V3 e del seed V5 con ID generati e arti definitive, rimozione dei tre campi carta e delle migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
 
 ## Obiettivo e decisioni note
 
@@ -114,7 +114,7 @@ Esempio illustrativo:
 }
 ```
 
-`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
+`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. Su decisione dell’utente del **2026-11-30**, l’aggiornamento di tale contatore compete alla collezione ed è assunto disponibile come dipendenza F06; la funzione manca nel codice corrente e non è implementata da questa attività. Il futuro scrittore usa il medesimo lock esclusivo utente e rifiuta riduzioni sotto gli hold vivi; questa nota non introduce endpoint di scrittura o nuove regole di incremento. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
 
 ## Errori e persistenza
 
@@ -184,8 +184,9 @@ Controlli SQL separati, nello stesso database isolato, verificano tutte le 30 as
 - `CARDS_ARTS` ha PK `(id_card, art_code)`, `id_art` auto-incrementale univoco e unicità `(id_card, id_art)`. La FK composta della collezione garantisce che l'arte appartenga alla carta; l'URL dell'arte rimane nullable.
 - `owned_replica` è obbligatorio e maggiore di zero; `tradable_replica` è obbligatorio e compreso fra zero e il possesso. Una tripla assente significa zero solo dopo una lettura riuscita. Il trasferimento dell'ultima copia elimina la riga.
 - Le copie scambiabili disponibili sono `tradable_replica` meno la somma degli hold non scaduti della stessa tripla. Prenotare non modifica i due contatori. Prima di eliminare una riga occorre consumare o rilasciare gli hold attivi; non esiste una FK degli hold alla riga volatile di possesso.
-- I mazzi scelgono esplicitamente `id_card_art`. Possesso per variante, effetti dei trasferimenti sui mazzi e disponibilità per il gioco richiedono validazione backend; le prenotazioni economiche non decidono da sole la giocabilità.
-- Il modello completo prevede il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune). Nel modello completo, la cancellazione logica di carte o espansioni invalida prima le trattative e rilascia entrambi i lati, poi converte le copie e ripulisce collezione e mazzi; tassi e frammenti restano da definire. Il CRUD F10 corrente rifiuta invece la modifica o cancellazione di carte presenti in collezioni o mazzi; non implementa ancora questi flussi futuri.
+- Al completamento F06, per ogni variante il cedente perde la quantità ceduta da entrambi i contatori; il ricevente aumenta soltanto `owned_replica`, con `tradable_replica` invariato o inizializzato a zero. Entrate e uscite della stessa variante non compensano il consumo di scambiabilità. [Regola canonica F06](scambi-mercato.md#copie-trasferite-al-completamento), documentata e non implementata.
+- I mazzi scelgono esplicitamente `id_card_art`. Possesso per variante, effetti dei trasferimenti sui mazzi e disponibilità per il gioco richiedono validazione backend; le copie prenotate restano giocabili su decisione dell’utente del 2026-11-30, senza sottrarre gli hold dal possesso.
+- Il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune) usa il guard catalogo advisory di transazione approvato il 2026-11-30, ancora da implementare. La [prima versione F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata) estende il rifiuto delle cancellazioni/sostituzioni arti ai riferimenti aperti non scaduti; resta il rifiuto corrente per carte in collezioni o mazzi. Conversione forzata e pulizia automatica dei mazzi rinviate; integrazione F06 soltanto documentata.
 
 ## Da definire
 

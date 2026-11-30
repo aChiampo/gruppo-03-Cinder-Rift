@@ -1,9 +1,9 @@
 # Scambi privati e marketplace
 
 ID: F06 · Perimetro: confermato; specifica sintetica.
-Implementazione: non iniziata. Responsabile: DA DEFINIRE (Web Developer).
+Implementazione: non iniziata; attività rinviata su richiesta dell’utente del **2026-11-30**. Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-18**, propagazione delle decisioni dell'utente su rimozione amicizia, cancellazione account, storico completato e ripubblicazione dell'annuncio pubblico della controparte. La durata di due giorni è confermata dal 2026-11-09. Verifiche applicative: non eseguite.
+Ultimo aggiornamento significativo: **2026-11-30**, contratto HTTP e liste F06 definiti su delega; carte prenotate giocabili e retry/recovery esclusi, senza implementazione. Cleanup account aggiornato con eliminazione degli annunci aperti coinvolti senza ripubblicazione e conservazione dello storico completato; sostituisce la precedente ripubblicazione prevista il **2026-11-18**. La rimozione dell’amicizia conserva gli scambi esistenti. La durata di due giorni è confermata dal 2026-11-09. Verifiche applicative: non eseguite.
 
 ## Obiettivo e decisioni note
 
@@ -11,9 +11,17 @@ Ultimo aggiornamento significativo: **2026-11-18**, propagazione delle decisioni
 - Mostrare carte e crediti offerti/richiesti, consenso delle parti e scadenza autorevole restituita dal server per proposte pubbliche e private, secondo il [contratto canonico F06](../BackEnd/scambi-mercato.md#flussi). La durata confermata è due giorni dalla creazione dell’annuncio; avvio, controproposte e ripubblicazione non rinnovano il termine.
 - Lo scambio di carte e crediti è approvato dal committente.
 - L'avvio di scambi privati e la prosecuzione di quelli esistenti dopo rimozione dell'amicizia seguono il [contratto F06](../BackEnd/scambi-mercato.md#amicizie-e-cancellazione-degli-account), collegato a [F13](amicizie.md). L'interfaccia deve distinguere l'impossibilità di avviare un nuovo privato dalla possibilità di proseguire una trattativa già esistente, senza rinnovarne la scadenza.
-- Cancellazione account, conservazione dello storico completato e ripubblicazione dell'annuncio pubblico originale della controparte seguono la stessa sezione canonica F06. Dopo il riallineamento, la vista riflette stato, offerte e scadenza restituiti dal server; nessuna ripubblicazione visuale rinnova il TTL. I requisiti sono documentati ma non implementati.
+- Il futuro client seguirà il cleanup account aggiornato il **2026-11-30** nel [contratto F06](../BackEnd/scambi-mercato.md#amicizie-e-cancellazione-degli-account): annunci aperti coinvolti eliminati senza ripubblicazione, storico completato conservato. Messaggi, notifiche e FrontEnd sono rinviati; nessuna schermata viene realizzata da questa attività.
 
-## Da definire
+## Integrazione del contratto definito
+
+Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico HTTP](../BackEnd/scambi-mercato.md#endpoint-necessari); non sono ancora disponibili nel backend e non viene introdotta una modalità simulata. Il client conserva come stringhe le versioni e gli importi F06 e usa i codici Problem Details descritti dal contratto per gli errori.
+
+Gli elenchi consumano la pagina server e i filtri ammessi; il client non scarica tutti i dati per ricostruire paginazione o disponibilità. Consenso e modifica usano la versione corrente ricevuta. Un hold F06 non disabilita l’uso della carta nei mazzi o nel gioco.
+
+Su richiesta dell’utente, niente chiavi di idempotenza, deduplicazione, retry automatici o workflow di recovery; errori e normali aggiornamenti delle viste restano necessari. L’aggiornamento della scambiabilità compete alla collezione come dipendenza assunta e non viene realizzato dalla UI F06.
+
+## Attività rinviate
 
 - Schermate e presentazione del doppio consenso, degli stati e della scadenza secondo il contratto canonico F06.
 - Modifica, annullamento, scadenza e gestione dei conflitti indicati dal server.
