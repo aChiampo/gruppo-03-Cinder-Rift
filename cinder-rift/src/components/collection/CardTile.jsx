@@ -28,11 +28,13 @@ export default function CardTile({ card, selected, onSelect }) {
       </span>
       <span className="tile-body">
         <span className="tile-name" title={card.name}>{card.name}</span>
-        <span className="tile-faction" style={isCreature ? { color } : undefined}>
-          {isCreature && factionById[card.faction] && <FactionIcon faction={card.faction} size={16} />}
-          {faction.singular}
+        <span className="tile-meta">
+          <span className="tile-faction" style={isCreature ? { color } : undefined}>
+            {isCreature && factionById[card.faction] && <FactionIcon faction={card.faction} size={16} />}
+            {faction.singular}
+          </span>
+          <span className="tile-rarity" style={{ color: rarity.color }}>{rarity.label}</span>
         </span>
-        <span className="tile-rarity" style={{ color: rarity.color }}>{rarity.label}</span>
       </span>
       {isCreature && (
         <span className="tile-stats">

@@ -7,11 +7,14 @@ import {
   PackageOpen,
 } from "lucide-react";
 import FilterPanel from "../components/collection/FilterPanel.jsx";
-import CardTile from "../components/collection/CardTile.jsx";
 import CardDetail from "../components/collection/CardDetail.jsx";
+import CreatureCard from "../components/cards/CreatureCard.jsx";
+import EquipmentCard from "../components/cards/EquipmentCard.jsx";
 import Pagination from "../components/collection/Pagination.jsx";
 import { useCardCollection } from "../hooks/useCardCollection.js";
 import { PAGE_SIZE, SORT_OPTIONS } from "../models/cards.js";
+import { rarityById } from "../models/cards.js";
+import { factionById } from "../data/factions.js";
 
 export default function CollectionScreen({ go, catalog = false }) {
   const c = useCardCollection({ catalog });
@@ -141,11 +144,38 @@ export default function CollectionScreen({ go, catalog = false }) {
           <ul className={`card-grid ${busy ? "busy" : ""}`}>
             {c.visible.map((card) => (
               <li key={card.id}>
-                <CardTile
-                  card={card}
-                  selected={selected?.id === card.id}
-                  onSelect={() => setChosenId(card.id)}
-                />
+                {card.type === "equipment" ? (
+                  <EquipmentCard
+                    compact
+                    card={{
+                      id: card.id,
+                      name: card.name,
+                      rarity: rarityById[card.rarity]?.label ?? card.rarity,
+                      power: card.power,
+                      energy: card.energy,
+                      image: card.art?.src,
+                    }}
+                    selected={selected?.id === card.id}
+                    onSelect={() => setChosenId(card.id)}
+                  />
+                ) : (
+                  <CreatureCard
+                    compact
+                    card={{
+                      id: card.id,
+                      name: card.name,
+                      faction: factionById[card.faction]?.label ?? "Generica",
+                      rarity: rarityById[card.rarity]?.label ?? card.rarity,
+                      energy: card.energy,
+                      attack: card.attack,
+                      defense: card.defense,
+                      power: card.power,
+                      image: card.art?.src,
+                    }}
+                    selected={selected?.id === card.id}
+                    onSelect={() => setChosenId(card.id)}
+                  />
+                )}
               </li>
             ))}
           </ul>
