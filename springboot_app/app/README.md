@@ -1,6 +1,39 @@
 # Applicazione backend
 
-Verifica Step 4 del **2026-11-27**: `./mvnw test` ha superato **272 test backend**, senza fallimenti, errori o casi saltati; la migrazione V12 è stata applicata al database di test PostgreSQL dedicato. In Step 5, `./mvnw test` in `springboot_app/game_engine/` ha superato **59 test JUnit**. In questo aggiornamento non sono rieseguiti backend, frontend, browser o distribuzione Compose.
+Integrazione F03/F07/F08 del **2026-11-30**: V12 PvP/storico e V13/V14 F03 coesistono nella catena di **12 migrazioni**, V1–V8 e V11–V14. Verifica corrente: `./mvnw test` ha superato **421 test backend** in 37 report, senza fallimenti, errori o casi saltati, su PostgreSQL 18.7 nel database temporaneo `cinder_rift_merge_test`. Il test di migrazione verifica anche le 12 versioni Flyway; motore separato e frontend non rieseguiti.
+Verifica Step 4 F07/F08 del **2026-11-27**, eseguita prima dell’integrazione F03: `./mvnw test` ha superato **272 test backend**, senza fallimenti, errori o casi saltati; V12 è stata applicata al database PostgreSQL di test. In Step 5, `./mvnw test` in `springboot_app/game_engine/` ha superato **59 test JUnit**. Questi esiti sono storici e non attestano la suite combinata corrente.
+Storico della rinumerazione F03 del **2026-11-27**: in quel branch V12 era riservata all’altra PR, quindi la catena F03 contava 11 script (V1–V8, V11 e V13–V14). Il testo e le verifiche di quel branch restano evidenze pre-integrazione PvP.
+Rinumerazione F03 del **2026-11-27**: nel branch F03, `V13__create_f03_packs_schema.sql` e `V14__normalize_f03_slot_pull_rates.sql` sostituirono le precedenti V12/V13 per riservare V12 all’altra PR. Quel branch conteneva 11 script (V1–V8, V11 e V13–V14); il merge corrente integra anche V12 e porta il totale a 12. [Compatibilità e ordine](../../docs/BackEnd/acquisto-pacchetti.md).
+
+Verifica della rinumerazione del **2026-11-27**: **19 test mirati superati**, zero fallimenti, errori o casi saltati, con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo isolato, senza volumi applicativi. Comando dalla cartella backend: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=PackMigrationDatabaseTests,RoundConfigurationMigrationDatabaseTests,BattleSeedMigrationDatabaseTests,CardArtworkMigrationDatabaseTests" clean test`, con connessione e chiave JWT di prova e scheduler/Compose disabilitati come descritto sotto. Verificati installazione, sequenza esatta V1–V8/V11/V13–V14, aggiornamenti, conservazione dei dati, rollback ed esecuzione successiva senza migrazioni. Controllati 468 collegamenti relativi della documentazione e assenza di vecchi script nelle risorse compilate. Suite completa, JAR e catena combinata con la V12 dell’altra PR non verificati; database applicativo non modificato.
+
+Acquisto F03 implementato il **2026-11-27**, su richiesta dell’utente: `POST /api/users/me/pack-purchases` addebita Scaglie disponibili e accredita pacchetti chiusi nello stesso commit. Nessuna migrazione aggiunta o modificata, deduplicazione o cronologia acquisti. [Contratto corrente](../../docs/BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http).
+
+I servizi [DebitService](src/main/java/webapp/economy/DebitService.java) e [ReservationReader](src/main/java/webapp/economy/ReservationReader.java) sono riutilizzabili da F03 e dai futuri servizi F06. Richiedono una transazione del chiamante; il lettore richiede il lock esclusivo dell’utente già acquisito. Il servizio di addebito acquisisce utente e inventario e preserva gli hold monetari, confermati in Scaglie. Futuri scrittori F06 devono usare il medesimo guard utente. In assenza completa delle tre tabelle F06 le prenotazioni valgono zero; storage parziale restituisce `503`, hold vivi incoerenti impediscono la spesa. Nessun errore di lettura diventa disponibilità libera. Backend di mercato, frontend e seed commerciale esclusi.
+
+Le verifiche datate dell’apertura e dell’integrazione sotto sono precedenti all’acquisto.
+
+## Verifica acquisto F03 del 2026-11-27
+
+Verifica finale sulla copia di lavoro con JDK **21.0.11**, Maven Wrapper offline e PostgreSQL **18.6** in un container temporaneo dedicato, senza volumi applicativi. Completato `verify`: **412 test backend superati**, zero fallimenti, errori o casi saltati; prodotto `target/app-0.0.1-SNAPSHOT.jar`. Database applicativo non modificato; nessuna nuova migrazione. Frontend, browser, motore separato e flussi di mercato F06 non rieseguiti.
+
+```powershell
+.\mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" verify
+```
+
+Configurare le variabili di connessione e sicurezza descritte sotto su un database di prova dedicato, con entrambi gli scheduler e Docker Compose disabilitati per i test. Il database temporaneo usato per questa verifica esponeva soltanto il loopback sulla porta `55439`.
+
+- [PackPurchaseDatabaseTests](src/test/java/webapp/pack/PackPurchaseDatabaseTests.java): **49 test**, con JWT e ruoli reali, contratto OpenAPI, input rigoroso, prezzo corrente, creazione/incremento del possesso, richieste ripetute, prezzo zero, limiti interi, rollback dopo credito, inventario mancante, risorse e mercy invariati, prenotazioni e disponibilità, hold mancanti/incoerenti, storage parziale e concorrenza con altri acquisti, scrittori di hold, aperture, PUT/DELETE amministrativi e cancellazione account.
+- [ReservationReaderDatabaseTests](src/test/java/webapp/economy/ReservationReaderDatabaseTests.java): **5 test**, con cutoff esatto, hold del rispondente, overflow della somma, SQL malformato e introduzione successiva dello storage senza cache. Gli schemi e le tabelle F06 sono fixture esclusivamente di test; non sono migrazioni o inizializzazioni applicative.
+- La suite completa comprende anche i **47 test API/transazionali di apertura** e i test esistenti di autenticazione, profili, amicizie, catalogo, mazzi e migrazioni.
+
+Apertura F03 implementata il **2026-11-27**, su richiesta dell’utente: letture dell’inventario e apertura atomica di 1–10 pacchetti dello stesso tipo, filtri cumulativi, carte equiprobabili, artwork indipendente con fallback Standard e mercy sull’ultimo slot. Il servizio di validazione verifica i flussi amministrativi POST/PUT e ogni apertura. Nessuna nuova migrazione o seed commerciale; acquisto e frontend F03 restano esclusi. [Contratto e limiti](../../docs/BackEnd/acquisto-pacchetti.md).
+
+Aggiornamento F03 del **2026-11-27**, su decisione dell’utente: V13 crea direttamente `mercy_rarity` in `packs` come FK nullable; `user_mercy` conserva soltanto utente, pacchetto e contatore. CRUD e apertura usano questo campo; la garanzia sostituisce l’ultimo slot con la rarità esatta configurata quando necessaria. Acquisto non implementato. [Contratto corrente](../../docs/BackEnd/acquisto-pacchetti.md).
+
+Integrazione F03 con `dev` del **2026-11-27**, su richiesta dell’utente: preservati schema V3 e seed V5 ripuliti, artwork `STANDARD`, ID generati e amicizie V11. In quel branch, prima dell’integrazione PvP, pacchetti e slot erano V13/V14 e la catena contava undici script. Catalogo, CRUD, inventario e apertura disponibili; acquisto e seed commerciale rinviati. [Contratto e compatibilità](../../docs/BackEnd/acquisto-pacchetti.md).
+
+Verifica storica del cleanup di `dev` del **2026-11-27**, prima dell’integrazione F03: **263 test backend** e **51 del motore** superati; JAR backend prodotto e catena V1–V8 e V11 verificata su PostgreSQL 18.6 isolato. [Comandi, copertura e limiti](#verifica-della-riscrittura-del-2026-11-27). Frontend, browser e distribuzione Compose non rieseguiti.
 
 Verifica storica del **2026-11-24**: **262 test backend**, **51 del motore** e **54 frontend** superati; build e stack Compose verificati con artwork `STANDARD` e amicizie V11. [Ambiente, controlli HTTP e limiti](../../docs/README.md).
 
@@ -8,13 +41,13 @@ Aggiornamento F13 del **2026-11-24**: backend richieste e amicizie, migrazione V
 
 Evidenza storica dell'importazione parziale del **2026-11-22** in `dev`: **220 test applicativi** e **51 test JUnit del motore** superati; a quella data frontend e V10 immagini erano esclusi. [Ambito e limiti](../../docs/BackEnd/collezione-carte.md#verifica-dellimportazione-parziale-del-2026-11-22).
 
-Ultimo aggiornamento significativo il **2026-11-27**: V3 definisce lo schema completo di carte e arti, V5 inserisce direttamente i dati definitivi e V8 usa gli ID carta generati. Rimosse V9/V10; la catena corrente è V1–V8, V11 e V12 (dieci script). V12 persiste matchmaking Ranked, sfide amichevoli e storico PvP. Le immagini delle 30 carte CR01 sono disponibili dal 2026-11-22. Aggiornamento del **2026-11-18**, con i limiti F05 di energia per carta e potenza per destinazione approvati dall’utente nelle migrazioni V3/V4. La rinomina degli endpoint F01 e la cancellazione logica degli account risalgono al 2026-11-13. Il backend include la base del recupero password, il prefisso `/api/auth` e la pulizia programmata delle sessioni. Invio email e interfaccia di recupero sono rinviati. La configurazione iniziale del backend per F01 risale al 2026-11-11. Le dipendenze sono dichiarate nel [POM](pom.xml).
+Ultimo aggiornamento significativo il **2026-11-30**: V3/V5 definiscono lo schema e il set carte correnti; la catena include V12 PvP/storico e V13/V14 pacchetti F03, per un totale di 12 migrazioni. Endpoint e payload F05 restano invariati. Le immagini delle 30 carte CR01 sono disponibili dal 2026-11-22. Aggiornamento del **2026-11-18**, con i limiti F05 di energia per carta e potenza per destinazione approvati dall’utente nelle migrazioni V3/V4. La rinomina degli endpoint F01 e la cancellazione logica degli account risalgono al 2026-11-13. Il backend include la base del recupero password, il prefisso `/api/auth` e la pulizia programmata delle sessioni. Invio email e interfaccia di recupero sono rinviati. La configurazione iniziale del backend per F01 risale al 2026-11-11. Le dipendenze sono dichiarate nel [POM](pom.xml).
 
 Aggiornamento del **2026-11-21**: importate le API [F04 di catalogo e collezione](../../docs/BackEnd/collezione-carte.md) e [F10 di gestione carte](../../docs/BackEnd/gestione-amministrativa.md), inclusi fixture e test database; 8 test API superati il 2026-11-21 su JDK 21.0.11/PostgreSQL 18.6 isolato; JAR prodotto. Le prove non verificano il browser o le nuove immagini Compose.
 
 Il backend utilizza Java 21 e Spring Boot 4.1.2; il database previsto è PostgreSQL 18. Dal **2026-11-16**, Compose include i Dockerfile del [frontend React](../../cinder-rift/README.md#avvio-con-docker-compose) in `cinder-rift/` e del [motore dimostrativo](../game_engine/README.md#avvio-con-docker-compose) in `game_engine/`. Allineamento ai sorgenti del **2026-11-27**: React usa F01, F04, F05 e PvE F07; backend F07 espone anche Ranked e Sfide Amichevoli, e F08 espone lo storico PvP. Client PvP/storico, persistenza PvE, negozio e scambi restano da realizzare. [Avvio e configurazione comune](../../guida-avvio.md).
 
-Il codice corrente include anche profili pubblici e aggiornamento profilo F01, CRUD e validazione dei mazzi F05, orchestrazione PvP e storico F08, oltre alle migrazioni V1–V8, V11 e V12. [Contratto F05](../../docs/BackEnd/gestione-mazzi.md) · [Contratto PvP](../../docs/BackEnd/sfide-simulazione.md) · [Storico](../../docs/BackEnd/storico-partite.md).
+Il codice corrente include profili pubblici e aggiornamento profilo F01, CRUD e validazione dei mazzi F05, orchestrazione PvE/PvP F07, storico F08 e catalogo/inventario/apertura/acquisto F03. La catena Flyway comprende **12 migrazioni**, V1–V8 e V11–V14. [Contratto F05](../../docs/BackEnd/gestione-mazzi.md) · [Contratto F03](../../docs/BackEnd/acquisto-pacchetti.md) · [Contratto PvP](../../docs/BackEnd/sfide-simulazione.md) · [Storico](../../docs/BackEnd/storico-partite.md).
 
 Questo documento descrive dipendenze, configurazione e stato del backend. F01 è implementato con JWT emessi localmente e verificati da Spring Security; il [contratto F01](../../docs/BackEnd/accesso-utenti.md) riporta comportamento ed evidenze. La sola presenza di una dipendenza non attesta l’implementazione delle altre funzionalità o il funzionamento delle integrazioni.
 
@@ -82,9 +115,9 @@ Le dipendenze forniscono l'infrastruttura. Rispetto ai sorgenti correnti restano
 
 - Interfacce di cancellazione account e recupero password, invio email e cleanup F13/F06. Registrazione, accesso, profilo, rinnovo e uscita React sono già collegati al [backend F01](../../docs/BackEnd/accesso-utenti.md).
 - Bilanciamento definitivo V2.1 e coordinamento con i futuri scrittori del catalogo: validazione F05 e riuso nel PvE sono già implementati.
-- Acquisti e scambi atomici, rispettando il protocollo di lock documentato nella specifica del database.
-- Migrazioni per le funzionalità successive: V1–V8, V11 e V12 coprono la base implementata, seed, effetti, URL immagini, amicizie, matchmaking, sfide e storico; le altre tabelle del modello v1.1 restano da implementare.
-- Client React PvP e storico, persistenza dei risultati PvE e integrazione di un token interno app→motore. API backend Ranked/Amichevoli e storico PvP sono implementate; la simulazione PvE e gli snapshot per la singola esecuzione sono già implementati.
+- Scambi atomici e relativa migrazione F06; acquisto F03 è disponibile con addebito e lettore prenotazioni condivisi, senza nuova migrazione F06.
+- Le 12 migrazioni V1–V8 e V11–V14 coprono la base implementata, i seed, gli effetti, le immagini, le amicizie, il PvP/storico e F03; le altre tabelle del modello v1.1 restano da implementare.
+- Client React PvP e storico, persistenza dei risultati PvE e token interno app→motore restano da completare. Backend PvP/storico e simulazione PvE con snapshot per singola esecuzione sono implementati.
 - Configurazione SMTP; database, JWT e servizi Compose richiedono già le impostazioni di avvio descritte sotto.
 
 La selezione di PostgreSQL differisce dal database MySQL indicato nella traccia originale. Il punto è riportato nelle [differenze rispetto alla traccia](../../docs/README.md#differenze-rispetto-alla-traccia).
@@ -117,7 +150,7 @@ Le proprietà `app.security.access-token-lifetime` e `app.security.refresh-token
 
 Usare PostgreSQL 18 e configurare la connessione con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. Con Compose, la connessione è configurata a partire dalle variabili `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. L’utente che esegue Flyway deve poter creare oggetti nello schema e inserire righe in `roles` usando il relativo generatore di ID. DDL Hibernate, inizializzazione SQL Spring e baseline automatica di Flyway sono disabilitati. [Specifica v1.1](../../docs/BackEnd/Database/database-schema-v1.1.md) · [Configurazione applicativa](src/main/resources/application.properties).
 
-**Database nuovo.** Creare un database vuoto e avviare normalmente il backend. Flyway applica V1 per creare le cinque tabelle F01 e V2 per inserire i ruoli `USER` e `ADMIN`. V3 crea le tabelle di catalogo, arti, collezione, configurazioni dei round e mazzi; V4 inserisce tipi, rarità, fazioni e configurazioni dei round. V5 importa le 30 carte del set iniziale CR01 e le relative arti; V6 crea l’utente dimostrativo e la sua collezione, come descritto sotto. V11 aggiunge amicizie e V12 le tabelle PvP/storico. Le migrazioni non realizzano tutto il modello v1.1. Con Compose, dalla radice del repository eseguire `docker compose up --build -d spring_app` con un database vuoto. Verificare V1–V8, V11 e V12 in `flyway_schema_history` e lo stato di `GET /actuator/health`. [V1](src/main/resources/db/migration/V1__create_f01_schema.sql) · [V2](src/main/resources/db/migration/V2__seed_f01_roles.sql) · [V3](src/main/resources/db/migration/V3__create_f05_cards_and_decks_schema.sql) · [V4](src/main/resources/db/migration/V4__seed_f05_reference_data.sql) · [V12](src/main/resources/db/migration/V12__create_pvp_and_battle_history.sql).
+**Database nuovo.** Creare un database vuoto e avviare normalmente il backend. Flyway applica V1 per creare le cinque tabelle F01 e V2 per inserire i ruoli `USER` e `ADMIN`. V3 crea catalogo, arti, collezione, configurazioni round e mazzi; V4 inserisce i dati di riferimento. V5 importa le 30 carte CR01 con le arti e V6 crea l’utente dimostrativo e la sua collezione. V11 aggiunge le amicizie; V12 crea le tabelle PvP/storico; V13/V14 aggiungono pacchetti, possesso, mercy e slot relazionali. In totale Flyway applica **12 migrazioni**: V1–V8 e V11–V14. Non realizzano tutto il modello v1.1. Con Compose, dalla radice eseguire `docker compose up --build -d spring_app` con un database vuoto. Verificare tutte le 12 versioni in `flyway_schema_history` e `GET /actuator/health`. [V12](src/main/resources/db/migration/V12__create_pvp_and_battle_history.sql) · [V13](src/main/resources/db/migration/V13__create_f03_packs_schema.sql) · [V14](src/main/resources/db/migration/V14__normalize_f03_slot_pull_rates.sql).
 
 **Database con la vecchia cronologia.** La revisione del 2026-11-27 riscrive V3/V5/V6/V8 e rimuove V9/V10; il normale avvio non aggiorna uno schema installato con quei file precedenti. Le istruzioni seguenti riguardano soltanto l’adozione di una base F01 compatibile, non la conversione di un vecchio catalogo.
 
@@ -132,23 +165,82 @@ Usare PostgreSQL 18 e configurare la connessione con `SPRING_DATASOURCE_URL`, `S
    flyway -defaultSchema=public -schemas=public -baselineOnMigrate=false -locations=filesystem:src/main/resources/db/migration migrate
    ```
 
-4. Verificare in `flyway_schema_history` la baseline a 1 e l’applicazione di V2–V8, V11 e V12. Verificare i dati esistenti, gli ID dei ruoli già presenti e la presenza dei due ruoli richiesti, quindi avviare il backend e verificare `GET /actuator/health`.
+4. Verificare in `flyway_schema_history` la baseline a 1 e l’applicazione di V2–V8 e V11–V14. Verificare i dati esistenti, gli ID dei ruoli e la presenza dei ruoli richiesti, quindi avviare il backend e controllare `GET /actuator/health`.
 
 ### Set iniziale e utente dimostrativo F01/F05
 
 Aggiornamento del **2026-11-16**, su richiesta dell’utente. [V5](src/main/resources/db/migration/V5__seed_initial_card_set.sql) importa le **30 carte** di `cinder-rift-cards.csv`; i valori importati sono riportati direttamente nella migrazione. Sono importate soltanto le 30 carte originali, da `CR01-001` a `CR01-030`, associate a `CR01` / «Set Dimostrativo». Le 90 carte successive del CSV sono escluse, anche dalla collezione dimostrativa. Celle vuote e valori testuali `NULL` diventano SQL `NULL`.
 
-Aggiornamento del **2026-11-27**, su richiesta dell’utente: V3 definisce lo schema completo di carte e arti; V5 contiene solo dati iniziali, senza `ALTER TABLE`. `cards` conserva `flavor_text` e non contiene `code`, `transfer_and_discard` o `duration`. Gli ID numerici sono generati da PostgreSQL, senza assegnazioni manuali o reset della sequenza; V5 usa `RETURNING` per collegare le arti alle carte inserite. Le creature usano le fazioni `CYB`, `SAP`, `RAD`, `ALN` e `CLT`; gli equipaggiamenti usano `NEUTRAL` ed energia 0. Le arti sono subito `STANDARD`, con `source_image` originale e URL `/img/cards/<nome-carta>.webp`. V9 e V10 sono rimosse; V12 si aggiunge alla catena, che ora comprende dieci script: V1–V8, V11 e V12.
+Aggiornamento del **2026-11-27**, su richiesta dell’utente: V3 definisce lo schema completo di carte e arti; V5 contiene i dati iniziali senza `ALTER TABLE`. `cards` conserva `flavor_text` e non contiene `code`, `transfer_and_discard` o `duration`. Gli ID numerici sono generati da PostgreSQL; V5 usa `RETURNING` per collegare le arti. Le creature usano le fazioni `CYB`, `SAP`, `RAD`, `ALN` e `CLT`; gli equipaggiamenti usano `NEUTRAL` ed energia 0. Le arti sono `STANDARD`, con `source_image` originale e URL `/img/cards/<nome-carta>.webp`. V9/V10 sono rimosse; la catena attuale è di 12 migrazioni: V1–V8 e V11–V14.
 
 [V6](src/main/resources/db/migration/V6__seed_test_user.sql) crea nickname ed email `test@email.com`, con la password dimostrativa richiesta `Megapassword1` salvata esclusivamente come hash BCrypt. Il ruolo è `USER`; punteggio iniziale 1000, data di registrazione corrente, account attivo e inventario con tutte le valute a zero seguono i default F01. La collezione contiene una copia posseduta e scambiabile di ciascuna delle 30 carte. Mazzi, sessioni e token di recupero sono creati dai rispettivi flussi quando richiesti.
 
 V6 è una migrazione ordinaria applicata automaticamente: crea questo account dimostrativo in ogni database che applica V6. Un’email o un nickname già occupati fanno fallire la migrazione senza sovrascrivere account esistenti. Un nuovo avvio non duplica i dati grazie alla cronologia Flyway.
 
-I [test correnti delle configurazioni dei round](src/test/java/webapp/deck/RoundConfigurationMigrationDatabaseTests.java) verificano l’installazione V1–V8, V11 e V12 su uno schema vuoto, i valori iniziali e i vincoli positivi delle configurazioni dei round, seguiti da un’esecuzione senza ulteriori migrazioni. Richiedono PostgreSQL e le stesse variabili della suite. Comando mirato `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=RoundConfigurationMigrationDatabaseTests" test`. La verifica dettagliata del CSV e dell’accesso dimostrativo del 2026-11-16 è un’evidenza storica descritta sotto.
+I [test correnti delle configurazioni dei round](src/test/java/webapp/deck/RoundConfigurationMigrationDatabaseTests.java) verificano su schema vuoto tutte le **12 migrazioni** V1–V8 e V11–V14, i valori iniziali, i vincoli positivi e una seconda esecuzione senza ulteriori migrazioni. Richiedono PostgreSQL. Comando mirato: `./mvnw -Dtest=RoundConfigurationMigrationDatabaseTests test`.
+
+## Verifica dell’apertura F03 del 2026-11-27
+
+Nota storica: le verifiche di apertura, rarità mercy e integrazione riportate sotto precedono la rinumerazione F03 da V12/V13 a V13/V14. Versioni e risultati citati descrivono la catena verificata allora.
+
+Verifica sulla copia di lavoro con base `f6b5651` (`feature/f03-packages`). Database dedicato `f03_opening_verification` su porta locale `55438`, in un container PostgreSQL temporaneo senza volumi applicativi. I test degli endpoint usano MockMvc con la catena Spring Security e JWT reali; transazioni, connessioni concorrenti e migrazioni usano PostgreSQL reale. Nessuna modifica al database applicativo.
+
+Prerequisiti: JDK 21, Docker disponibile e dipendenze Maven già in cache. Dalla radice del repository:
+
+```powershell
+docker run --detach --rm --name cinder-f03-opening-verification -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=f03_opening_verification -p 127.0.0.1:55438:5432 postgres:18-alpine
+docker exec cinder-f03-opening-verification pg_isready -U postgres -d f03_opening_verification
+```
+
+Attendere che PostgreSQL sia pronto; dalla cartella `springboot_app/app/`:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.11'
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:55438/f03_opening_verification'
+$env:SPRING_DATASOURCE_USERNAME = 'postgres'
+$env:SPRING_DATASOURCE_PASSWORD = ''
+$f03Key = New-Object byte[] 32
+$f03Rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$f03Rng.GetBytes($f03Key)
+$env:APP_SECURITY_JWT_SECRET = [Convert]::ToBase64String($f03Key)
+$f03Rng.Dispose()
+$env:SPRING_DOCKER_COMPOSE_ENABLED = 'false'
+$env:APP_SECURITY_SESSION_TOKEN_CLEANUP_CRON = '-'
+$env:APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_CRON = '-'
+.\mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' test-compile
+.\mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' '-Dtest=PackDrawingServiceTests,PackOpeningDatabaseTests,PackControllerDatabaseTests,PackDeletionDatabaseTests,PackMigrationDatabaseTests' test
+.\mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' clean verify
+docker stop cinder-f03-opening-verification
+```
+
+Il factory `rwlock-local` evita scritture ai file di lock della cache Maven nell’ambiente ristretto. La chiave JWT è generata soltanto per la sessione di prova. Il container usa autenticazione di test e viene rimosso al termine; nessun servizio Compose applicativo viene ricreato.
+
+La compilazione backend/test e i **93 test mirati** sono superati, senza fallimenti, errori o casi saltati: 7 di estrazione, 47 di apertura, 24 di catalogo/CRUD, 13 di migrazione e 2 di cancellazione con rollback.
+
+`mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean verify` ha superato **358 test backend** in 33 suite, senza fallimenti, errori o casi saltati, e prodotto il JAR con JDK 21.0.11 e PostgreSQL 18.6. In quella verifica pre-rinumerazione, il JAR conteneva 11 script V1–V8/V11–V13; questi numeri non descrivono la catena corrente combinata.
+
+- [7 test deterministici](src/test/java/webapp/pack/PackDrawingServiceTests.java): frontiere delle probabilità a quattro decimali, equiprobabilità delle carte, duplicati e arti diverse nello stesso pacchetto, fallback Standard, avanzamento/reset mercy e sostituzione dell’ultimo slot con rarità esatta.
+- [47 test di apertura](src/test/java/webapp/pack/PackOpeningDatabaseTests.java): Bearer JWT e ruolo USER esclusivo, inventario privato/vuoto/mancante, possesso non acquisibile, input senza coercizioni, limiti 1/10, schemi delle risposte e codici OpenAPI, consumo e accrediti dopo commit, scambiabilità invariata, mercy persistente a possesso zero e transizioni sequenziali nel lotto. Rollback dopo cancellazione dell’ultimo possesso o scrittura mercy, overflow, conflitto immediato NOWAIT senza pescate, ripresa dopo rilascio, PUT/DELETE concorrenti in entrambi gli ordini, incrementi atomici di tipi diversi e aggiornamenti condivisi della collezione; validazione cumulativa su POST/PUT e apertura, compreso il pool esatto mercy.
+- Suite esistente di autenticazione, collezione, mazzi, amicizie, orchestrazione PvE, catalogo pacchetti, cancellazione e migrazioni inclusa nell’esecuzione completa. Le fixture amministrative sono state adeguate alle nuove verifiche di eleggibilità, senza modificare il seed commerciale.
+
+Controllati 461 collegamenti locali e 213 riferimenti a sezioni in dieci documenti, senza destinazioni mancanti; `git diff --check` superato. Il database di prova temporaneo è stato rimosso al termine. Il database applicativo non è stato modificato. Frontend, browser, distribuzione Compose e motore separato non rieseguiti; acquisto, assegnazione iniziale dei pacchetti e seed commerciale restano da realizzare. Risultati delle pescate non persistiti: nessun registro, chiave di richiesta, deduplicazione o recupero introdotto.
+
+## Verifica della rarità mercy del 2026-11-27
+
+Eseguito `mvnw.cmd -o "-Dtest=PackControllerDatabaseTests,PackMigrationDatabaseTests,RoundConfigurationMigrationDatabaseTests" clean test` con JDK 21.0.11 e PostgreSQL 18.7 in un container temporaneo senza volumi applicativi: **38 test superati**, nessun fallimento, errore o caso saltato. Verificati installazione V1–V8/V11–V13, definizione diretta della FK nullable in V12, assenza della rarità nei progressi utente, conservazione di configurazione/contatori/possesso attraverso V13, API e configurazioni round. Build pulita senza migrazioni rimosse nelle risorse compilate. Suite completa e JAR non rieseguiti; frontend, acquisto e apertura non verificati. Database applicativo non modificato.
+
+## Verifica dell’integrazione F03 del 2026-11-27
+
+Su `feature/f03-packages`, durante la risoluzione del merge da `dev`, `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" verify` supera **300 test backend**, senza fallimenti, errori o casi saltati, e produce il JAR con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo dedicato. Questa verifica documentava una precedente revisione del branch: il JAR conteneva undici migrazioni (V1–V8 e V11–V13), con F03 su V12/V13 e senza V12 PvP. Non attesta la catena combinata odierna; i test correnti verificano V1–V8 e V11–V14.
+
+In quella revisione furono verificati installazione vuota, aggiornamento dalla base V11 fino a V13 e conservazione di utenti, carte, arti, collezione, amicizie, effetti e mazzi, oltre a CRUD pacchetti, slot e rollback rimborsi.
+
+Separatamente, `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" test` nel motore supera **51 test JUnit**; `npm test` nel frontend supera **54 test** e `npm run build` riesce, senza differenze nel build distribuito da `dev`. Verificati JSON del diagramma, tabelle DBML, collegamenti relativi e sezioni della documentazione modificata e `git diff --check`. Browser e distribuzione Compose non eseguiti; database applicativo e volumi esistenti non modificati. La vecchia cronologia precedente al cleanup richiede un trattamento separato, descritto nel contratto F03.
 
 ### Verifica storica pre-V12 della riscrittura del 2026-11-27
 
 Questa verifica precede l'aggiunta di V12. Sul branch `feature/f04-card-migration-cleanup`, con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo senza volumi applicativi, `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean verify` ha superato **263 test backend**, senza fallimenti, errori o casi saltati, e prodotto il JAR. Il JAR conteneva nove script SQL: V1–V8 e V11. Il comando parte dalla cartella `springboot_app/app/`, con connessione e chiave JWT di prova e scheduler disabilitati come descritto nelle sezioni di verifica.
+Verifica storica prima dell’integrazione F03. Sul branch `feature/f04-card-migration-cleanup`, con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo senza volumi applicativi, `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean verify` supera **263 test backend**, senza fallimenti, errori o casi saltati, e produce il JAR. Il JAR contiene esattamente nove script SQL: V1–V8 e V11. Il comando parte dalla cartella `springboot_app/app/`, con connessione e chiave JWT di prova e scheduler disabilitati come descritto nelle sezioni di verifica.
 
 Le prove verificano schema completo V3 e ID identity, dati definitivi già a V5, sette associazioni ai cinque equipaggiamenti, collezione dimostrativa e snapshot PvE. Il test degli effetti consuma un ID, elimina la riga e inserisce una carta omonima esterna al set prima di V5: le nuove carte e le relazioni usano gli ID generati effettivi. Verificato anche l’inserimento successivo di una carta senza conflitti di sequenza e il riavvio senza nuove migrazioni. Controllati la conservazione di nomi, statistiche, descrizioni, flavor text e nomi immagine delle 30 carte, l’esistenza dei 30 asset WebP e l’assenza di nuovi collegamenti relativi mancanti nei documenti modificati.
 
@@ -164,7 +256,7 @@ Queste migrazioni riscritte richiedono un database nuovo: una vecchia cronologia
 
 Aggiornamento richiesto dall'utente il **2026-11-20**. [V7](src/main/resources/db/migration/V7__create_card_effects_schema.sql) aggiunge `effects` e `card_effects` con FK, parametri JSONB a oggetto e ordine positivo univoco per carta. [V8](src/main/resources/db/migration/V8__seed_initial_card_effects.sql) inizializza tre comportamenti e sette associazioni ai cinque equipaggiamenti CR01, risolvendo i `cards.id` generati per nome esatto ed espansione CR01 e gli ID effetto tramite `effects.code`. Non sono presupposti ID numerici delle carte. Il modello vale anche per le creature; non vengono aggiunte abilità non presenti nel seed originale.
 
-Su un database vuoto Flyway applica V1–V8, V11 e V12. Le descrizioni delle carte restano testo editoriale; il comportamento eseguibile deriva da codice effetto e parametri. Il backend carica le associazioni tramite `card_effects.card_id`, ordinate per `execution_order`, per costruire gli snapshot del [contratto interno del motore](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
+Su un database vuoto Flyway applica tutte le **12 migrazioni**, V1–V8 e V11–V14. Le descrizioni delle carte restano testo editoriale; il comportamento eseguibile deriva da codice effetto e parametri. Il backend carica le associazioni tramite `card_effects.card_id`, ordinate per `execution_order`, per costruire gli snapshot del [contratto interno del motore](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 
 ### Battaglie applicative PvE F07
 
@@ -234,14 +326,14 @@ mvnw.cmd -o "-Dtest=AccountDeletionTests,RegistrationRequestTests,SecurityConfig
 
 Su approvazione dell’utente, V3 definisce `max_card_energy` e `max_round_power`. V4 configura energia individuale uguale a `round_number`, cinque carte per destinazione, potenza 14 per `ROUND1`–`ROUND5` e 10 per `EQUIPMENT`, la cui energia massima è 6. Il server applica `cards.energy_cost <= max_card_energy` per ogni copia e `sum(cards.power) <= max_round_power` per destinazione. La potenza è sommata con `long`; costi mancanti o negativi producono errori bloccanti. I limiti sono inclusivi e configurabili nel database. Il [contratto F05](../../docs/BackEnd/gestione-mazzi.md#implementazione-backend-disponibile) descrive i nuovi codici di errore.
 
-La procedura scelta dall’utente per il prototipo ricrea il database tramite il reset dei volumi Docker Compose. Al successivo avvio Flyway applica V1–V8, V11 e V12 su un database vuoto, usando lo schema V3 e i dati iniziali V4 aggiornati. Dalla radice del repository eseguire la procedura seguente.
+La procedura scelta dall’utente per il prototipo ricrea il database tramite il reset dei volumi Docker Compose. Al successivo avvio Flyway applica tutte le **12 migrazioni**, V1–V8 e V11–V14, su un database vuoto. Dalla radice del repository eseguire la procedura seguente.
 
 ```sh
 docker compose down --volumes
 docker compose up --build --wait
 ```
 
-Verificare V1–V8, V11 e V12 in `flyway_schema_history` e i limiti di `round_configurations`, inclusi energia 6 e potenza 10 per `EQUIPMENT`.
+Verificare tutte le 12 migrazioni V1–V8 e V11–V14 in `flyway_schema_history` e i limiti di `round_configurations`, inclusi energia 6 e potenza 10 per `EQUIPMENT`.
 
 ### Cancellazione account F01
 

@@ -12,6 +12,10 @@ Ultimo aggiornamento significativo: **2026-11-22**, su richiesta dell'utente di 
 - Il client conserva i payload canonici, inclusi riferimenti, valori nulli e contatori. Non inventa durata, effetti, lore, saldi o disponibilità netta agli scambi.
 - Immagini assenti o non caricabili mostrano un segnaposto; statistiche nulle mostrano un trattino. Riferimenti sconosciuti usano nome o codice ricevuto; riferimenti assenti mostrano «Non disponibile».
 
+## Varianti grafiche
+
+Decisione dell’utente del **2026-11-24**: seguire i [quattro tipi canonici F04/F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork). Standard usa il riquadro ordinario, Extended Art e Full Art richiedono layout adatti e immagini sufficientemente estese, Alternate Art usa un’illustrazione dedicata. Non progettare livelli di effetti speciali; Showcase è escluso. Il client conserva l’identità `cardArtId` della variante selezionata; layout definitivi per i quattro tipi restano da completare.
+
 ## Filtri, ordinamento e paginazione
 
 - Ricerca per nome, tipo, fazione, rarità, codice espansione e intervalli inclusivi di energia, attacco, difesa e punti potenza.
@@ -47,7 +51,7 @@ Verifica locale del **2026-11-22**, copia di lavoro di `test-connessione`: esami
 
 ## Integrazioni da completare
 
-- Selettore visivo nel deck builder F05: resta l'editor di ID carta/variante, con validazione del server.
+- Layout definitivi dei quattro tipi di artwork nel selettore visivo F05, conservando la validazione del server.
 - Aggiornamento dopo apertura pacchetti F03 o scambi F06, quando i rispettivi flussi saranno disponibili.
 - Metadati completi dei filtri ed eventuali nuovi codici, da coordinare con F10.
 

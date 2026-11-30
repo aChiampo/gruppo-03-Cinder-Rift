@@ -1,21 +1,50 @@
 # Offerte e acquisto di pacchetti
 
-**Ambito del checkout — 2026-11-27.** Le implementazioni e le migrazioni F03 descritte in questa pagina appartengono al [branch `feature/f03-packages`](https://github.com/aChiampo/gruppo-03-Cinder-Rift/tree/feature/f03-packages), non sono presenti nel codice corrente. I collegamenti ai sorgenti F03 puntano al commit `208518d` verificato nella cronologia locale. In questo checkout i pacchetti non sono implementati: la catena Flyway è V1–V8, V11 e V12; V11 crea le amicizie e V12 il PvP/storico. Le V10/V11 di F03 sono file distinti della linea di sviluppo dei pacchetti; prima dell’integrazione andranno riallineate alla catena corrente. I contratti e le decisioni F03 sotto sono conservati e non vengono implementati da questa revisione.
+**Stato integrato — 2026-11-30.** Il codice corrente include catalogo, CRUD, inventario, apertura e acquisto F03. Flyway applica **12 migrazioni**: V1–V8 e V11–V14; V12 è PvP/storico, V13/V14 sono F03. Questa catena combinata va applicata a un database nuovo: una V12 aggiunta dopo avere già applicato V13/V14 richiederebbe una procedura esplicita per migrazione fuori ordine. Le cronologie che hanno applicato le vecchie V12/V13 F03 richiedono una conversione separata; non usare `repair` per mascherare checksum o versioni incompatibili. Nessuna modifica al database applicativo.
+
+**Note storiche del 2026-11-27.** I sorgenti F03 furono sviluppati nel branch [`feature/f03-packages`](https://github.com/aChiampo/gruppo-03-Cinder-Rift/tree/feature/f03-packages); i collegamenti di quel branch puntavano al commit `208518d`. La rinumerazione portò le migrazioni pacchetti/slot da V12/V13 a V13/V14 per riservare V12 all’altra PR. In quella revisione F03 la catena conteneva 11 script (V1–V8, V11, V13 e V14) e V12 non era ancora inclusa; le verifiche di allora non attestano la catena combinata corrente.
+
+Verifica finale acquisto F03 del **2026-11-27**: **412 test backend superati**, zero fallimenti/errori/casi saltati, e JAR prodotto con JDK 21.0.11 e PostgreSQL 18.6 isolato. Incluse 49 prove di acquisto e 5 del lettore prenotazioni condiviso. Nessuna migrazione o modifica al database applicativo; frontend e flussi F06 esclusi. [Comando, copertura e limiti](../../springboot_app/app/README.md#verifica-acquisto-f03-del-2026-11-27).
+
+Aggiornamento acquisto del **2026-11-27**, su richiesta dell’utente: implementato `POST /api/users/me/pack-purchases`, con addebito tramite `DebitService` condiviso e lettura delle prenotazioni tramite `ReservationReader` condiviso. Confermata la corrispondenza degli hold monetari F06 con le Scaglie. Nessuna nuova migrazione, deduplicazione o cronologia acquisti; seed commerciale e frontend esclusi. [Contratto di acquisto](#acquisto-pacchetti-contratto-http). Le verifiche dell’apertura sotto sono precedenti a questo intervento.
+
+Verifica dell’apertura F03 del **2026-11-27**: **358 test backend superati**, zero fallimenti/errori/casi saltati, e JAR prodotto con JDK 21.0.11 e PostgreSQL 18.6 temporaneo. Incluse 7 prove deterministiche di estrazione e 47 prove API/transazionali di apertura. Database applicativo non modificato; acquisto, seed commerciale e frontend F03 esclusi. [Comandi e copertura](../../springboot_app/app/README.md#verifica-dellapertura-f03-del-2026-11-27).
+
+Verifica precedente dell’integrazione del **2026-11-27**: **300 test backend**, **51 del motore** e **54 frontend** superati; JAR backend e build React prodotti. [Comandi, copertura e limiti](../../springboot_app/app/README.md#verifica-dellintegrazione-f03-del-2026-11-27). Database applicativo non modificato.
+
+**Integrazione con dev — 2026-11-27.** Su richiesta dell’utente, `feature/f03-packages` conserva il cleanup di `dev`: V1–V8 e V11 restano inalterate, V3 definisce lo schema completo e V5 inserisce direttamente carte e arti `STANDARD` con ID generati. Le migrazioni F03 diventano V13/V14 per seguire V11 amicizie senza collisioni. La catena completa contiene undici script: V1–V8, V11 e V13–V14. La cronologia precedente al cleanup, incluse le vecchie V10/V11 F03, richiede una conversione separata: non usare `repair` per mascherare checksum o versioni incompatibili. Il database applicativo non viene modificato da questa integrazione.
 
 ID: F03 · Perimetro: confermato; specifica in approfondimento.
-Implementazione: migrazione e CRUD del catalogo disponibili; acquisto e apertura non implementati. Responsabile: Chiampo (Software Developer).
+Implementazione: migrazioni, CRUD, validazione delle pescate, inventario, apertura e acquisto disponibili. Responsabile: Chiampo (Software Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-26**, su richiesta dell’utente: catalogo senza paginazione e filtrato per ruolo; PUT consentito anche con possesso o mercy; DELETE con rimborso in `cobalt_shards` al prezzo corrente e pulizia dei riferimenti. Restano disponibili slot relazionali, distribuzioni per rarità e percentuali `decimal(7,4)` introdotti da V11. Acquisto, apertura e avanzamento mercy restano rinviati; nessun seed commerciale o dei tipi di slot. Le verifiche precedenti restano evidenze storiche.
+Ultimo aggiornamento significativo: **2026-11-27**, acquisto implementato su richiesta dell’utente con lettore prenotazioni e servizio di addebito condivisi, senza migrazione F06, deduplicazione o cronologia acquisti. Catalogo, apertura, mercy e rimborsi amministrativi restano disponibili; seed commerciale escluso. Le verifiche precedenti sono evidenze storiche.
 
-Pianificazione inventario e apertura del **2026-11-26**, aggiornata su richiesta esplicita di Chiampo: la [proposta HTTP](#Inventario%20e%20apertura%20differita%3A%20proposta%20HTTP) comprende due letture del proprio inventario e l’apertura di **1–10 pacchetti**, con lock non attendente, rollback dell’intero lotto e risposta diretta dopo commit. Nessuna persistenza delle pescate, chiave di richiesta o rotta di recupero; gli ulteriori problemi di retry sono esclusi dal perimetro richiesto. Nessuna implementazione o migrazione avviata.
+Pianificazione inventario e apertura del **2026-11-26**, aggiornata su richiesta esplicita di Chiampo: il [contratto HTTP](#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) comprende due letture del proprio inventario e l’apertura di **1–10 pacchetti**, con lock non attendente, rollback dell’intero lotto e risposta diretta dopo commit. Nessuna persistenza delle pescate, chiave di richiesta o rotta di recupero; gli ulteriori problemi di retry sono esclusi dal perimetro richiesto. Nota storica della pianificazione: l’implementazione è stata avviata e completata nel backend il 2026-11-27; nessuna nuova migrazione richiesta.
 
 Decisioni confermate di Chiampo del **2026-11-26**: le pescate incrementano **solo `ownedReplica`**, lasciando `tradableReplica` invariato o inizializzandolo a zero; mercy avanza con una funzione per singolo pacchetto applicata sequenzialmente nello stesso lotto. Per la concorrenza usare soltanto il lock semplice descritto sotto. Le precedenti proposte di deduplicazione persistente, registro delle pescate, recupero e conservazione sono rimosse su richiesta dell’utente.
 
 Revisione documentale del **2026-11-26**: aggiunti gli schemi di richiesta e risposta alla tabella degli endpoint, confrontati con i record Java; collegamenti alle sezioni adattati al formato dei titoli di Obsidian. Nessuna modifica al contratto o nuova esecuzione dei test backend.
 
+Aggiornamento implementativo del **2026-11-27**, su istruzione esplicita dell’utente: V13 definisce direttamente la rarità mercy nullable nel pacchetto. CRUD allineato e garanzia sull’ultimo slot ora implementata; la verifica di questa revisione dello schema è storica rispetto all’apertura. Verifica della precedente revisione dello schema: **38 test mirati superati**, zero fallimenti/errori/casi saltati, con JDK 21.0.11 e PostgreSQL 18.7 isolato; comando e copertura nel README backend. Nessuna modifica al database applicativo.
+
+## Decisioni confermate del 2026-11-27
+
+Regole implementate nel backend per configurazione, apertura e acquisto. Seed commerciale ancora da definire.
+
+- **Filtri e carte:** i filtri sono cumulativi. Un array vuoto non ammette carte; per nessuna restrizione si elencano tutti i codici ammessi. Dopo la rarità dello slot, le carte eleggibili sono equiprobabili. Duplicati e arti diverse della stessa carta sono consentiti nello stesso pacchetto.
+- **Validazione delle pescate:** `PackConfigurationValidationService`, richiamato dai flussi POST/PUT amministrativi e dalle aperture, rifiuta ogni configurazione in cui una rarità a probabilità positiva non ha carte eleggibili. I campi `granted_number`, `granted_rarity` e `best_pull_rarity` sono soltanto metadati; le regole dipendono dai tipi di slot e da mercy. Le anteprime restano amministrative, senza aggiornamento automatico.
+- **Artwork:** estrazione indipendente per slot. Se la variante estratta manca, usare `STANDARD` della stessa carta; la variante Standard deve esistere.
+- **Mercy:** ordine `COMMON < RARE < EPIC < LEGENDARY`, configurazione condivisa nel pacchetto e sostituzione dell’ultimo slot secondo le regole sotto.
+- **Acquisto:** ogni pacchetto rappresenta la propria offerta, con prezzo unitario `pack_price` in Scaglie (`cobalt_shards`). Sono acquistabili più unità dello stesso tipo, sempre chiuse e accreditate nell’inventario. Nessuna apertura immediata né limite commerciale di possesso; quantità limitata dal saldo disponibile, entro i limiti tecnici degli interi. Scaglie prenotate dal mercato non spendibili, con messaggio backend che spiega il rifiuto. Gli hold monetari F06 riservano Scaglie, su conferma dell’utente del 2026-11-27.
+- **Seed:** tipi, slot, prezzi, soglie e rarità iniziali sono in definizione. Acquisizione delle risorse: **DA DEFINIRE**. Attività solo backend; nessuna implementazione frontend.
+
+### Definizione della rarità mercy in V13
+
+[V13](../../springboot_app/app/src/main/resources/db/migration/V13__create_f03_packs_schema.sql) definisce direttamente `packs.mercy_rarity integer NULL`, senza default, con FK `packs_mercy_rarity_fk` a `rarities.id`. `user_mercy` nasce con i soli campi `id_user`, `id_pack` e `mercy_counter`. Su istruzione esplicita dell’utente si modifica lo script iniziale: non viene aggiunta una migrazione successiva o una conversione di dati legacy. Nel merge corrente V13/V14 sono precedute da V12 PvP; la catena totale è di 12 migrazioni. Nessuna modifica al database applicativo.
+
 ## Catalogo implementato: migrazione e API
 
-La migrazione [V10__create_f03_packs_schema.sql](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/resources/db/migration/V10__create_f03_packs_schema.sql) aggiunge `artwork_pull_rates`, `packs`, `inventory_packs` e `user_mercy` alla base V1–V9 di `dev`; riusa `inventory` e i cataloghi esistenti. Non modifica migrazioni precedenti; inizializza solo la configurazione artwork approvata e normalizza i codici delle arti, senza inserire pacchetti, possesso o progressi.
+La migrazione [V13__create_f03_packs_schema.sql](../../springboot_app/app/src/main/resources/db/migration/V13__create_f03_packs_schema.sql) aggiunge `artwork_pull_rates`, `packs`, `inventory_packs` e `user_mercy` alla base V1–V8 e V11; riusa `inventory` e i cataloghi esistenti. V12, applicata prima, aggiunge soltanto PvP/storico. V13 inizializza la configurazione artwork approvata e vincola i quattro codici delle arti già inizializzate da V5, senza inserire pacchetti, possesso o progressi. V14 completa la normalizzazione degli slot e delle probabilità.
 
 Tutte le rotte richiedono Bearer JWT F01. `USER` consulta soltanto pacchetti con `is_acquirable = true`, anche sul dettaglio; `ADMIN` vede tutti i pacchetti e può scriverli. Le scritture configurano prodotti senza caricare immagini o assegnare pacchetti/carte; PUT elimina i progressi mercy relativi e DELETE rimborsa il possesso come descritto sotto.
 
@@ -27,25 +56,25 @@ Tutte le rotte richiedono Bearer JWT F01. `USER` consulta soltanto pacchetti con
 | `PUT /api/admin/packs/{packId}` | Sostituisce la definizione, conserva il possesso ed elimina i progressi mercy relativi | JSON [PackWriteRequest](#Schema%20della%20richiesta%20PackWriteRequest); `packId` intero positivo a 32 bit nel percorso | `200`, [PackView](#Schema%20della%20risposta%20PackView) |
 | `DELETE /api/admin/packs/{packId}` | Rimborsa il possesso, elimina i riferimenti e la definizione | Nessun corpo; `packId` intero positivo a 32 bit nel percorso | `204`, senza corpo |
 
-POST e PUT ricevono gli stessi campi: `pack_name`, `pack_description`, `pack_price`, `is_acquirable`, `pack_image_url`, `allowed_factions`, `allowed_types`, `allowed_expansions`, `allowed_rarities`, `mercy_threshold`, `pack_slots`, `id_artwork_pull_rates`. Il dettaglio aggiunge `id`, `artwork_pull_rates` e `slot_pull_types` di sola lettura al medesimo oggetto, senza involucro `definition`. `pack_image_url` e `mercy_threshold` sono facoltativi e nullable; gli altri campi sono obbligatori. Gli ID devono essere interi positivi a 32 bit. Nome e testo descrittivo non possono essere vuoti. `pack_price` è un intero a 32 bit non negativo: questo vincolo tecnico non stabilisce prezzi commerciali o la risorsa di un futuro acquisto. `is_acquirable` è un booleano obbligatorio: abilita nuove acquisizioni e determina la visibilità nel catalogo USER. Disabilitarlo non revoca pacchetti già posseduti e non rimborsa crediti; acquisto e apertura non sono ancora implementati.
+POST e PUT ricevono gli stessi campi: `pack_name`, `pack_description`, `pack_price`, `is_acquirable`, `pack_image_url`, `allowed_factions`, `allowed_types`, `allowed_expansions`, `allowed_rarities`, `mercy_threshold`, `mercy_rarity`, `pack_slots`, `id_artwork_pull_rates`. Il dettaglio aggiunge `id`, `artwork_pull_rates` e `slot_pull_types` di sola lettura al medesimo oggetto, senza involucro `definition`. `pack_image_url`, `mercy_threshold` e `mercy_rarity` sono facoltativi e nullable; gli altri campi sono obbligatori. Gli ID devono essere interi positivi a 32 bit. Nome e testo descrittivo non possono essere vuoti. `pack_price` è un intero a 32 bit non negativo: la risorsa approvata è `cobalt_shards`; gli importi commerciali restano in definizione. `is_acquirable` è un booleano obbligatorio: abilita nuove acquisizioni e determina la visibilità nel catalogo USER. Disabilitarlo non revoca pacchetti già posseduti e non rimborsa crediti; il possesso resta apribile. Acquisto disponibile secondo il contratto HTTP dedicato.
 
 `pack_description` segue la struttura confermata sotto. `card_number > 0`, `0 <= granted_number <= card_number`; i due codici di rarità devono essere presenti nel catalogo non cancellato. `example_pull` contiene esattamente `card1`…`cardN`, con `N = card_number`. Ogni valore deve coincidere con il dettaglio completo corrente F04 della carta, inclusi campi nullable e tutte le arti: dati incompleti, inventati o proprietà aggiuntive sono rifiutati. Il client amministrativo può ottenere queste rappresentazioni da F04 e inserirle nella mappa. La creazione non accredita le carte di anteprima.
 
-I quattro filtri sono array di codici distinti, esatti e non contemporaneamente vuoti, esistenti nei rispettivi cataloghi non cancellati; è ammesso un array vuoto. `pack_slots` è un array ordinato di ID di `slot_pull_type`, lungo esattamente `card_number`; lo stesso ID può comparire più volte. Il CRUD controlla esistenza, totale 100 e rarità non cancellate dei tipi, bloccandoli durante la scrittura. Il significato dei filtri vuoti, le garanzie, l’interazione tra filtri e probabilità, gli artwork per slot, i duplicati e la policy operativa mercy restano da concordare prima dell’apertura. I campi descrittivi `granted_*` e `best_pull_rarity` non rendono operativa una garanzia.
+I quattro filtri sono array non vuoti di codici distinti ed esatti, esistenti nei cataloghi non cancellati. Un array vuoto non ammette alcuna carta ed è rifiutato dal servizio di validazione delle pescate. `pack_slots` è un array ordinato di ID di `slot_pull_type`, lungo esattamente `card_number`; lo stesso ID può comparire più volte. Il CRUD controlla esistenza, totale 100 e rarità non cancellate dei tipi, bloccandoli durante la scrittura. Filtri, duplicati, artwork e garanzie seguono le decisioni implementate sopra. Una rarità con probabilità positiva deve avere almeno una carta eleggibile; mercy attivo richiede una carta della rarità esatta configurata, anche se assente dalle probabilità ordinarie dell’ultimo slot. I campi descrittivi `granted_*` e `best_pull_rarity` restano metadati; le garanzie operative derivano dai tipi di slot e da mercy.
 
-PUT e DELETE acquisiscono `SELECT ... FOR UPDATE` sulla definizione e sono consentiti anche quando esistono righe in `inventory_packs` o `user_mercy`. PUT conserva tutte le quantità possedute e i saldi; dopo una scrittura valida elimina le righe mercy del pacchetto, anche per il solo cambio del flag. La futura apertura le inizializzerà dalla configurazione corrente: impostare il contatore a zero attiverebbe invece subito la garanzia e non rappresenta un reset alla soglia.
+PUT e DELETE acquisiscono `SELECT ... FOR UPDATE` sulla definizione e sono consentiti anche quando esistono righe in `inventory_packs` o `user_mercy`. PUT conserva tutte le quantità possedute e i saldi; dopo una scrittura valida elimina le righe mercy del pacchetto, anche per il solo cambio del flag. La successiva apertura le inizializza dalla configurazione corrente: impostare il contatore a zero attiverebbe invece subito la garanzia e non rappresenta un reset alla soglia.
 
 DELETE accredita a ogni inventario associato `item_quantity × pack_price` in `cobalt_shards`, usando il prezzo corrente della definizione bloccata, come confermato dall’utente il 2026-11-26. Il database non registra il prezzo originariamente speso: questo rimborso non ricostruisce lo storico e si applica a ogni quantità posseduta. `rift_cores`, `scraps`, altri pacchetti e relativi progressi restano invariati. Gli inventari coinvolti vengono bloccati per ID crescente e aggiornati con un incremento SQL; quindi vengono eliminate le righe di possesso e mercy del pacchetto, infine la definizione e i suoi slot. I tipi di slot condivisi restano disponibili.
 
-Definizione, saldi e pulizia condividono la stessa transazione: una validazione o scrittura fallita annulla tutti gli effetti. I calcoli del rimborso usano intermedi a 64 bit; se il saldo finale non è rappresentabile nell’attuale colonna `integer`, l’operazione fallisce senza overflow silenzioso o perdita di risorse. Non sono implementati guard o API di acquisto/apertura: la loro futura integrazione dovrà rispettare anche il lock della definizione.
+Definizione, saldi e pulizia condividono la stessa transazione: una validazione o scrittura fallita annulla tutti gli effetti. I calcoli del rimborso usano intermedi a 64 bit; se il saldo finale non è rappresentabile nell’attuale colonna `integer`, l’operazione fallisce senza overflow silenzioso o perdita di risorse. L’apertura protegge la definizione con `FOR SHARE NOWAIT` dopo il lock del possesso. Se PUT/DELETE la stanno modificando, restituisce `503 TEMPORARILY_UNAVAILABLE` senza attesa sul lock inverso. L’acquisto usa la transazione dedicata descritta sotto.
 
 Errori: `400` per input, codici o anteprime non validi; `401` per sessione assente o non valida; `403` per scritture senza `ADMIN`; `404` per ID assente o pacchetto non acquisibile richiesto da USER. Il precedente `409` per possesso o mercy è rimosso. Gli errori applicativi usano le risposte Problem Details configurate in Spring. `page` e `size` non fanno più parte del contratto e, se presenti nella query, vengono ignorati. La risposta lista passa dall’involucro paginato all’array: il frontend deve adeguare la lettura. POST ripetuti creano definizioni distinte: nessuna chiave idempotente o unicità del nome è introdotta. Dopo una risposta incerta non ripetere automaticamente POST. PUT ripetuto converge allo stesso contenuto ed elimina eventuali progressi mercy presenti al momento della scrittura; DELETE ripetuto restituisce `404` senza un secondo rimborso.
 
-L’anteprima è una fotografia validata alla scrittura, non una copia aggiornata automaticamente dopo modifiche al catalogo F04. GET conserva la fotografia; un nuovo PUT deve usare i dati correnti. Il contratto di versionamento del catalogo e l’eventuale aggiornamento automatico delle anteprime restano aperti. Acquisto, accredito di pacchetti, consultazione del possesso e apertura non hanno nuove rotte in questa attività.
+L’anteprima è una fotografia validata alla scrittura, non una copia aggiornata automaticamente dopo modifiche al catalogo F04. GET conserva la fotografia; un nuovo PUT deve usare i dati correnti. Il versionamento del catalogo resta aperto; le anteprime non sono aggiornate automaticamente. Le nuove rotte di inventario e apertura sono descritte sotto. L’acquisto accredita pacchetti chiusi tramite il contratto dedicato sotto; seed commerciale escluso.
 
 ### Schema della richiesta PackWriteRequest
 
-POST e PUT inviano `Content-Type: application/json` e lo stesso oggetto completo. La tabella descrive i campi JSON del record [PackWriteRequest](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/java/webapp/pack/PackWriteRequest.java); PUT non è un aggiornamento parziale. `integer` indica un intero a 32 bit, con massimo `2147483647`.
+POST e PUT inviano `Content-Type: application/json` e lo stesso oggetto completo. La tabella descrive i campi JSON del record [PackWriteRequest](../../springboot_app/app/src/main/java/webapp/pack/PackWriteRequest.java); PUT non è un aggiornamento parziale. `integer` indica un intero a 32 bit, con massimo `2147483647`.
 
 | Campo | Tipo JSON | Obbligatorio | Vincoli |
 | --- | --- | --- | --- |
@@ -55,16 +84,17 @@ POST e PUT inviano `Content-Type: application/json` e lo stesso oggetto completo
 | `pack_price` | integer | Sì | Da `0` a `2147483647`. |
 | `is_acquirable` | boolean | Sì | `true` oppure `false`, mai `null`. |
 | `pack_image_url` | string oppure null | No | Se omesso vale `null`; nessun caricamento di immagini tramite questa API. |
-| `allowed_factions` | array di stringhe | Sì | Codici esatti, distinti, non vuoti e non composti soltanto da spazi, esistenti nel catalogo fazioni attivo; ammesso `[]`. |
-| `allowed_types` | array di stringhe | Sì | Stessi vincoli per il catalogo tipi; ammesso `[]`. |
-| `allowed_expansions` | array di stringhe | Sì | Stessi vincoli per il catalogo espansioni; ammesso `[]`. |
-| `allowed_rarities` | array di stringhe | Sì | Stessi vincoli per il catalogo rarità; ammesso `[]`. |
-| `mercy_threshold` | integer oppure null | No | Positivo quando presente; omesso o `null` disabilita mercy. |
+| `allowed_factions` | array di stringhe | Sì | Codici esatti, distinti, non vuoti e non composti soltanto da spazi, esistenti nel catalogo fazioni attivo; `[]` non ammette carte ed è rifiutato. |
+| `allowed_types` | array di stringhe | Sì | Stessi vincoli per il catalogo tipi; `[]` non ammette carte ed è rifiutato. |
+| `allowed_expansions` | array di stringhe | Sì | Stessi vincoli per il catalogo espansioni; `[]` non ammette carte ed è rifiutato. |
+| `allowed_rarities` | array di stringhe | Sì | Stessi vincoli per il catalogo rarità; `[]` non ammette carte ed è rifiutato. |
+| `mercy_threshold` | integer oppure null | No | Positivo quando presente; mercy richiede anche rarità non nulla. |
+| `mercy_rarity` | integer oppure null | No | ID positivo di una rarità esistente e non cancellata; omesso vale `null`. Mercy richiede soglia e rarità non nulle. |
 | `pack_slots` | array di integer | Sì | ID positivi di tipi validi; lunghezza uguale a `pack_description.card_number`; ordine significativo e ripetizioni ammesse. |
 
 ### Schema della risposta PackView
 
-GET dettaglio, POST e PUT restituiscono lo stesso oggetto JSON [PackView](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/java/webapp/pack/PackView.java). GET lista restituisce un array di questi oggetti, senza involucro di paginazione. Ogni oggetto espone tutti i campi di `PackWriteRequest` al primo livello, inclusi i due campi nullable, più i seguenti campi di sola lettura; non contiene una proprietà `definition`.
+GET dettaglio, POST e PUT restituiscono lo stesso oggetto JSON [PackView](../../springboot_app/app/src/main/java/webapp/pack/PackView.java). GET lista restituisce un array di questi oggetti, senza involucro di paginazione. Ogni oggetto espone tutti i campi di `PackWriteRequest` al primo livello, inclusi i due campi nullable, più i seguenti campi di sola lettura; non contiene una proprietà `definition`.
 
 | Campo aggiuntivo | Tipo JSON | Contenuto |
 | --- | --- | --- |
@@ -86,12 +116,12 @@ GET dettaglio, POST e PUT restituiscono lo stesso oggetto JSON [PackView](https:
 | `pull_rates[].rarity_code` | string | Codice della rarità. |
 | `pull_rates[].probability` | number | Percentuale da 0 a 100, precisione SQL `decimal(7,4)`; somma 100 per tipo. Le rarità omesse hanno probabilità zero. |
 
-Gli oggetti annidati seguono i record [ArtworkPullRates](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/java/webapp/pack/ArtworkPullRates.java) e [SlotPullType](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/java/webapp/pack/SlotPullType.java); gli esempi sono nelle sezioni [artwork](#Tipi%20e%20probabilit%C3%A0%20degli%20artwork) e [slot](#Slot%20e%20probabilit%C3%A0%20per%20rarit%C3%A0). Questi campi di sola lettura non fanno parte del payload POST/PUT. DELETE riuscita non restituisce JSON; gli errori mantengono il formato Problem Details indicato sopra.
+Gli oggetti annidati seguono i record [ArtworkPullRates](../../springboot_app/app/src/main/java/webapp/pack/ArtworkPullRates.java) e [SlotPullType](../../springboot_app/app/src/main/java/webapp/pack/SlotPullType.java); gli esempi sono nelle sezioni [artwork](#Tipi%20e%20probabilit%C3%A0%20degli%20artwork) e [slot](#Slot%20e%20probabilit%C3%A0%20per%20rarit%C3%A0). Questi campi di sola lettura non fanno parte del payload POST/PUT. DELETE riuscita non restituisce JSON; gli errori mantengono il formato Problem Details indicato sopra.
 
 
 ### Slot e probabilità per rarità
 
-La migrazione [V11](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/208518d2e75beb1e99cd617bf2756ee53ea54b8d/springboot_app/app/src/main/resources/db/migration/V11__normalize_f03_slot_pull_rates.sql) sostituisce `packs.slot_pulls` con tre tabelle:
+La migrazione [V14](../../springboot_app/app/src/main/resources/db/migration/V14__normalize_f03_slot_pull_rates.sql) sostituisce `packs.slot_pulls` con tre tabelle:
 
 | Tabella | Colonne e vincoli |
 | --- | --- |
@@ -123,7 +153,7 @@ Esempio di frammento API con ID e valori illustrativi:
 
 La precisione SQL è `decimal(7,4)`: tre cifre intere più quattro decimali, equivalente a `numeric(7,4)`. `decimal(3,4)` non descrive il dominio richiesto. Sono percentuali, non frazioni; artwork e rarità usano lo stesso tipo e totali 100. I valori con più di quattro decimali sono arrotondati da PostgreSQL alla scala della colonna.
 
-V11 conserva pacchetti e percentuali artwork esistenti, inizializza `is_acquirable = false` e non inventa tipi o probabilità. Configurazioni legacy `{}`/`[]` diventano assenza di slot; prima di un nuovo PUT occorre fornire gli ID coerenti con `card_number`. Un JSON legacy non vuoto blocca e annulla la migrazione con un errore esplicito: salvare il contenuto e predisporre una mappatura verificata prima di riprovare, senza scartarlo. V1–V10 restano immutate. Prima di integrare il branch con altre migrazioni V10/V11 occorre riconciliare le versioni Flyway; il database applicativo non viene migrato da questa attività.
+V14 conserva pacchetti e percentuali artwork esistenti, inizializza `is_acquirable = false` e non inventa tipi o probabilità. Configurazioni legacy `{}`/`[]` diventano assenza di slot; prima di un nuovo PUT occorre fornire gli ID coerenti con `card_number`. Un JSON legacy non vuoto blocca e annulla la migrazione con errore esplicito: salvare il contenuto e predisporre una mappatura verificata prima di riprovare. V1–V8 e V11 di `dev` restano inalterate; V13/V14 sostituiscono le precedenti versioni F03 nella nuova catena.
 
 
 ## Tipi e probabilità degli artwork
@@ -137,7 +167,7 @@ Decisione confermata dall’utente il **2026-11-24**: quattro tipi di artwork, s
 | Full Art | `FULL_ART` | `full_art` | 7,50% |
 | Alternate Art | `ALTERNATE_ART` | `alternate_art` | 1,50% |
 
-`artwork_pull_rates` contiene ID intero generato e quattro percentuali esatte `decimal(7,4)` dopo V11, obbligatorie, ciascuna fra 0 e 100 e con somma 100. V10 inizializza una configurazione con questi valori; V11 estende la precisione senza cambiarli e non crea pacchetti commerciali. Ogni pacchetto deve valorizzare `id_artwork_pull_rates`, FK diretta obbligatoria senza default: nessuna tabella di relazione. Più pacchetti possono riutilizzare una configurazione. Eliminare un pacchetto non elimina la configurazione; una configurazione referenziata non può essere eliminata.
+`artwork_pull_rates` contiene ID intero generato e quattro percentuali esatte `decimal(7,4)` dopo V14, obbligatorie, ciascuna fra 0 e 100 e con somma 100. V13 inizializza la configurazione approvata; V14 estende la precisione senza cambiarla. Ogni pacchetto richiede `id_artwork_pull_rates`, FK diretta obbligatoria senza default. Più pacchetti possono riutilizzare una configurazione; eliminarne uno non elimina la configurazione. Una configurazione referenziata non può essere eliminata.
 
 POST e PUT dei pacchetti richiedono `id_artwork_pull_rates` positivo ed esistente; riferimenti mancanti o sconosciuti restituiscono `400`. Non vengono create o modificate probabilità implicitamente. Per scegliere una configurazione, l’amministrazione legge gli ID da `SELECT id, standard, extended_art, full_art, alternate_art FROM artwork_pull_rates ORDER BY id`; non si assume che una sequenza sia consecutiva. La gestione delle righe avviene a livello database; non è introdotto un CRUD HTTP separato. Cambiare configurazione di un pacchetto significa sostituirne la FK, senza aggiornare una riga condivisa; possesso e mercy seguono la riconciliazione amministrativa descritta sopra.
 
@@ -156,15 +186,15 @@ GET, POST e PUT restituiscono anche `artwork_pull_rates`, oggetto di sola lettur
 }
 ```
 
-Le percentuali descrivono una singola estrazione del tipo di artwork, distinta dalla rarità di gioco; non stabiliscono da sole una probabilità complessiva per pacchetto. Numero e posizione degli slot interessati, interazione con i filtri e comportamento quando manca una variante per la carta selezionata restano da definire. Non è implementata alcuna estrazione o apertura.
+Le percentuali descrivono una singola estrazione del tipo di artwork, distinta dalla rarità di gioco; non stabiliscono da sole una probabilità complessiva per pacchetto. Ogni slot estrae l’artwork indipendentemente; variante assente risolta con `STANDARD` della stessa carta. I filtri sono cumulativi. Estrazione e apertura seguono il contratto implementato sotto.
 
-V10 converte gli alias `default`, `EXTENDED`, `FULL` e `ALTERNATE` nei quattro codici canonici e aggiunge un `CHECK` sui tipi. Conserva ID delle arti, immagini, collezione e riferimenti dei mazzi. Altri codici legacy o collisioni richiedono una mappatura esplicita prima della migrazione; non si perdono varianti automaticamente. Le migrazioni V1–V9 restano immutate. La revisione artwork del 2026-11-24 aggiornava la V10 allora in sviluppo: se una precedente V10 F03 è già applicata a un database, occorre riconciliare la versione prima del rilascio con una migrazione successiva, senza mascherare il cambio di checksum con `repair`. Il database applicativo non viene aggiornato da questa attività.
+V5 crea direttamente le arti `STANDARD` con immagini e ID generati. V13 aggiunge il `CHECK` sui quattro codici canonici senza rinominare arti o modificare immagini, collezione e riferimenti dei mazzi. Eventuali dati esterni con alias legacy richiedono una mappatura esplicita prima della migrazione; non si perdono varianti automaticamente. Le migrazioni ripulite V1–V8 e V11 di `dev` restano inalterate.
 
 ## Obiettivo e decisioni note
 
 - Ogni offerta acquistabile contiene esattamente una unità di un pacchetto, senza insiemi di pacchetti differenti.
-- Scaglie, Nuclei Rift e Rotami sono risorse distinte secondo la [terminologia economica confermata](../Digital/economia-crediti-pacchetti.md#Risorse%20economiche), rappresentate rispettivamente da `INVENTORY.cobalt_shards`, `rift_cores` e `scraps`. Quali risorse siano ammesse nei prezzi resta da definire.
-- Prezzo e configurazione sono gestibili dal backoffice; lo schema v1.1 include `PACKS.pack_price int` per il prezzo di un pacchetto. Importi e risorsa richiesta restano da definire; non è modellata una tabella delle offerte e il collegamento offerta/pacchetto resta aperto.
+- Scaglie, Nuclei Rift e Rotami sono risorse distinte secondo la [terminologia economica confermata](../Digital/economia-crediti-pacchetti.md#Risorse%20economiche), rappresentate rispettivamente da `INVENTORY.cobalt_shards`, `rift_cores` e `scraps`. Gli acquisti usano soltanto Scaglie (`cobalt_shards`).
+- Prezzo e configurazione sono gestibili dal backoffice; lo schema v1.1 include `PACKS.pack_price int` per il prezzo di un pacchetto. Importi in definizione; risorsa `cobalt_shards`. Il pacchetto rappresenta la propria offerta, senza tabella separata.
 - Distinguere offerta, singolo pacchetto e carte risultanti dall'apertura.
 - La traccia richiede carte casuali con quantità fissate per livello di rarità; valori e distribuzione non sono ancora definiti.
 - Per i pacchetti con mercy abilitato, il conto alla rovescia avanza all'apertura del pacchetto corrispondente. Ogni pesca della rarità richiesta o superiore, naturale o garantita, lo riporta alla soglia del pacchetto.
@@ -175,7 +205,7 @@ V10 converte gli alias `default`, `EXTENDED`, `FULL` e `ALTERNATE` nei quattro c
 - `PACKS` conserva nome obbligatorio, `pack_description jsonb` obbligatorio secondo il contratto sotto, `pack_price int` obbligatorio senza default, `is_acquirable boolean NOT NULL DEFAULT false`, immagine facoltativa e JSONB obbligatori per fazioni, tipi, espansioni e rarità. I filtri usano i codici dei cataloghi. Gli slot e le probabilità per rarità sono relazionali secondo la sezione sopra; non è presente una colonna `slot_pulls`. La validazione dei JSON descrittivi e dei filtri resta applicativa, senza FK annidate.
 - `INVENTORY_PACKS` usa PK `(id_inventory, id_pack)`. `item_quantity` è obbligatoria, senza default e con `CHECK > 0`; consumare l'ultimo pacchetto elimina la riga. Una coppia assente vale zero dopo una lettura riuscita.
 - I tre saldi di `INVENTORY` sono `int`, obbligatori, con default `0` e senza nuovi `CHECK` di non negatività: il backend verifica quantità, disponibilità, saldo finale non negativo e risultati nel dominio `int`.
-- L'acquisto deve leggere il prezzo autorevole da `PACKS.pack_price` e conoscere la risorsa richiesta dall'offerta, addebitare il relativo saldo disponibile e incrementare i pacchetti nello stesso commit. Il selettore della risorsa dell'offerta resta da definire. L'apertura decrementa i pacchetti e incrementa `COLLECTIONS` per l'esatta coppia carta/arte estratta; errori annullano tutta l'operazione.
+- L'acquisto deve leggere il prezzo autorevole da `PACKS.pack_price` e conoscere la risorsa richiesta dall'offerta, addebitare il relativo saldo disponibile e incrementare i pacchetti nello stesso commit. Il pagamento usa soltanto `cobalt_shards`, senza selettore multirisorsa. L'apertura decrementa i pacchetti e incrementa `COLLECTIONS` per l'esatta coppia carta/arte estratta; errori annullano tutta l'operazione.
 - Le scritture rispettano il [protocollo transazionale comune](Database/database-schema-v1.1.md#Protocollo%20transazionale%20comune), con guard utente e letture aggiornate dopo i lock. `TRADE_TOKEN_RESERVATIONS.token_amount` non distingue una delle tre risorse: il suo abbinamento a un saldo, oppure un'estensione del contratto di prenotazione, deve essere definito prima di proteggere addebiti monetari condivisi. L'apertura non addebita nuovamente il prezzo.
 
 ## Descrizione strutturata e prezzo del pacchetto
@@ -184,7 +214,7 @@ Contratto dati confermato su richiesta dell’utente il **2026-11-23**, usato da
 
 | Campo | Tipo | Contenuto |
 | --- | --- | --- |
-| `pack_price` | integer | Prezzo del singolo pacchetto, obbligatorio e senza default; il CRUD richiede un valore non negativo a 32 bit. Risorsa di pagamento e importi commerciali restano da definire. |
+| `pack_price` | integer | Prezzo del singolo pacchetto, obbligatorio e senza default; il CRUD richiede un valore non negativo a 32 bit. Risorsa di pagamento: Scaglie; importi commerciali da definire. |
 | `pack_description` | object, persistito come JSONB | Oggetto obbligatorio con tutte le proprietà riportate sotto. |
 | `pack_description.pack_description` | string | Testo descrittivo. |
 | `pack_description.card_number` | integer | Numero di carte contenute nel pacchetto. |
@@ -349,34 +379,34 @@ Esempio di descrizione e prezzo con cinque carte complete. Testi, identificativi
 }
 ```
 
-`example_pull` è un’anteprima dimostrativa, non il risultato di un’apertura né un accredito alla collezione. Quantità e rarità descrittive devono essere coerenti con filtri e slot relazionali; il backend deve verificarle insieme a forma, tipi e riferimenti delle carte. I campi `granted_*` descrivono la garanzia del pacchetto e non sostituiscono soglia o progresso mercy. JSONB valida la sintassi JSON ma non questi controlli; non sono introdotti nuovi `CHECK` SQL. Regole di aggiornamento dell’anteprima dopo modifiche al catalogo e policy definitive di estrazione restano da concordare.
+`example_pull` è un’anteprima dimostrativa, non il risultato di un’apertura né un accredito alla collezione. I campi descrittivi di garanzia e miglior pesca sono metadati frontend; non determinano le probabilità e non sostituiscono i tipi di slot. Restano i controlli strutturali su quantità, forma, tipi e riferimenti delle anteprime. I campi `granted_*` descrivono la garanzia del pacchetto e non sostituiscono soglia o progresso mercy. JSONB valida la sintassi JSON ma non questi controlli; non sono introdotti nuovi `CHECK` SQL. Anteprime aggiornate solo dagli amministratori. Le regole di estrazione sopra sono implementate dal servizio di apertura.
 
-Il modello aggiornato è nella [specifica database](Database/database-schema-v1.1.md#Inventario%20e%20pacchetti) e nel relativo DBML. La revisione documentale del 2026-11-23 non applicava SQL; dal 2026-11-24 la V10 di questo branch crea `PACKS`, come descritto sopra. Eventuali dati preesistenti in altre installazioni richiederanno una conversione esplicita della descrizione e la valorizzazione del prezzo, senza inventare default.
+Il modello aggiornato è nella [specifica database](Database/database-schema-v1.1.md#Inventario%20e%20pacchetti) e nel relativo DBML. La revisione documentale del 2026-11-23 non applicava SQL; la V13 di questo branch crea `PACKS`, come descritto sopra. Eventuali dati preesistenti in altre installazioni richiederanno una conversione esplicita della descrizione e la valorizzazione del prezzo, senza inventare default.
 
 ## Mercy sulle aperture
 
-Le regole seguenti descrivono il comportamento futuro concordato delle aperture: l’implementazione corrente crea la tabella dei progressi e ne elimina le righe durante PUT/DELETE amministrativi, ma non esegue aperture o avanzamenti mercy.
+Le regole seguenti sono implementate dal servizio di apertura. PUT/DELETE amministrativi continuano a eliminare i progressi del pacchetto.
 
 Regole confermate dall'utente il **2026-11-09**, rappresentate anche nella [specifica autonoma del database](Database/database-schema-v1.1.md#Inventario%20e%20pacchetti).
 
-- `PACKS.mercy_threshold` è un intero nullable: `NULL` disabilita mercy; una soglia attiva deve essere maggiore di zero. Non è aggiunto un default fisso di dieci.
-- `USER_MERCY` contiene una riga per `(id_user, id_pack)`: questa coppia è l'unica PK composta e le colonne sono FK obbligatorie a `USERS.id` e `PACKS.id`, senza auto-incremento. `mercy_rarity` è una FK obbligatoria a `RARITIES.id`, interpretata come rarità minima della garanzia.
-- Il progresso persiste anche quando l'ultimo pacchetto posseduto viene consumato: eliminare la riga a quantità zero da `INVENTORY_PACKS` non elimina `USER_MERCY`.
-- Alla prima apertura con mercy abilitato, il backend inizializza `mercy_counter` dalla soglia del pacchetto. Non esiste un default SQL che imposti lo stesso numero a tutti i pacchetti. La rarità iniziale deve provenire da una policy backend concordata; il client non sceglie una rarità autorevole.
-- Ogni apertura riuscita del corrispondente `id_pack` usa quel progresso: `remaining = max(mercy_counter - 1, 0)`. Se arriva a zero, almeno uno degli slot previsti deve produrre una carta di rarità pari o superiore a `mercy_rarity`, rispettando configurazione, filtri e arte. Slot e distribuzione della pesca garantita restano da precisare; non si aggiunge implicitamente una carta oltre la composizione del pacchetto.
-- Una pesca qualificante, anche naturale prima dello zero, salva nuovamente `PACKS.mercy_threshold`. Se nessuna carta qualifica, salva `remaining`. Un contatore già a zero forza la garanzia nell'apertura corrente, senza scendere sotto zero.
-- Con soglia `10`, nove aperture senza esito qualificante lasciano `9, 8, ... , 1`; la decima garantisce la rarità richiesta e salva `10`. Un esito qualificante alla terza apertura salva subito `10`. I progressi sono indipendenti per ciascun pacchetto; il conto avanza sulle aperture riuscite, comprese quelle di pacchetti ottenuti come ricompensa.
-- Il `CHECK` di riga impone `mercy_counter >= 0`. Il backend verifica anche soglia abilitata, limite superiore rispetto alla soglia, rarità interpretabili e disponibilità di una carta/arte valida per la garanzia. Non confronta gli ID delle rarità per stabilirne il livello.
+- `PACKS.mercy_threshold` è nullable e positivo quando presente. `PACKS.mercy_rarity` è una FK nullable a `RARITIES.id`, condivisa da tutti gli utenti del pacchetto. Mercy è attivo solo con entrambi i campi non nulli; altrimenti non si inizializzano o avanzano progressi. Nessun default commerciale.
+- `USER_MERCY` contiene soltanto `id_user`, `id_pack` e `mercy_counter`; PK composta e FK obbligatorie a utente e pacchetto, senza auto-incremento. La rarità non è più nel progresso utente.
+- Il progresso persiste dopo il consumo dell’ultimo pacchetto. Alla prima apertura attiva il backend inizializza il contatore dalla soglia corrente e applica anche l’apertura in corso.
+- Ordine `COMMON < RARE < EPIC < LEGENDARY`, senza confrontare gli ID. Una carta di rarità uguale o superiore a `PACKS.mercy_rarity` qualifica per il reset.
+- Calcolare `remaining = max(mercy_counter - 1, 0)` e generare normalmente tutti gli slot. Se una carta qualifica naturalmente, conservare le pescate e ripristinare la soglia, anche prima della scadenza.
+- Se nessuna carta qualifica e `remaining == 0`, sostituire soltanto la carta dell’ultimo slot con una carta equiprobabile di rarità esattamente `PACKS.mercy_rarity`, rispettando tutti i filtri. La sostituzione supera la distribuzione ordinaria dell’ultimo `slot_pull_type`, senza aggiungere carte. Artwork indipendente e fallback `STANDARD` se la variante manca. Poi ripristinare la soglia.
+- Senza esito qualificante e senza scadenza, salvare `remaining`. Un contatore già zero segue la stessa garanzia. Con soglia dieci, nove aperture non qualificanti lasciano `9, 8, …, 1`; la decima garantisce e salva `10`.
+- Verificare contatore non negativo e non superiore alla soglia, oltre alla presenza di una carta valida della rarità esatta configurata per la sostituzione. Configurazione incompatibile: errore e rollback dell’intero lotto. I valori del seed restano in definizione; l’origine della rarità è risolta dal campo del pacchetto.
 
 ### Apertura atomica
 
-Il servizio apre da uno a dieci pacchetti nella stessa transazione. La funzione `openOnePack(configuration, mercyState, drawSource)` restituisce carte e prossimo stato mercy senza aprire o committare transazioni autonome; il lotto usa lo stato restituito per l’iterazione successiva. Consumo dei pacchetti, accredito della collezione e stato mercy condividono il commit; un errore annulla tutto il lotto.
+Il servizio apre da uno a dieci pacchetti nella stessa transazione. La funzione `openOnePack(configuration, mercyState)` usa la sorgente casuale iniettata e restituisce carte e prossimo stato mercy senza aprire o committare transazioni autonome; il lotto usa lo stato restituito per l’iterazione successiva. Consumo dei pacchetti, accredito della collezione e stato mercy condividono il commit; un errore annulla tutto il lotto.
 
-Il PUT amministrativo elimina i progressi esistenti: la futura apertura li inizializza dalla soglia corrente e dalla policy di rarità ancora da definire. La garanzia è risolta nella composizione del singolo pacchetto, senza ricompense differite.
+Il PUT amministrativo elimina i progressi esistenti: la successiva apertura li inizializza dalla soglia corrente, usando la rarità del pacchetto. La garanzia è risolta nella composizione del singolo pacchetto, senza ricompense differite.
 
-## Inventario e apertura differita: proposta HTTP
+## Inventario e apertura differita: contratto HTTP
 
-ID: F03, con dipendenze F01 per identità e ruoli e F04 per collezione e varianti. Stato: **Planned**, non implementato. Fonte: decisioni e annotazioni di Chiampo del **2026-11-26**. Questa revisione documenta il lock semplice richiesto dall’utente; non avvia l’implementazione.
+ID: F03, dipendenze F01 per identità/ruoli e F04 per carte/varianti. Stato: **Implementato** il 2026-11-27. Il percorso conserva il lock semplice e la risposta diretta richiesti dall’utente.
 
 ### Decisioni confermate e perimetro
 
@@ -388,9 +418,9 @@ ID: F03, con dipendenze F01 per identità e ruoli e F04 per collezione e variant
 - Le copie estratte incrementano solo `ownedReplica`; `tradableReplica` resta invariato su righe esistenti ed è `0` su nuove righe, anche per duplicati.
 - Il server committa prima di restituire le carte nella risposta HTTP. Il risultato della pesca resta in memoria per questa risposta.
 - Su richiesta esplicita di Chiampo, chiavi di richiesta, deduplicazione dopo il completamento, persistenza dei risultati, recupero delle pescate e relative verifiche sono esclusi. Non vengono introdotti registro aperture, durata di conservazione o cleanup dei risultati.
-- Acquisto e algoritmo di estrazione restano fuori da questa attività; le istruzioni sulle pescate saranno fornite successivamente.
+- L’algoritmo di estrazione e l’acquisto sono implementati; seed commerciale escluso.
 
-### Autorizzazioni e percorsi proposti
+### Autorizzazioni e percorsi
 
 Tutte le rotte richiedono Bearer JWT F01 e ruolo `USER`; non esiste una gerarchia implicita con `ADMIN`. Il proprietario deriva esclusivamente dal principal autenticato: nessun parametro permette di selezionare un altro utente o inventario.
 
@@ -401,6 +431,15 @@ Tutte le rotte richiedono Bearer JWT F01 e ruolo `USER`; non esiste una gerarchi
 | `POST /api/users/me/pack-openings` | JSON `OpenPacksRequest` | `200`, `OpenPacksResponse`, senza header `Location` |
 
 La collezione resta disponibile tramite `GET /api/users/me/collections`, secondo [F04](collezione-carte.md#Contratto%20HTTP%20condiviso). L’inventario include anche le definizioni possedute con `is_acquirable = false`; tale flag limita nuove acquisizioni e non impedisce l’apertura del possesso esistente. Il dettaglio è incluso nella lettura dell’inventario perché il catalogo USER nasconde queste definizioni.
+
+### Servizi e transazioni implementati
+
+- [PackOpeningController](../../springboot_app/app/src/main/java/webapp/pack/PackOpeningController.java) espone le tre rotte solo a `USER`; proprietario dal principal e JSON validato senza coercizioni o proprietà aggiuntive.
+- [PackOpeningService](../../springboot_app/app/src/main/java/webapp/pack/PackOpeningService.java) acquisisce prima il lock di possesso `NOWAIT`, poi la definizione `FOR SHARE NOWAIT`. Successivamente protegge l’utente attivo con lock condiviso e carica la configurazione corrente. Nessuna attesa precede il tentativo sul possesso. Il lock condiviso utente coordina la cancellazione F01 senza serializzare tra loro tutte le aperture dello stesso utente.
+- [PackConfigurationValidationService](../../springboot_app/app/src/main/java/webapp/pack/PackConfigurationValidationService.java) applica gli stessi filtri a POST, PUT e apertura. Cataloghi cancellati esclusi; ogni rarità positiva e la rarità esatta mercy attiva richiedono carte eleggibili. Per quelle carte deve esistere `STANDARD`. Probabilità zero non richiedono carte; non si rinormalizzano probabilità per aggirare una configurazione invalida. Con mercy attivo sono ammesse soltanto le quattro rarità ordinate confermate.
+- Il caricamento protegge con lock condivisi configurazione artwork, tipi/probabilità, carte, riferimenti attivi e arti. Le modifiche amministrative alle carte attendono il rilascio dei relativi lock. Non è introdotto un guard catalogo globale o il futuro mercato F06.
+- [PackDrawingService](../../springboot_app/app/src/main/java/webapp/pack/PackDrawingService.java) estrae su un milione di unità intere, equivalenti a percentuali con quattro decimali; una sorgente `SecureRandom` decide rarità, carta equiprobabile e artwork indipendente. La funzione per singolo pacchetto non ha commit o scritture.
+- Gli accrediti sono aggregati per carta/arte e applicati in ordine di ID con upsert SQL additivo. Le righe nuove iniziano con scambiabilità zero; sulle righe esistenti cambia solo `owned_replica`. Overflow o qualsiasi errore annullano anche le scritture precedenti del lotto. Consumo e stato mercy condividono lo stesso commit; il risultato diventa visibile al controller solo dopo il commit Spring.
 
 ### Schemi delle letture e della richiesta
 
@@ -465,7 +504,7 @@ Rifiutare null, stringhe o frazioni al posto degli interi, overflow e proprietà
 | `rarity` | Riferimento F04 con `id`, `code` e `name`, mantenendo la nullabilità F04 dei dati descrittivi. |
 | `imageUrl` | Stringa oppure `null`. |
 
-Se attivo, `mercy` contiene `threshold` intero positivo, `counter` intero fra zero e soglia e `rarity` nel formato di riferimento F04. La policy della rarità iniziale e la pesca garantita restano da definire.
+Se attivo, `mercy` contiene `threshold` intero positivo, `counter` intero fra zero e soglia e `rarity` nel formato di riferimento F04. La rarità proviene da `packs.mercy_rarity`; la garanzia sostituisce l’ultimo slot secondo la regola approvata.
 
 ### Lock semplice sulle aperture concorrenti
 
@@ -486,6 +525,10 @@ Il lock dura fino a commit o rollback e protegge controllo e consumo delle quant
 
 Questa protezione rifiuta le sovrapposizioni che incontrano la riga occupata. Le richieste ricevute dopo il rilascio del lock vengono valutate come nuove aperture; ulteriori problemi di retry e recupero sono esclusi per decisione esplicita di Chiampo.
 
+Il lock del possesso precede `FOR SHARE NOWAIT` sulla definizione. Se un PUT/DELETE ha già acquisito il lock esclusivo della definizione, l’apertura risponde `503 TEMPORARILY_UNAVAILABLE` senza pescare o consumare. Se l’apertura ha già protetto la definizione, PUT/DELETE attende il suo commit: PUT conserva il possesso residuo e cancella mercy; DELETE rimborsa soltanto le copie ancora chiuse. Non esiste inversione con attesa da parte dell’apertura sulla definizione amministrativa.
+
+Il rifiuto immediato riguarda il possesso e la definizione. Gli upsert della collezione possono attendere scritture sulla stessa variante; sommano al valore committato dal concorrente e conservano `tradable_replica`. L’ordine stabile carta/arte coordina aperture di tipi diversi che condividono varianti. Non sono introdotti nuovi lock globali o scrittori F06.
+
 ### Approccio confermato per mercy nei lotti
 
 Usare una sola funzione per il singolo pacchetto, senza commit interni, passando il nuovo stato all’iterazione successiva:
@@ -493,6 +536,8 @@ Usare una sola funzione per il singolo pacchetto, senza commit interni, passando
 ```text
 begin transaction
 quantityOwned = lockOwnedPackNowait(authenticatedUser, packId)
+lockPackConfigurationShareNowait(packId)
+lockActiveUserShared(authenticatedUser)
 pack = readCurrentPackConfiguration(packId)
 requireEnoughCopies(quantityOwned, quantity)
 state = loadOrInitializeActiveMercy(user, pack)
@@ -508,11 +553,11 @@ commit
 return buildOpenPacksResponse(results, state)
 ```
 
-Pseudocodice del comportamento previsto, non implementazione. Con mercy disabilitato non inizializzare, avanzare o cancellare progressi inattivi. Il risultato delle carte resta in memoria; sono persistiti soltanto possesso, consumo e progresso attivo.
+Pseudocodice del comportamento implementato da `PackOpeningService` e `PackDrawingService`. Con mercy disabilitato non inizializzare, avanzare o cancellare progressi inattivi. Il risultato delle carte resta in memoria; sono persistiti soltanto possesso, consumo e progresso attivo.
 
 Con soglia `10`, contatore iniziale `3` e nessuna pesca qualificante anticipata, quattro aperture producono gli stati finali `2, 1, 10, 9`: la terza attiva la garanzia e resetta la soglia. Una pesca naturale qualificante resetta subito il contatore nell’iterazione corrente.
 
-### Sequenza transazionale prevista
+### Sequenza transazionale implementata
 
 1. Autenticare, autorizzare e validare identificativi e quantità `1–10`.
 2. Iniziare la transazione e tentare il lock della riga di possesso con `NOWAIT`; rifiutare il conflitto senza accodare la richiesta.
@@ -523,9 +568,9 @@ Con soglia `10`, contatore iniziale `3` e nessuna pesca qualificante anticipata,
 7. Salvare il progresso mercy attivo e committare tutto il lotto. Nessun commit intermedio o registro delle pescate.
 8. Restituire `200` con le carte e le quantità risultanti, dopo il commit.
 
-Qualsiasi errore prima del commit annulla l’intero lotto. Il servizio di estrazione partecipa alla transazione del lotto e non effettua scritture indipendenti. L’integrazione con i lock già usati da PUT/DELETE amministrativi deve mantenere operazioni coerenti sul possesso; non introdurre attese preliminari che trasformino il rifiuto concorrente in un’apertura accodata.
+Qualsiasi errore prima del commit annulla l’intero lotto. Il servizio di estrazione non scrive sul database; restituisce carte e stato al servizio transazionale del lotto. L’integrazione con i lock già usati da PUT/DELETE amministrativi deve mantenere operazioni coerenti sul possesso; non introdurre attese preliminari che trasformino il rifiuto concorrente in un’apertura accodata.
 
-### Codici HTTP ed errori proposti
+### Codici HTTP ed errori
 
 Le risposte applicative di errore usano `application/problem+json` con campo stabile `code`; preservare la semantica di autenticazione F01 e verificare il formato prodotto dalla catena di sicurezza.
 
@@ -540,9 +585,9 @@ Le risposte applicative di errore usano `application/problem+json` con campo sta
 | `409` | `PACK_CONFIGURATION_INVALID` | Configurazione incapace di produrre un’apertura valida. |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | POST con tipo di contenuto non JSON. |
 | `500` | `INTERNAL_ERROR` | Errore inatteso o violazione degli invarianti. |
-| `503` | `TEMPORARILY_UNAVAILABLE` | Indisponibilità tecnica temporanea. |
+| `503` | `TEMPORARILY_UNAVAILABLE` | Indisponibilità tecnica temporanea o definizione bloccata da PUT/DELETE amministrativo. |
 
-Letture e apertura riuscite restituiscono `200`. In caso di insufficienza includere `packId`, `requestedQuantity` e `availableQuantity` del chiamante. Non esporre SQL, stack trace o dati altrui.
+Letture e apertura riuscite restituiscono `200`. Gli errori contengono `type`, `title`, `status`, `detail`, `instance` e `code`; `instance` identifica il percorso richiesto. `401` include `WWW-Authenticate: Bearer`. In caso di insufficienza includere anche `packId`, `requestedQuantity` e `availableQuantity` del chiamante. OpenAPI pubblica gli schemi delle risposte e i codici applicativi nelle descrizioni degli errori. Non esporre SQL, stack trace o dati altrui.
 
 ### Criteri di accettazione e dipendenze aperte
 
@@ -553,84 +598,87 @@ Letture e apertura riuscite restituiscono `200`. In caso di insufficienza includ
 - Variante nuova: `tradableReplica = 0`; due copie aggiunte a una variante con contatori `(4, 1)` producono `(6, 1)`.
 - Con estrazioni controllate, il lotto e applicazioni singole della transizione mercy producono gli stessi stati intermedi e carte, includendo reset naturali e garanzia.
 - Nessun header di deduplicazione, identificativo storico, risultato delle pescate persistito o endpoint di recupero.
-- **DA DEFINIRE:** algoritmo di estrazione, filtri vuoti, artwork mancante, policy della rarità mercy e distribuzione della garanzia. Queste dipendenze non cambiano il limite, l’atomicità o il lock confermati.
+- **DA DEFINIRE:** seed commerciali di pacchetti, slot, prezzi, soglie e rarità. Queste dipendenze non cambiano il limite, l’atomicità o il lock confermati.
 
 Riferimenti tecnici: [lock di riga PostgreSQL](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE), [durata dei lock](https://www.postgresql.org/docs/18/explicit-locking.html), [Problem Details](https://www.rfc-editor.org/rfc/rfc9457.html).
 
 
+## Acquisto pacchetti: contratto HTTP
+
+Implementato il **2026-11-27** su richiesta dell’utente. Il pagamento accredita soltanto pacchetti chiusi; nessuna scrittura di collezione, artwork, mercy, Nuclei Rift o Rotami. Non si applica il limite di dieci previsto per l’apertura.
+
+### Richiesta e risposta di acquisto
+
+`POST /api/users/me/pack-purchases`: Bearer JWT, ruolo esplicito `USER`, proprietario dal principal; `ADMIN` non eredita `USER`. `Content-Type: application/json`. Nessun parametro per selezionare un altro proprietario.
+
+```json
+{"packId": 401, "quantity": 2}
+```
+
+Entrambi i campi sono obbligatori e interi positivi a 32 bit, massimo `2147483647`. Rifiutati null, stringhe, frazioni, overflow e proprietà aggiuntive. Quantità e possesso finale sono limitati dal dominio degli interi e dal saldo disponibile. Prezzo zero ammesso come nel CRUD; nessun limite commerciale aggiuntivo.
+
+Risposta `200 OK`, senza `Location`, solo dopo il commit:
+
+```json
+{
+  "packId": 401,
+  "quantity": 2,
+  "unitPrice": 300,
+  "totalCost": 600,
+  "ownedQuantity": 5,
+  "cobaltShards": 400,
+  "reservedCobaltShards": 150,
+  "availableCobaltShards": 250
+}
+```
+
+Valori illustrativi, non prezzi o seed approvati. `packId`, `quantity`, `unitPrice`, `ownedQuantity` e `cobaltShards` sono interi a 32 bit; costo e prenotazioni usano `long`. Tutti i campi sono obbligatori e non nullable. `ownedQuantity` è il possesso totale successivo all’acquisto. I saldi rappresentano lo stato al cutoff della transazione e possono cambiare dopo il commit. Il server applica il `pack_price` corrente letto sotto lock, anche se diverso dal prezzo visto prima dal client. Prezzo pagato restituito soltanto nella risposta, senza persistenza; DELETE amministrativo continua a rimborsare al prezzo corrente.
+
+### Servizi condivisi, prenotazioni e transazione di acquisto
+
+- [PackPurchaseService](../../springboot_app/app/src/main/java/webapp/pack/PackPurchaseService.java) delimita una sola transazione `READ_COMMITTED`: definizione `FOR SHARE NOWAIT`, utente attivo `USER` `FOR UPDATE NOWAIT`, inventario `FOR UPDATE NOWAIT`, possesso esistente `FOR UPDATE NOWAIT`. Il prezzo e `is_acquirable` sono riletti sotto lock; una definizione assente restituisce `404`, una non acquisibile `409`.
+- [DebitService](../../springboot_app/app/src/main/java/webapp/economy/DebitService.java) è indipendente da F03 e richiede una transazione del chiamante (`MANDATORY`). Protegge utente attivo e inventario, calcola disponibilità e addebita solo Scaglie non prenotate, anche per costo zero. Non effettua commit autonomi e non autorizza una specifica funzionalità: il chiamante deve farlo. Per operazioni con più utenti, acquisire prima tutti i lock utente in ordine crescente.
+- [ReservationReader](../../springboot_app/app/src/main/java/webapp/economy/ReservationReader.java) richiede transazione e lock esclusivo dell’utente già acquisito. Usa un solo `clock_timestamp()` del database dopo i lock e somma gli hold con `expires_at > cutoff`; all’uguaglianza sono scaduti. Tutti gli hold monetari riservano `cobalt_shards`. Nessuna prenotazione viene consumata dall’acquisto.
+- Il lettore verifica versione, partecipante, consenso, importo esatto dell’offerta, stato `PENDING`, pubblicatore, flag condivisi e scadenza uguale all’annuncio. Un’offerta monetaria accettata e ancora valida deve avere il proprio hold; la sua assenza blocca la spesa. Hold vivi incoerenti, scadenze anticipate rispetto a un annuncio ancora vivo, somma oltre `long` o prenotazioni superiori al saldo impediscono l’addebito. Gli hold realmente scaduti non richiedono una pulizia preventiva per liberare disponibilità.
+- Su istruzione dell’utente **non si aggiunge la migrazione F06**. Quando tutte e tre le tabelle `original_announces`, `current_negotiations`, `trade_token_reservations` sono assenti, nessun hold F06 è rappresentabile e la riserva vale zero. Se solo alcune tabelle esistono, il servizio restituisce `503`; errori SQL o tabelle malformate non diventano disponibilità libera. La presenza è verificata per chiamata nel search path corrente, senza cache.
+- Ogni futuro scrittore F06 deve acquisire il medesimo lock esclusivo utente prima di creare, modificare, rilasciare o consumare hold. Non basta bloccare le righe di prenotazione già esistenti. Il regolamento di uno scambio deve consumare i propri hold nella stessa transazione prima di usare l’addebito ordinario, preservando quelli altrui.
+- `available = cobalt_shards - reserved`; `totalCost = (long) pack_price * quantity`. L’addebito precede l’upsert additivo del possesso; il credito verifica il limite `2147483647`. Lock, overflow o qualsiasi errore precedente al commit annullano sia addebito sia credito, anche se già eseguiti.
+- Il tentativo `NOWAIT` sul possesso evita l’attesa nell’ordine inverso rispetto all’apertura, che blocca prima il possesso e poi definizione/utente. PUT/DELETE amministrativi attendono il lock della definizione; un acquisto che incontra una modifica già in corso viene rifiutato. Nessun retry automatico lato servizio.
+
+### Errori e richieste ripetute di acquisto
+
+Errori `application/problem+json` con `code`, secondo la convenzione delle aperture:
+
+| HTTP | Codice |
+| --- | --- |
+| `400` | `INVALID_REQUEST` |
+| `401` | `UNAUTHENTICATED` |
+| `403` | `FORBIDDEN` |
+| `404` | `PACK_NOT_FOUND` |
+| `409` | `PACK_NOT_ACQUIRABLE`, `INSUFFICIENT_SCAGLIE`, `PACK_QUANTITY_LIMIT_EXCEEDED` |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` |
+| `500` | `INTERNAL_ERROR`, `RESERVATION_STATE_INVALID` |
+| `503` | `TEMPORARILY_UNAVAILABLE`: lock occupato, guasto transitorio o storage F06 parziale |
+
+`INSUFFICIENT_SCAGLIE` aggiunge `requiredScaglie`, `cobaltShards`, `reservedCobaltShards`, `availableCobaltShards`; se ci sono hold, il messaggio spiega che le Scaglie prenotate non sono spendibili. Inventario mancante per un utente valido è `500`, senza creazione implicita.
+
+Su decisione esplicita dell’utente: nessuna chiave di idempotenza, deduplicazione, cronologia acquisti o rotta di recupero. Ogni richiesta riuscita ripetuta acquista di nuovo. Dopo perdita della risposta il client non deve reinviare automaticamente: può rileggere inventario e saldo, ma non attribuire uno stato a una specifica richiesta precedente. Un errore successivo al commit o una perdita di connessione non provano il rollback.
+
 ## Percorso acquisto, addebito, estrazione e collezione
 
-Il flusso seguente descrive il comportamento atteso a livello funzionale per F03 e F04. È una proposta da completare con le decisioni aperte riportate sotto: non definisce API, payload o una transazione già implementata.
-
-1. **Scelta dell'offerta.** L'utente consulta un'offerta attiva relativa a una sola unità di un pacchetto, con prezzo `PACKS.pack_price` e risorsa di pagamento da definire. Prezzo e composizione sono quelli correnti del catalogo gestito dal backoffice, non valori autorevoli inviati dal client.
-2. **Richiesta d'acquisto.** L'utente conferma l'offerta. Il server identifica l'utente autenticato e rilegge prezzo, disponibilità e composizione dell'offerta. Non considera attendibile un saldo o un prezzo calcolato dal client.
-3. **Controllo e addebito.** Il server controlla la disponibilità del saldo e registra l'acquisto al prezzo applicato. L'addebito deve riferirsi all'acquisto e non superare il saldo disponibile; saldo e registrazione devono restare coerenti anche in presenza di richieste concorrenti.
-4. **Accredito del pacchetto acquistato.** Il server incrementa di una unità il possesso del pacchetto associato all'offerta. La rappresentazione del riferimento all'offerta e del prezzo pagato resta da definire; l'offerta non contiene più tipi di pacchetto.
-5. **Apertura ed estrazione.** Per ciascun pacchetto aperto, il server applica la composizione e le regole casuali approvate per quel tipo e mantiene le carte estratte in memoria per la risposta. Il client non sceglie né modifica le carte estratte. La composizione per rarità è richiesta dalla traccia, ma quantità, distribuzione e regole per duplicati sono ancora da definire.
-6. **Aggiornamento della collezione.** Per ogni carta estratta, il server inserisce o aggiorna la riga `COLLECTIONS` identificata da utente, carta e variante grafica. Le copie duplicate della stessa variante incrementano solo il contatore aggregato `owned_replica`; non viene creato un identificativo `copyId` per ciascuna copia. Per decisione dell’utente del **2026-11-26**, `tradable_replica` resta invariato su una riga esistente ed è `0` su una nuova; l’apertura non modifica le copie già scambiabili o gli hold F06.
-7. **Risposta e consultazione.** Il client riceve direttamente le carte ottenute dopo il commit dell’apertura; la collezione F04 espone poi i contatori aggregati per carta e variante. Il saldo riguarda il futuro contratto d’acquisto, non l’apertura di pacchetti già posseduti. Non è previsto recuperare una precedente pesca tramite API.
-
-### Coerenza e casi di errore da concordare
-
-- **Unità di successo.** È raccomandato che addebito e registrazione dell’acquisto siano atomici. L’eventuale composizione con un’apertura immediata resta da definire separatamente; per l’apertura differita valgono atomicità del lotto e risposta diretta stabilite sopra.
-- **Saldo insufficiente.** La richiesta non deve produrre un addebito né pacchetti o copie. La risposta d'errore e il modo in cui l'interfaccia comunica il saldo residuo sono da definire.
-- **Concorrenza.** Acquisti simultanei non devono spendere due volte la stessa disponibilità. Tecnica di serializzazione/controllo, isolamento e comportamento in caso di conflitto sono da definire dopo la scelta dello stack.
-- **Richieste concorrenti.** Per l’apertura differita vale il lock non attendente della [proposta HTTP](#Inventario%20e%20apertura%20differita%3A%20proposta%20HTTP), con rifiuto della riga occupata. Deduplicazione dei retry e recupero delle pescate sono esclusi su richiesta esplicita di Chiampo. Il contratto dell’acquisto resta da definire separatamente.
-- **Errore durante l’apertura.** Un errore prima del commit annulla l’intero lotto; il risultato diretto viene inviato dopo commit. Recupero dopo una risposta persa e registrazione della casualità sono fuori dal piano richiesto.
-- **Saldo mostrato.** Il saldo restituito dal server è quello autorevole dopo l'operazione; i valori locali del client sono solo presentazione e devono riallinearsi alla risposta.
-
-### Scelta ancora aperta: apertura immediata o differita
-
-Il flusso richiesto il **2026-11-26** prevede esplicitamente l’apertura differita di pacchetti già posseduti, secondo la proposta HTTP sopra. L’integrazione dell’acquisto con questo percorso, e l’eventuale supporto anche all’apertura immediata, restano da concordare: non sono definiti qui un endpoint o una risposta di acquisto.
-
-### Esempi di dati illustrativi
-
-Gli identificativi e gli importi sono fittizi. Questi esempi aiutano il confronto con il FrontEnd ma non definiscono DTO, endpoint, prezzo, saldo iniziale o composizione approvati.
-
-Saldo esemplificativo dopo l'acquisto:
-
-```json
-{
-  "userId": 42,
-  "balanceCredits": 700
-}
-```
-
-Risultato esemplificativo nel caso, ancora da decidere, in cui l'apertura avvenga contestualmente all'acquisto. I 300 crediti addebitati e le due carte mostrate non rappresentano regole o valori approvati. Gli ID sono interi illustrativi coerenti con lo schema v1.1; `cardArtId` identifica la variante, non una singola copia posseduta:
-
-```json
-{
-  "purchaseId": 301,
-  "packId": 401,
-  "creditsDebited": 300,
-  "balanceAfter": 700,
-  "cards": [
-    {
-      "cardId": 101,
-      "cardArtId": 201,
-      "name": "Creatura dimostrativa",
-      "rarity": "COMMON"
-    },
-    {
-      "cardId": 102,
-      "cardArtId": 202,
-      "name": "Carta dimostrativa B",
-      "rarity": "RARE"
-    }
-  ]
-}
-```
-
-Per l’apertura differita richiesta, la risposta diretta è `OpenPacksResponse`, definita sopra. Gli esempi d’acquisto in questa sezione restano illustrativi e non sostituiscono tale schema. Per la lettura della collezione aggregata, vedere [F04 — Catalogo e collezione](collezione-carte.md#Risposta%20collezione).
+1. Il client consulta il catalogo e conferma quantità e tipo; il prezzo applicato proviene dalla definizione corrente sotto lock.
+2. Il [contratto di acquisto](#acquisto-pacchetti-contratto-http) addebita Scaglie disponibili e accredita pacchetti chiusi nello stesso commit.
+3. L’utente sceglie successivamente quando aprire il possesso, secondo il contratto di apertura già implementato. Nessuna apertura immediata nell’acquisto.
+4. L’apertura aggiorna possesso, collezione e mercy atomicamente e restituisce direttamente le carte. L’acquisto non modifica la collezione.
+5. Dopo successo il client usa i saldi restituiti e può riallineare le letture dell’inventario. Dopo un esito incerto non ripete automaticamente l’acquisto: non esiste un identificativo storico con cui deduplicarlo o recuperarlo.
 
 ## Da definire
 
-- Risorse ammesse nei prezzi, importi e limiti di `pack_price`, selettore della risorsa e collegamento offerta/pacchetto; assegnazione iniziale dei crediti e ulteriori fonti di variazione in coordinamento con D03. Non è modellato un registro dei movimenti.
-- Aggiornamento delle anteprime persistite quando cambiano dati, disponibilità o varianti del catalogo F04.
-- Tipi e disponibilità dei pacchetti, composizione per rarità, carte garantite, gestione dei duplicati, slot/probabilità per rarità, filtri vuoti e applicazione delle quattro probabilità artwork, incluso il trattamento di una variante mancante.
-- Corrispondenza delle prenotazioni e policy di eventuali altre operazioni sulla scambiabilità; l’apertura incrementa solo il possesso secondo la decisione sopra. Integrazione dell’acquisto con l’apertura differita richiesta ed eventuale apertura immediata. Il PUT amministrativo elimina i progressi mercy come descritto nel contratto implementato.
-- Policy iniziale di `mercy_rarity`, ordinamento delle rarità e slot/distribuzione della garanzia.
-- Contratto API di acquisto e transazioni economiche. Per inventario/apertura sono confermati limite di dieci, lock semplice senza attesa, atomicità e risposta diretta. Persistenza delle pescate, deduplicazione dei retry, recupero e relativa conservazione sono esclusi dal piano. Nessuna nuova rotta è implementata.
+- Seed dei pacchetti, tipi di slot, prezzi, composizioni, soglie e rarità. Acquisizione delle risorse: **DA DEFINIRE**.
+- Migrazione e scritture del mercato F06, escluse in questa attività. Prezzo pagato restituito nella risposta senza cronologia; hold monetari associati alle Scaglie. Ogni futuro scrittore deve rispettare il guard utente condiviso.
+- Seed commerciali e integrazione frontend; inventario, validazione, estrazione, fallback Standard e sostituzione dell’ultimo slot sono già implementati nel backend.
+- Ulteriori operazioni sulla scambiabilità e integrazione F06; l’apertura incrementa solo il possesso. PUT elimina i progressi relativi.
+- Versionamento del catalogo. Nessun aggiornamento automatico delle anteprime. Persistenza delle pescate, deduplicazione e recupero restano esclusi.
 
 ## Collegamenti
 

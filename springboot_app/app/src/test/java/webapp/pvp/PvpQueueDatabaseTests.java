@@ -336,7 +336,7 @@ class PvpQueueDatabaseTests {
                 """).query(Integer.class).list();
         for (int index = 0; index < cardIds.size(); index++) {
             int cardId = cardIds.get(index);
-            int artId = jdbc.sql("INSERT INTO cards_arts(id_card, art_code) VALUES (:card, 'default') RETURNING id_art")
+            int artId = jdbc.sql("INSERT INTO cards_arts(id_card, art_code) VALUES (:card, 'STANDARD') RETURNING id_art")
                     .param("card", cardId)
                     .query(Integer.class)
                     .single();

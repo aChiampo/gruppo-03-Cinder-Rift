@@ -1,6 +1,6 @@
 # Specifica della base di dati — v1.1
 
-**Versione:** v1.1. **Ultimo aggiornamento documentale:** 2026-11-27. Estensione degli effetti richiesta dall’utente: schema V7/V8, attivazione all’ingresso e ordine equipaggiamenti prima delle creature. **Motore del modello:** PostgreSQL 18. Revisione F05 approvata dall’utente con aggiornamento delle migrazioni V3/V4 per energia individuale e potenza aggregata. Le verifiche correnti sono riportate nel [contratto F05](../gestione-mazzi.md#implementazione-backend-disponibile). La revisione richiesta dall’utente distingue il modello completo dalle migrazioni F01/F05 correnti e dalle responsabilità applicative già implementate. Il resto del modello deriva dall’aggiornamento del 2026-11-09, con inventario di Scaglie, Nuclei Rift e Rotami, sistema mercy, rimozione dei campi anagrafici dell’utente e durata degli scambi di due giorni.
+**Versione:** v1.1. **Ultimo aggiornamento documentale:** 2026-11-27. Catalogo per ruolo, possesso conservato su PUT e rimborso in Scaglie al prezzo corrente su DELETE; pulizia mercy amministrativa, senza nuove migrazioni. V14 normalizza gli slot per rarità, estende le percentuali a decimal(7,4) e aggiunge is_acquirable. Migrazione V13 F03 e CRUD del catalogo pacchetti implementati su richiesta dell’utente; inventario, apertura e avanzamento mercy disponibili nel backend dal 2026-11-27, senza seed commerciale. Tipi di artwork e probabilità confermati: `STANDARD` 81%, `EXTENDED_ART` 10%, `FULL_ART` 7,5%, `ALTERNATE_ART` 1,5%; FK diretta `PACKS.id_artwork_pull_rates` e nessun livello di effetti speciali. Revisione F03 richiesta dall’utente: `PACKS.pack_description` diventa JSONB strutturato con anteprime nel formato del catalogo carte; aggiunto `pack_price int`. Estensione degli effetti richiesta dall’utente: schema V7/V8, attivazione all’ingresso e ordine equipaggiamenti prima delle creature. **Motore del modello:** PostgreSQL 18. Revisione F05 approvata dall’utente con aggiornamento delle migrazioni V3/V4 per energia individuale e potenza aggregata. Le verifiche correnti sono riportate nel [contratto F05](../gestione-mazzi.md#implementazione-backend-disponibile). La revisione richiesta dall’utente distingue il modello completo dalle migrazioni F01/F05 correnti e dalle responsabilità applicative già implementate. Il resto del modello deriva dall’aggiornamento del 2026-11-09, con inventario di Scaglie, Nuclei Rift e Rotami, sistema mercy, rimozione dei campi anagrafici dell’utente e durata degli scambi di due giorni.
 
 Questo documento è la fonte canonica del modello v1.1 e dei relativi vincoli; la rappresentazione completa equivalente è [db_schema-v1.1.dbml](db_schema-v1.1.dbml). La migrazione V12 implementa inoltre le tabelle PvP `battle_history`, `pvp_matchmaking_queue` e `pvp_challenges`, che estendono lo schema applicativo e non fanno parte del modello v1.1/DBML: per struttura effettiva e vincoli fa fede [V12](../../../springboot_app/app/src/main/resources/db/migration/V12__create_pvp_and_battle_history.sql) e il [contratto F08](../storico-partite.md#persistenza-v12). Le decisioni mancanti del modello v1.1 restano **DA DEFINIRE**.
 
@@ -16,7 +16,7 @@ Allineamento documentale F13/F01/F06 del **2026-11-18**, su decisioni dell'utent
 
 ### Perimetro SQL implementato
 
-Aggiornamento F04/F05/F07 del **2026-11-27**, su richiesta dell’utente: V3 definisce lo schema completo di `cards` e `cards_arts`, compresi `flavor_text` e `source_image`. `cards` ha 13 colonne e non contiene `code`, `transfer_and_discard` o `duration`. [V5](../../../springboot_app/app/src/main/resources/db/migration/V5__seed_initial_card_set.sql) inserisce direttamente le 30 carte CR01 con fazioni corrette, energia 0 per gli equipaggiamenti e arti `STANDARD` con URL WebP. Gli ID sono sempre generati dal database; `INSERT ... RETURNING` collega le arti alle carte appena inserite. V9 e V10 sono rimosse; la catena applicativa corrente comprende dieci script: V1–V8, V11 e V12. V12 estende lo schema con PvP senza rinumerare le migrazioni precedenti. La riscrittura è destinata a database nuovi e non è un aggiornamento automatico dei database con la vecchia cronologia. [Asset e limiti](../collezione-carte.md#immagini-del-set-cr01).
+Aggiornamento F04/F05/F07 del **2026-11-27**, su richiesta dell’utente: V3 definisce lo schema completo di `cards` e `cards_arts`, compresi `flavor_text` e `source_image`. `cards` ha 13 colonne e non contiene `code`, `transfer_and_discard` o `duration`. [V5](../../../springboot_app/app/src/main/resources/db/migration/V5__seed_initial_card_set.sql) inserisce direttamente le 30 carte CR01 con fazioni corrette, energia 0 per gli equipaggiamenti e arti `STANDARD` con URL WebP. Gli ID sono sempre generati dal database; `INSERT ... RETURNING` collega le arti alle carte appena inserite. V9/V10 sono rimosse; la catena corrente comprende **12 migrazioni**, V1–V8 e V11–V14. V12 aggiunge PvP e storico; V13/V14 aggiungono le tabelle F03, gli slot e le probabilità. La riscrittura è destinata a database nuovi e non aggiorna automaticamente cronologie precedenti. [Asset e limiti](../collezione-carte.md#immagini-del-set-cr01) · [Contratto F03](../acquisto-pacchetti.md).
 
 Aggiornamento F13 del **2026-11-24**: [V11](../../../springboot_app/app/src/main/resources/db/migration/V11__create_friendships.sql) crea `friendships` con PK, quattro CHECK e tre cascate FK previsti dalla v1.1, senza cambiare il modello completo. Scritture e cleanup F01 usano lock utenti ordinati. F06 esclusa; [evidenze](../../report/2026-11-22-implementazione-amicizie.md).
 
@@ -26,7 +26,7 @@ V7 crea `effects` e `card_effects`; V8 inizializza tre comportamenti e sette ass
 
 Aggiornamento del **2026-11-18** con `max_card_energy` e `max_round_power` nelle configurazioni dei round. V4 configura energia uguale al numero del round, potenza 14 per i cinque gruppi creature e 10 per `EQUIPMENT`, con energia 6. La [procedura scelta dall’utente](../../../springboot_app/app/README.md#aggiornamento-dei-limiti-f05-del-2026-11-18) ricrea il database tramite il reset dei volumi Docker Compose e applica V1–V6 su uno schema vuoto. V5/V6 inizializzano il set CR01 e l’utente dimostrativo.
 
-Allineamento del **2026-11-13** ai sorgenti della copia di lavoro, su richiesta dell’utente. Le [migrazioni versionate](../../../springboot_app/app/src/main/resources/db/migration) applicano V1/V2 per autenticazione, inventario e ruoli e V3/V4 per catalogo, arti, collezione, configurazioni dei round e mazzi. V4 inizializza tipi, rarità, fazioni e round; non inserisce carte o copie possedute. Pacchetti, mercy, amicizie, scambi, missioni e partite del modello completo non hanno ancora migrazioni in questa applicazione. Le evidenze di quella revisione sono nel [report di verifica](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/6208de547e9c1d6d69a9021e0d0ef1a2add9beba/docs/report/2026-11-13-revisione-stato-sviluppo.md).
+Allineamento del **2026-11-13** ai sorgenti della copia di lavoro, su richiesta dell’utente. Le [migrazioni versionate](../../../springboot_app/app/src/main/resources/db/migration) applicano V1/V2 per autenticazione, inventario e ruoli e V3/V4 per catalogo, arti, collezione, configurazioni dei round e mazzi. V4 inizializza tipi, rarità, fazioni e round; non inserisce carte o copie possedute. A quella data pacchetti, mercy, amicizie, scambi, missioni e partite non avevano ancora migrazioni in questa applicazione. Le evidenze di quella revisione sono nel [report di verifica](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/6208de547e9c1d6d69a9021e0d0ef1a2add9beba/docs/report/2026-11-13-revisione-stato-sviluppo.md).
 
 **Differenza da riconciliare.** V3 dichiara `decks_cards.id_deck → decks.id ON DELETE CASCADE`, usata dalla cancellazione dei mazzi F05; il DBML v1.1 e i diagrammi non dichiarano questa cascata. Il comportamento SQL corrente è descritto nel [contratto F05](../gestione-mazzi.md#implementazione-backend-disponibile); il modello completo richiede un successivo allineamento esplicito. Il guard condiviso del catalogo resta da implementare.
 
@@ -163,23 +163,46 @@ erDiagram
         int rift_cores "NOT NULL; default 0"
         int scraps "NOT NULL; default 0"
     }
+    ARTWORK_PULL_RATES {
+        int id PK "NOT NULL; auto-incremento"
+        decimal standard "precisione 7, scala 4; NOT NULL; default 81.00"
+        decimal extended_art "precisione 7, scala 4; NOT NULL; default 10.00"
+        decimal full_art "precisione 7, scala 4; NOT NULL; default 7.50"
+        decimal alternate_art "precisione 7, scala 4; NOT NULL; default 1.50"
+    }
     PACKS {
         int id PK "NOT NULL; auto-incremento"
+        int id_artwork_pull_rates FK "NOT NULL"
         varchar pack_name "NOT NULL"
-        varchar pack_description "NOT NULL"
+        jsonb pack_description "NOT NULL; oggetto descrittivo con example_pull"
+        int pack_price "NOT NULL; senza default"
         varchar pack_image_url "NULL ammesso"
         jsonb allowed_factions "NOT NULL"
         jsonb allowed_types "NOT NULL"
         jsonb allowed_expansions "NOT NULL"
         jsonb allowed_rarities "NOT NULL"
         int mercy_threshold "NULL ammesso"
-        jsonb slot_pulls "NOT NULL"
+        int mercy_rarity FK "NULL ammesso"
+        boolean is_acquirable "NOT NULL; default false"
+    }
+    SLOT_PULL_TYPE {
+        int id PK "NOT NULL; auto-incremento"
+        varchar description "NOT NULL"
+    }
+    TYPE_PULL_RATE {
+        int id_slot_pull_type PK,FK "NOT NULL"
+        int id_rarity PK,FK "NOT NULL"
+        decimal probability "precisione 7, scala 4; NOT NULL; 0..100"
+    }
+    PACK_SLOTS {
+        int id_pack PK,FK "NOT NULL"
+        int slot_position PK "NOT NULL; maggiore di zero"
+        int id_slot_pull_type FK "NOT NULL"
     }
     USER_MERCY {
         int id_user PK,FK "NOT NULL"
         int id_pack PK,FK "NOT NULL"
         int mercy_counter "NOT NULL"
-        int mercy_rarity FK "NOT NULL"
     }
     INVENTORY_PACKS {
         int id_inventory PK,FK "NOT NULL"
@@ -327,10 +350,15 @@ erDiagram
     USERS ||..o{ REFRESH_TOKENS : "id_user -> id"
     USERS ||..o| INVENTORY : "id_user -> id"
     INVENTORY ||--o{ INVENTORY_PACKS : "id_inventory -> id"
+    ARTWORK_PULL_RATES ||..o{ PACKS : "id_artwork_pull_rates -> id"
+    PACKS ||--o{ PACK_SLOTS : "id_pack -> id; cascade"
+    SLOT_PULL_TYPE ||..o{ PACK_SLOTS : "id_slot_pull_type -> id"
+    SLOT_PULL_TYPE ||--o{ TYPE_PULL_RATE : "id_slot_pull_type -> id; cascade"
+    RARITIES ||--o{ TYPE_PULL_RATE : "id_rarity -> id"
     PACKS ||--o{ INVENTORY_PACKS : "id_pack -> id"
     USERS ||--o{ USER_MERCY : "id_user -> id"
     PACKS ||--o{ USER_MERCY : "id_pack -> id"
-    RARITIES ||..o{ USER_MERCY : "mercy_rarity -> id"
+    RARITIES |o..o{ PACKS : "mercy_rarity -> id"
     USERS ||..o{ ORIGINAL_ANNOUNCES : "publisher_id -> id"
     ORIGINAL_ANNOUNCES ||..o| CURRENT_NEGOTIATIONS : "announce_id -> id"
     USERS ||..o{ CURRENT_NEGOTIATIONS : "publisher_id -> id"
@@ -475,7 +503,7 @@ erDiagram
 
 **Catalogo.** `CARDS` conserva nome, descrizione, energia, potenza, attacco, difesa e classificazioni tramite FK nullable a `CARD_TYPES`, `RARITIES`, `FACTIONS` ed `EXPANSIONS`. I metadati di gioco sono nullable nel modello: il backend deve rifiutare una validazione o un'apertura che richieda dati mancanti. I codici di filtro sono `CARD_TYPES.code`, `FACTIONS.code`, `RARITIES.code` ed `EXPANSIONS.code`; solo il primo è anche obbligatorio. La coerenza del catalogo è verificata prima dell'uso. `EXPANSIONS.is_active` è distinto da `is_deleted`.
 
-**Varianti grafiche.** `CARDS_ARTS` ha PK `(id_card, art_code)`, per esempio con codici `STANDARD` o `LV2`. `id_art` è un intero auto-incrementale, obbligatorio e univoco; `url_card_art` è univoco ma nullable. L'unicità composta `(id_card, id_art)` sostiene le FK composte di collezione, mazzi e prenotazioni e impedisce di associare un'arte alla carta sbagliata.
+**Varianti grafiche.** `CARDS_ARTS` ha PK `(id_card, art_code)`, con i soli codici esatti `STANDARD`, `EXTENDED_ART`, `FULL_ART` e `ALTERNATE_ART`, imposti da `cards_arts_art_code_check`. Una carta ha al massimo una variante per tipo; non sono previsti Showcase o effetti speciali sovrapposti. `id_art` è un intero auto-incrementale, obbligatorio e univoco; `url_card_art` è univoco ma nullable. L'unicità composta `(id_card, id_art)` sostiene le FK composte di collezione, mazzi e prenotazioni e impedisce di associare un'arte alla carta sbagliata.
 
 **Effetti delle carte.** `EFFECTS` ha ID intero generato, `code` obbligatorio univoco nel formato `^[A-Z][A-Z0-9_]*$` e descrizione obbligatoria non vuota dopo `trim`. `CARD_EFFECTS` ha PK autonoma generata e FK obbligatorie `card_id → CARDS.id` con cancellazione a cascata ed `effect_id → EFFECTS.id` senza cascata. `parameters` è JSONB obbligatorio con default `{}` e `CHECK` che richiede un oggetto. `execution_order` è positivo e univoco insieme a `card_id`; l'indice su `effect_id` supporta la ricerca delle associazioni. Lo stesso effetto può comparire più volte sulla stessa carta in posizioni diverse. I parametri specifici sono verificati dall'applicazione e dalla classe Java eseguibile, non da vincoli SQL che interpretano la descrizione. Questa struttura sostituisce la precedente proposta di parole chiave, mai migrata nell'applicazione.
 
@@ -581,6 +609,8 @@ erDiagram
 
 ### Inventario e pacchetti
 
+Aggiornamento del **2026-11-27**: V13 crea direttamente `mercy_rarity` come FK nullable in `PACKS`; il CRUD è allineato. I progressi utente conservano soltanto il contatore. La sostituzione dell’ultimo slot è implementata nel backend; nessuna nuova migrazione per le rotte di apertura.
+
 ```mermaid
 erDiagram
     INVENTORY {
@@ -590,23 +620,46 @@ erDiagram
         int rift_cores "NOT NULL; default 0"
         int scraps "NOT NULL; default 0"
     }
+    ARTWORK_PULL_RATES {
+        int id PK "NOT NULL; auto-incremento"
+        decimal standard "precisione 7, scala 4; NOT NULL; default 81.00"
+        decimal extended_art "precisione 7, scala 4; NOT NULL; default 10.00"
+        decimal full_art "precisione 7, scala 4; NOT NULL; default 7.50"
+        decimal alternate_art "precisione 7, scala 4; NOT NULL; default 1.50"
+    }
     PACKS {
         int id PK "NOT NULL; auto-incremento"
+        int id_artwork_pull_rates FK "NOT NULL"
         varchar pack_name "NOT NULL"
-        varchar pack_description "NOT NULL"
+        jsonb pack_description "NOT NULL; oggetto descrittivo con example_pull"
+        int pack_price "NOT NULL; senza default"
         varchar pack_image_url "NULL ammesso"
         jsonb allowed_factions "NOT NULL"
         jsonb allowed_types "NOT NULL"
         jsonb allowed_expansions "NOT NULL"
         jsonb allowed_rarities "NOT NULL"
         int mercy_threshold "NULL ammesso"
-        jsonb slot_pulls "NOT NULL"
+        int mercy_rarity FK "NULL ammesso"
+        boolean is_acquirable "NOT NULL; default false"
+    }
+    SLOT_PULL_TYPE {
+        int id PK "NOT NULL; auto-incremento"
+        varchar description "NOT NULL"
+    }
+    TYPE_PULL_RATE {
+        int id_slot_pull_type PK,FK "NOT NULL"
+        int id_rarity PK,FK "NOT NULL"
+        decimal probability "precisione 7, scala 4; NOT NULL; 0..100"
+    }
+    PACK_SLOTS {
+        int id_pack PK,FK "NOT NULL"
+        int slot_position PK "NOT NULL; maggiore di zero"
+        int id_slot_pull_type FK "NOT NULL"
     }
     USER_MERCY {
         int id_user PK,FK "NOT NULL"
         int id_pack PK,FK "NOT NULL"
         int mercy_counter "NOT NULL"
-        int mercy_rarity FK "NOT NULL"
     }
     INVENTORY_PACKS {
         int id_inventory PK,FK "NOT NULL"
@@ -616,33 +669,70 @@ erDiagram
     INVENTORY ||--o{ INVENTORY_PACKS : "id_inventory -> id"
     PACKS ||--o{ INVENTORY_PACKS : "id_pack -> id"
     PACKS ||--o{ USER_MERCY : "id_pack -> id"
+    ARTWORK_PULL_RATES ||..o{ PACKS : "id_artwork_pull_rates -> id"
+    PACKS ||--o{ PACK_SLOTS : "id_pack -> id; cascade"
+    SLOT_PULL_TYPE ||..o{ PACK_SLOTS : "id_slot_pull_type -> id"
+    SLOT_PULL_TYPE ||--o{ TYPE_PULL_RATE : "id_slot_pull_type -> id; cascade"
+    RARITIES ||--o{ TYPE_PULL_RATE : "id_rarity -> id"
+    RARITIES |o..o{ PACKS : "mercy_rarity -> id"
 ```
 
 **Risorse economiche.** Le Scaglie sono la risorsa guadagnata nel mondo di gioco; i Nuclei Rift sono la riserva premium acquistabile; i Rotami sono residui recuperabili dai doppioni. Queste definizioni, confermate il 2026-11-09, distinguono tre concetti e non implicano equivalenza, conversione o trasferibilità fra le risorse. Il recupero dai doppioni non determina da solo la risorsa prodotta dalla cancellazione di una carta dal catalogo.
 
 **Struttura dell'inventario.** `INVENTORY` conserva ID intero auto-incrementale, proprietario intero obbligatorio univoco e tre saldi distinti: `cobalt_shards` per le Scaglie, `rift_cores` per i Nuclei Rift e `scraps` per i Rotami. Ciascun saldo è `int`, obbligatorio e con default `0`. Il precedente saldo unico è sostituito da queste tre colonne; i diagrammi integrale e di dettaglio riportano la stessa struttura. Non sono dichiarati nuovi `CHECK` di non negatività: il backend verifica saldi non negativi, quantità e risultati nel dominio `int`, anche nelle operazioni concorrenti.
 
-**Disponibilità e corrispondenze aperte.** Ogni addebito identifica la risorsa e aggiorna il relativo saldo sotto i guard comuni. I campi `*_token_offer`, `TRADE_TOKEN_RESERVATIONS.token_amount` e `reward_token_quantity` restano nello schema con i nomi e tipi attuali, ma non indicano quale delle tre risorse rappresentino. La tabella degli hold monetari non ha un discriminatore di risorsa: la FK al proprietario non risolve questa corrispondenza. Occorre definire una risorsa unica per il contratto monetario oppure estenderne la rappresentazione per distinguere le risorse; trasferibilità, prezzi, conversioni e risorsa dei premi restano **DA DEFINIRE**. Nessun campo generico è attribuito implicitamente alle Scaglie, ai Nuclei Rift o ai Rotami. Non sono aggiunti un registro dei movimenti o contatori duplicati di riservato.
+**Disponibilità.** Ogni addebito aggiorna il saldo sotto i guard comuni. Su conferma dell’utente del **2026-11-27**, `*_token_offer` e `TRADE_TOKEN_RESERVATIONS.token_amount` rappresentano Scaglie, mantenendo nomi e tipi attuali. Nessun discriminatore multirisorsa è introdotto. `reward_token_quantity`, importi commerciali e conversioni restano **DA DEFINIRE**. Il servizio condiviso sottrae gli hold vivi dalla disponibilità; non sono aggiunti un registro dei movimenti o contatori duplicati del riservato.
 
-**Pacchetti.** `PACKS` ha ID auto-incrementale, nome e descrizione obbligatori, immagine facoltativa e JSONB obbligatori `allowed_factions`, `allowed_types`, `allowed_expansions`, `allowed_rarities`, `slot_pulls`. I filtri usano codici dei rispettivi cataloghi, senza FK interne al JSON. Gli slot possono indicare probabilità per rarità o carte fisse identificate da interi; struttura definitiva, probabilità, significato dei filtri vuoti e scelta delle arti restano da definire. Il backend verifica configurazione, codici e risultati prima di aggiornare il possesso.
+**Pacchetti.** `PACKS` ha ID auto-incrementale, nome obbligatorio, `pack_description jsonb` obbligatorio, `pack_price int` obbligatorio senza default e immagine facoltativa. Sono obbligatori `is_acquirable boolean DEFAULT false` e i JSONB `allowed_factions`, `allowed_types`, `allowed_expansions`, `allowed_rarities`. I filtri usano codici dei rispettivi cataloghi, senza FK interne al JSON. V14 sostituisce gli slot JSON con `PACK_SLOTS`: PK `(id_pack, slot_position)`, posizione positiva e FK a `SLOT_PULL_TYPE`. Il tipo ha ID e descrizione; `TYPE_PULL_RATE` associa il tipo a `RARITIES.id` con PK `(id_slot_pull_type, id_rarity)` e percentuale `decimal(7,4)` fra 0 e 100. I trigger differibili impongono somma 100 anche per tipi nuovi/vuoti; i tipi referenziati non possono cambiare probabilità. Le rarità omesse valgono zero. La cancellazione del pacchetto elimina gli slot; quella di un tipo non referenziato elimina le sue probabilità. API: array ordinato di ID `pack_slots`, duplicati ammessi, lungo `card_number`; `slot_pull_types` espande i tipi distinti in risposta. `is_acquirable` abilita nuove acquisizioni e filtra il catalogo USER; ADMIN vede tutti i pacchetti. Il possesso resta invariato quando il flag viene disabilitato. PUT elimina i progressi mercy; DELETE rimborsa il possesso in `cobalt_shards` al prezzo corrente ed elimina i riferimenti, secondo il [contratto F03](../acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Acquisto, apertura e letture inventario disponibili nel backend; nessuna nuova migrazione per l’acquisto. I filtri sono cumulativi e un array vuoto non ammette carte; il servizio dedicato verifica carte eleggibili per ogni rarità positiva su POST, PUT e apertura. Le probabilità artwork sono nella configurazione separata descritta sotto. Il backend verifica configurazione, codici e risultati prima di aggiornare il possesso.
 
-**Soglia mercy.** `PACKS.mercy_threshold` è un intero nullable senza default. `NULL` disabilita il sistema per quel pacchetto; un valore non nullo deve essere positivo tramite `packs_mercy_threshold_check`. Il valore indica quante aperture del pacchetto corrispondente possono trascorrere prima di una pesca garantita. `10` è un esempio di configurazione, non un default aggiunto allo schema.
+**Descrizione strutturata del pacchetto.** Decisione dell’utente del **2026-11-23**: il valore di `PACKS.pack_description` è un oggetto JSON, con le seguenti proprietà obbligatorie. `varchar` nello schema proposto corrisponde a una stringa JSON, `int` a un numero intero JSON. I nomi corretti sono `card_number` e `best_pull_rarity`.
 
-**Progressi per utente e pacchetto.** `USER_MERCY` usa un'unica PK composta `(id_user, id_pack)`, con FK intere obbligatorie a `USERS.id` e `PACKS.id`. I due identificativi non si auto-incrementano. Una riga registra il progresso di quella sola coppia; le aperture di un altro pacchetto usano una riga diversa. `mercy_rarity` è obbligatorio e riferisce `RARITIES.id`: è la rarità minima richiesta, con ammissione delle rarità superiori. La verifica usa un ordinamento di rarità esplicito e valido per il catalogo, mai il confronto numerico degli ID; `order_index`, se adottato come ordinamento, deve essere configurato per le rarità coinvolte. La policy backend che assegna inizialmente `mercy_rarity` resta da definire: `PACKS` non contiene una colonna con la rarità mercy predefinita.
+| Proprietà JSON | Tipo | Significato |
+| --- | --- | --- |
+| `pack_description` | string | Testo descrittivo del pacchetto, interno alla colonna omonima. |
+| `card_number` | integer | Numero di carte contenute nel pacchetto. |
+| `granted_number` | integer | Quantità di carte garantite della rarità indicata. |
+| `granted_rarity` | string | Codice del catalogo rarità per la garanzia del pacchetto. |
+| `best_pull_rarity` | string | Codice della migliore rarità ottenibile secondo la configurazione del pacchetto. |
+| `example_pull` | object | Mappa `card1`, `card2`, …, `cardN` di carte dimostrative; cinque nell’esempio richiesto, senza fissare a cinque tutti i pacchetti. |
+
+Ogni valore di `example_pull` è un oggetto carta completo. Tutte le proprietà seguenti sono obbligatorie, anche quelle nullable:
+
+| Campo carta | Tipo e nullabilità |
+| --- | --- |
+| `id` | integer a 32 bit, non nullable. |
+| `name` | string oppure null. |
+| `faction`, `rarity`, `type`, `expansion` | object oppure null; ogni oggetto richiede `id` (integer a 32 bit oppure null), `code` (string oppure null) e `name` (string oppure null). |
+| `energyCost`, `attack`, `defense`, `power` | integer a 32 bit oppure null. |
+| `artworks` | array non nullable, anche vuoto; ogni elemento richiede `cardArtId` (integer a 32 bit non nullable), `artCode` (string non nullable: `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`) e `imageUrl` (string oppure null). |
+
+Si conservano nomi camelCase e tutte le varianti grafiche, senza ridurre la carta a un ID o a un oggetto della collezione. Non sono previste proprietà aggiuntive negli oggetti carta, riferimento e variante. La definizione formale autonoma, con tipi annidati, proprietà obbligatorie e nullabilità espliciti, è lo [schema JSON completo della carta in F03](../acquisto-pacchetti.md#schema-json-completo-di-una-carta); l’[esempio completo del pacchetto](../acquisto-pacchetti.md#esempio-di-descrizione-e-prezzo) ne mostra l’utilizzo.
+
+Questi dati sono un’anteprima descrittiva: non assegnano carte alla collezione e non sostituiscono filtri, slot relazionali o progresso mercy. La validazione applicativa deve controllare forma, tipi, riferimenti e coerenza della descrizione con la configurazione di estrazione; JSONB da solo non impone questo contratto e non crea FK annidate. I valori numerici, i codici effettivi e le policy di aggiornamento delle anteprime dopo modifiche al catalogo restano da definire. Non sono aggiunti nuovi `CHECK` SQL per descrizione o prezzo.
+
+La migrazione V10 del branch `feature/f03-packages`, basato su `dev` a V9, crea `ARTWORK_PULL_RATES`, `PACKS`, `INVENTORY_PACKS` e `USER_MERCY` con i vincoli descritti, senza inserire dati di pacchetti. Il CRUD è descritto nel [contratto F03](../acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api); apertura e progressione mercy non sono implementate. Non è stata eseguita una conversione di dati esistenti; un’eventuale descrizione testuale preesistente richiede la costruzione dell’oggetto completo e la valorizzazione del prezzo, non un semplice cast a JSONB.
+
+**Probabilità artwork.** Decisione dell’utente del **2026-11-24**: `ARTWORK_PULL_RATES` ha ID intero generato e quattro colonne `decimal(7,4)` obbligatorie dopo V14: `standard` 81,00, `extended_art` 10,00, `full_art` 7,50 e `alternate_art` 1,50. Sono percentuali, non frazioni; ogni valore è fra 0 e 100 e la somma deve essere 100 tramite i due `CHECK` SQL. V13 inizializza una sola configurazione con questi valori. `PACKS.id_artwork_pull_rates` è una FK obbligatoria senza default verso questa tabella; una configurazione può essere riutilizzata da più pacchetti, senza tabella di relazione. La FK impedisce di eliminare una configurazione referenziata. Il CRUD configura soltanto l’ID; non espone scritture delle probabilità. Le configurazioni sono gestite a livello database. Ogni slot estrae indipendentemente l’artwork dopo rarità e carta; i filtri sono cumulativi e una variante assente usa `STANDARD` della stessa carta. Le percentuali artwork non sono probabilità della rarità di gioco. Comportamento implementato secondo [F03](../acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP).
+
+V5 inizializza direttamente `STANDARD`; V13 vincola i quattro codici canonici senza conversione degli alias legacy. Eventuali dati esterni con alias devono essere riconciliati esplicitamente prima della migrazione: non si eliminano varianti per far passare il vincolo.
+
+**Configurazione mercy.** `PACKS.mercy_threshold` e `PACKS.mercy_rarity` sono nullable senza default: soglia positiva quando presente e rarità FK a `RARITIES.id`. Mercy richiede entrambi. V13 definisce direttamente la rarità nullable nel pacchetto e non crea la colonna nei progressi utente; nessun trasferimento di dati legacy o default. `10` è un esempio, non un default.
+
+**Progressi per utente e pacchetto.** `USER_MERCY` contiene soltanto `id_user`, `id_pack` e `mercy_counter`, PK composta e FK obbligatorie a utente e pacchetto senza auto-incremento. La rarità condivisa proviene da `PACKS.mercy_rarity`. Ordine `COMMON < RARE < EPIC < LEGENDARY`, mai gli ID numerici. Una pesca della rarità richiesta o superiore resetta il conto.
 
 Il progresso non riferisce la riga volatile di `INVENTORY_PACKS`: consumare l'ultimo pacchetto elimina la riga di possesso ma conserva `USER_MERCY`, così le aperture successive riprendono il conto salvato.
 
-**Inizializzazione e decremento.** `mercy_counter` è un intero obbligatorio senza default SQL. Alla prima apertura di quel pacchetto con mercy abilitato, il backend crea la riga mancante copiando la soglia corrente `T = PACKS.mercy_threshold`, poi applica anche l'apertura in corso. Per ogni apertura calcola `remaining = max(mercy_counter - 1, 0)`. Se il risultato è zero, la composizione generata deve includere almeno una carta di rarità pari o superiore a `mercy_rarity`; altrimenti usa la normale estrazione. Ogni pesca qualificante, naturale o garantita, reimposta il contatore a `T`. Senza una pesca qualificante, il contatore salvato è `remaining`. Un valore zero già presente forza la garanzia nell'apertura corrente; non scende sotto zero e non assegna carte senza consumo del pacchetto.
+**Inizializzazione e decremento.** Alla prima apertura attiva il backend inizializza dalla soglia `T`, poi calcola `remaining = max(mercy_counter - 1, 0)` e genera tutti gli slot normalmente. Una pesca naturale della rarità `PACKS.mercy_rarity` o superiore conserva tutte le carte e ripristina `T`. Se nessuna qualifica e `remaining == 0`, sostituisce soltanto l’ultima carta con una carta equiprobabile di rarità esattamente `PACKS.mercy_rarity`, superando la distribuzione ordinaria dello slot ma rispettando tutti i filtri. Artwork indipendente con fallback `STANDARD`. La sostituzione ripristina `T`; altrimenti si salva `remaining`. Nessuna carta aggiuntiva. Apertura e avanzamento implementati dal servizio transazionale F03.
 
 **Esempio.** Con soglia `10`, senza pesche qualificanti, le prime nove aperture lasciano il contatore a `9, 8, …, 1`; la decima lo porta a zero, assegna la carta richiesta e salva nuovamente `10`. Una pesca qualificante alla terza apertura salva subito `10`: il conteggio riparte da quella pesca. Contano solo le aperture riuscite del pacchetto corrispondente. Se la soglia è `NULL`, il backend non inizializza o avanza i progressi mercy.
 
-**Garanzie del database e del backend.** `user_mercy_counter_check` impedisce contatori negativi. L'inizializzazione dalla soglia e il limite superiore `mercy_counter <= PACKS.mercy_threshold` dipendono da un'altra tabella e sono controlli backend, non un default dinamico o un `CHECK` di riga. La garanzia deve avere almeno una carta/arte valida che rispetti anche i filtri del pacchetto: una configurazione incompatibile causa errore e rollback, senza consumare il pacchetto o il progresso. Un contatore, da solo, non genera carte.
+**Garanzie del database e del backend.** `user_mercy_counter_check` impedisce contatori negativi. L'inizializzazione dalla soglia e il limite superiore `mercy_counter <= PACKS.mercy_threshold` dipendono da un'altra tabella e sono controlli backend, non un default dinamico o un `CHECK` di riga. La sostituzione deve avere una carta valida della rarità esatta configurata che rispetti tutti i filtri del pacchetto: una configurazione incompatibile causa errore e rollback, senza consumare il pacchetto o il progresso. Un contatore, da solo, non genera carte.
 
-**Atomicità e configurazione.** Dopo aver acquisito i guard comuni, il backend rilegge configurazione e possesso, inizializza il progresso se necessario e genera la composizione con l'eventuale garanzia. Consumo di `INVENTORY_PACKS`, decremento/reset di `USER_MERCY` e accredito delle carte in `COLLECTIONS` condividono un solo commit. Un errore ripristina tutti gli effetti, anche una nuova riga mercy. Due aperture concorrenti dello stesso utente sono serializzate dal guard utente. La deduplicazione di una richiesta di apertura dopo un commit incerto richiede una chiave o un registro ancora da definire: la PK del progresso non identifica la richiesta. Modifiche di soglia o rarità e riattivazione dopo `NULL` devono riconciliare i progressi esistenti secondo una policy ancora da definire; non si azzerano silenziosamente a ogni apertura.
+**Atomicità e configurazione.** Il contratto F03 implementato, aggiornato su richiesta di Chiampo del **2026-11-26** acquisisce `FOR UPDATE NOWAIT` sulla riga `INVENTORY_PACKS` del chiamante e del pacchetto. Una riga occupata rifiuta la richiesta con `409 OPENING_IN_PROGRESS`, senza accodarla; il lock non serializza tutte le aperture di altri tipi dello stesso utente. Sotto lock il backend rilegge configurazione e possesso, inizializza il progresso attivo se necessario e apre il lotto sequenzialmente. Consumo di `INVENTORY_PACKS`, decremento/reset di `USER_MERCY` e accredito del solo possesso in `COLLECTIONS` condividono un commit; un errore annulla tutto il lotto, anche una nuova riga mercy. Il risultato delle carte viene restituito direttamente dopo commit. Deduplicazione dei retry, chiavi di richiesta, registro e recupero delle pescate sono esclusi dal perimetro richiesto. Modifiche di soglia o rarità e riattivazione dopo `NULL` devono seguire la riconciliazione amministrativa F03; il progresso non viene azzerato silenziosamente a ogni apertura.
 
-**Offerte acquistabili.** Ogni offerta del negozio contiene esattamente una unità di un pacchetto. Non è modellata una colonna prezzo o una tabella delle offerte: fonte del prezzo e collegamento offerta/pacchetto restano da definire. Lo schema non supporta implicitamente offerte composte da più pacchetti.
+**Offerte acquistabili.** Ogni offerta del negozio contiene esattamente una unità di un pacchetto. Il prezzo del singolo pacchetto è conservato in `PACKS.pack_price`, intero obbligatorio senza default; gli importi commerciali restano in definizione e la risorsa è `cobalt_shards`. Il pacchetto rappresenta la propria offerta, senza tabella separata. Lo schema non supporta implicitamente offerte composte da più pacchetti.
 
-**Pacchetti posseduti.** `INVENTORY_PACKS` ha PK `(id_inventory, id_pack)`, due FK obbligatorie e `item_quantity` intero obbligatorio senza default. Il `CHECK` impone quantità maggiore di zero. Una coppia assente significa zero dopo una lettura riuscita. Il consumo dell'ultimo pacchetto elimina la riga, senza memorizzare zero. Acquisto e apertura sono operazioni atomiche: l'acquisto, dopo la definizione di prezzo e risorsa ammessa, addebita la disponibilità della risorsa identificata e incrementa i pacchetti; l'apertura decrementa i pacchetti e incrementa `COLLECTIONS` per carta/arte estratta. Errori annullano tutti gli effetti dell'operazione.
+**Pacchetti posseduti.** `INVENTORY_PACKS` ha PK `(id_inventory, id_pack)`, due FK obbligatorie e `item_quantity` intero obbligatorio senza default. Il `CHECK` impone quantità maggiore di zero. Una coppia assente significa zero dopo una lettura riuscita. Il consumo dell'ultimo pacchetto elimina la riga, senza memorizzare zero. Acquisto e apertura sono operazioni atomiche: l’acquisto F03 addebita le Scaglie disponibili al prezzo corrente e incrementa i pacchetti; l'apertura decrementa i pacchetti e incrementa `COLLECTIONS` per carta/arte estratta. Errori annullano tutti gli effetti dell'operazione.
 
 **Disponibilità.** Gli acquisti, i regali, le aperture, gli scambi e le rimozioni seguono il protocollo transazionale comune descritto sotto. Prenotare non modifica saldo, possesso o scambiabilità; una riduzione ordinaria deve preservare tutte le prenotazioni vive.
 
@@ -787,7 +877,7 @@ erDiagram
 
 **Offerte.** `P` è il pubblicatore e `R` il rispondente. Ogni lato descrive ciò che darà all'altro; `original_r_*` è la richiesta iniziale del pubblicatore. Tutti i campi carte sono JSONB obbligatori con default `[]`, costituiti da oggetti `{cardId, cardArtId, quantity}`: ID interi di carta e arte, quantità positiva e una sola voce per coppia. Gli importi sono `bigint` obbligatori con default `0`. Il backend controlla struttura, quantità, importi non negativi, appartenenza dell'arte e disponibilità. Le FK non validano gli identificativi annidati. Non è prevista una sostituzione implicita dell'arte richiesta.
 
-I nomi monetari `*_token_offer` e `token_amount` sono mantenuti nello schema, ma la loro corrispondenza con Scaglie, Nuclei Rift o Rotami è **DA DEFINIRE**, insieme alla trasferibilità delle risorse. Il protocollo monetario seguente richiede questa decisione prima dell'implementazione: una quantità generica non rappresenta tre saldi separati. Gli importi delle offerte e degli hold restano `bigint`, mentre i saldi di inventario sono `int`; i risultati degli aggiornamenti devono rispettare il dominio dei saldi.
+Su conferma dell’utente del **2026-11-27**, `*_token_offer` e `token_amount` rappresentano Scaglie (`cobalt_shards`); i nomi SQL restano invariati. Nuclei Rift e Rotami sono risorse distinte. `ReservationReader` e `DebitService` sono condivisi con F03, senza nuova migrazione F06. Gli importi di offerta e hold restano `bigint`, mentre i saldi sono `int`: gli aggiornamenti devono rispettare il dominio dei saldi.
 
 **Annuncio pubblico.** `ORIGINAL_ANNOUNCES` conserva proposta iniziale immutabile, pubblicatore, flag e scadenza a due giorni. Pubblicare crea `PUBLISHED` e non crea hold o una trattativa. La disponibilità può cambiare prima della risposta: sarà verificata sotto lock quando occorre prenotare. La scadenza non viene rinnovata.
 
@@ -805,6 +895,8 @@ I nomi monetari `*_token_offer` e `token_amount` sono mantenuti nello schema, ma
 
 ### Protocollo transazionale comune
 
+F03 acquisto è implementato dal **2026-11-27** con guard della definizione del pacchetto, utente esclusivo, inventario e possesso; i tentativi sono `NOWAIT` per evitare attese inverse rispetto all’apertura. Il [contratto canonico](../acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) precisa ordine, errori e servizi condivisi. Nessun guard globale del catalogo o migrazione F06 viene introdotto. Il protocollo completo del mercato seguente resta da implementare; il lock utente è già il punto di serializzazione obbligatorio per futuri scrittori di hold.
+
 Ogni scrittore di saldo, collezione, hold e composizione deve applicare lo stesso ordine dei lock. Le prenotazioni persistenti sono record fra richieste; i lock durano soltanto una transazione breve.
 
 1. Acquisire il guard condiviso del catalogo, oppure esclusivo per modificarlo o invalidarlo; primitiva comune fra processi da definire.
@@ -817,9 +909,9 @@ Ogni scrittore di saldo, collezione, hold e composizione deve applicare lo stess
 Per ciascun utente, con somme vuote pari a zero:
 
 ```text
-// Conceptual monetary calculation after the resource mapping is defined.
+// Monetary F06 holds reserve Scaglie, as confirmed on 2026-11-27.
 reservedAmount = SUM(token_amount WHERE id_user = userId AND expires_at > cutoff)
-spendableAmount = balanceOfMappedResource(userId) - reservedAmount
+spendableAmount = cobaltShards(userId) - reservedAmount
 
 reservedCopies = SUM(quantity WHERE id_user = userId
                      AND id_card = cardId AND id_card_art = artId
@@ -827,9 +919,9 @@ reservedCopies = SUM(quantity WHERE id_user = userId
 tradableCopies = tradable_replica - reservedCopies
 ```
 
-`balanceOfMappedResource` è un segnaposto concettuale, non una colonna o funzione SQL dello schema. Deve risolvere il saldo della risorsa concordata. La somma monetaria non può essere sottratta indiscriminatamente da ciascuno dei tre saldi; prenotazioni simultanee di risorse diverse richiederebbero un modello che le distingua. Si contano tutti gli hold non scaduti. Incoerenze di versione, partecipante o offerta bloccano l'operazione; non si ignorano righe anomale per liberare risorse. Prenotare non addebita i contatori. Al completamento si consumano i propri hold e si preserva la copertura di quelli altrui, evitando un doppio addebito della propria prenotazione.
+`cobaltShards(userId)` indica il saldo `inventory.cobalt_shards`, non una funzione SQL. La somma degli hold riduce soltanto la disponibilità delle Scaglie; Nuclei Rift e Rotami non sono coinvolti. Si contano tutti gli hold non scaduti. Incoerenze di versione, partecipante o offerta bloccano l'operazione; non si ignorano righe anomale per liberare risorse. Prenotare non addebita i contatori. Al completamento si consumano i propri hold e si preserva la copertura di quelli altrui, evitando un doppio addebito della propria prenotazione.
 
-Un retry di accettazione della stessa versione verifica il flag e l'esatto insieme di hold senza duplicarli. Una modifica con versione superata viene rifiutata. Dopo un esito di commit incerto si rilegge lo stato; lo storico unico per `announce_id` impedisce un secondo completamento soltanto insieme alla transazione atomica. La deduplicazione generale della creazione di annunci, degli acquisti e delle partite resta da definire; le PK auto-incrementali non identificano una richiesta ripetuta.
+Un retry di accettazione della stessa versione verifica il flag e l'esatto insieme di hold senza duplicarli. Una modifica con versione superata viene rifiutata. Dopo un esito di commit incerto si rilegge lo stato; lo storico unico per `announce_id` impedisce un secondo completamento soltanto insieme alla transazione atomica. La deduplicazione della creazione di annunci e delle partite resta da definire; per gli acquisti F03 è esclusa su decisione dell’utente del 2026-11-27, insieme alla cronologia acquisti. Le PK auto-incrementali non identificano una richiesta ripetuta.
 
 La cancellazione logica forzata di carte o espansioni acquisisce il guard esclusivo, individua annunci e trattative coinvolti e blocca tutti i partecipanti interessati nell'ordine comune. Annulla prima le trattative, rilasciando anche i beni della controparte; solo dopo converte le copie e ripulisce collezione e mazzi. Un'operazione ordinaria che consumerebbe copie o token prenotati viene rifiutata. Conversione per lotti, ripresa idempotente e aggiornamento dei mazzi incompleti restano da definire.
 
@@ -868,8 +960,8 @@ L'unicità composta aggiuntiva di `CARDS_ARTS.(id_card, id_art)` sostiene le FK 
 - **Contratti JSON.** JSONB valida la sintassi JSON; non impone forma, chiavi, quantità, unicità interna o riferimenti ai cataloghi. Filtri, slot, fotografie e dati storici definitivi restano da completare.
 - **Mazzi e gioco.** Definire valori iniziali delle configurazioni, minimi e limiti di gioco aggiuntivi, regole di `EQUIPMENT`, riutilizzo delle copie in più mazzi, utilizzo delle copie prenotate e riparazione dopo trasferimenti. Un flag di matchmaking non certifica la validità.
 - **Risorse economiche.** `cobalt_shards`, `rift_cores` e `scraps` sono saldi distinti `int` con default `0`. Definire risorse ammesse nei prezzi, trasferibilità, conversioni e corrispondenza dei campi monetari di offerte, hold e ricompense; gli hold attuali non distinguono la risorsa. Condizioni e quantità di recupero dei Rotami dai doppioni restano aperte.
-- **Negozio.** Definire fonte del prezzo, risorsa richiesta, offerta acquistabile e collegamento al pacchetto, mantenendo una sola unità per offerta; precisare probabilità, filtri vuoti e scelta delle arti.
-- **Mercy.** La progressione avviene sulle aperture del pacchetto corrispondente e si resetta a ogni pesca della rarità richiesta o superiore. Definire la policy iniziale di `mercy_rarity`, l'ordinamento completo delle rarità, lo slot usato per la garanzia, la deduplicazione delle aperture e la riconciliazione dei progressi quando soglia, rarità o abilitazione cambiano. Non è modellato un registro delle singole richieste di apertura.
+- **Negozio.** Il prezzo è conservato in `PACKS.pack_price`, in Scaglie; ogni pacchetto rappresenta la propria offerta. Contratto d’acquisto F03 implementato senza nuova migrazione, con addebito e lettore hold condivisi. Importi e seed da definire; l’apertura usa già filtri cumulativi, rifiuta filtri vuoti ed estrae artwork indipendenti per slot. Nessun aggiornamento automatico delle anteprime dopo modifiche al catalogo.
+- **Mercy e apertura.** La progressione avviene sulle aperture del pacchetto corrispondente e si resetta a ogni pesca della rarità richiesta o superiore. Rarità nullable configurata in `PACKS`; ordine delle quattro rarità e sostituzione dell’ultimo slot implementati. Valori del seed in definizione. Il [contratto F03 implementato](../acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) usa un lock non attendente su `inventory_packs`, lotto atomico e risposta diretta dopo commit. Su richiesta di Chiampo non sono previsti registro delle pescate, persistenza dei risultati, chiavi di richiesta o recupero. L’apertura riusa V13/V14 senza nuove tabelle.
 - **Missioni.** Definire eventi di avanzamento, configurazione e pacchetto premio, modifiche dei requisiti nel periodo, effetti della cancellazione logica e orari di reset UTC con coordinamento delle riscossioni.
 - **Autenticazione e conservazione.** Il contratto F01 definisce algoritmi e cicli dei token di sessione e recupero, account ammessi e pulizie senza conservazione; invio email e frontend del recupero restano da implementare. F13 conferma i permessi identici di `USER` e `ADMIN` sulle proprie relazioni, la pulizia applicativa delle amicizie al soft delete e il coordinamento con F06 per scambi aperti e storico completato conservato. Definire transazione, concorrenza e recupero del cleanup F01/F06/F13, visibilità dello storico con account eliminato, matrice dei permessi delle altre funzionalità e conservazione/anonimizzazione degli altri dati. Le FK possono impedire cancellazioni fisiche; solo amicizie e hold hanno le cascate dichiarate nel modello completo.
 - **Scambi e operatività.** Definire primitiva del guard catalogo, timeout e retry, deduplicazione delle creazioni, consegna delle notifiche, conservazione e statistiche. Non esiste un registro dei movimenti, delle revisioni o delle aggregazioni.

@@ -1,10 +1,10 @@
 # Riepilogo degli endpoint
 
-Ultimo aggiornamento significativo: **2026-11-27**, controller e contratti PvP/F08 confrontati con i sorgenti. Il frontend usa ancora F07 solo per PvE; coda Ranked, sfide amichevoli e storico non hanno client React.
+Ultimo aggiornamento significativo: **2026-11-30**, integrazione F03/F07/F08: nove rotte F03 e le rotte backend PvP/storico sono presenti, mentre il client React resta limitato a PvE. L’acquisto F03 usa addebito Scaglie e lettore prenotazioni condivisi; non introduce migrazione F06, deduplicazione o cronologia acquisti.
 
-Aggiornamento del **2026-11-21**: aggiunte le sette rotte F04/F10 importate da `feature/api-collezione-catalogo`; importazione backend distinta dalla successiva integrazione React F04 del 2026-11-22.
+Aggiornamento del **2026-11-21**: aggiunte le sette rotte F04/F10 importate da `feature/api-collezione-catalogo`; importazione backend distinta dalla successiva integrazione React F04 del 2026-11-22. I collegamenti alle sezioni usano il testo completo del titolo, con spazi e caratteri speciali codificati negli URL, per la navigazione in Obsidian.
 
-Il primo campo include metodo HTTP e percorso, per distinguere operazioni diverse sulla stessa risorsa. I filtri di query già documentati restano espliciti. L'elenco comprende le rotte applicative documentate, incluse le proposte; non comprende pagine web, esempi generici di naming o rotte tecniche di salute/OpenAPI. Le API interne del motore, PvE e PvP, non sono rotte pubbliche: il flusso PvP è descritto nel [contratto F07](sfide-simulazione.md).
+Il primo campo include metodo HTTP e percorso, per distinguere operazioni diverse sulla stessa risorsa. I filtri di query già documentati restano espliciti. L'elenco comprende le rotte applicative documentate, incluse le proposte; non comprende pagine web, esempi generici di naming o rotte tecniche di salute/OpenAPI. Le API interne del motore, PvE e PvP, non sono rotte pubbliche: il flusso PvP è descritto nel [contratto F07](sfide-simulazione.md) e l’API implementata del motore in [App battaglie](app-battaglie.md#API%20interna%20del%20motore%20implementata).
 
 Gli stati usano esattamente queste etichette; BE significa Backend e FE significa Frontend:
 
@@ -12,7 +12,7 @@ Gli stati usano esattamente queste etichette; BE significa Backend e FE signific
 - **BE Implemented**: rotta presente nel backend, senza corrispondente chiamata nel frontend.
 - **FE Implemented**: chiamata presente nel frontend. Per tutte le rotte qui indicate esiste anche il backend; lo stato non attesta una verifica integrata o il completamento di tutti i flussi della funzionalità.
 
-Riepilogo: **55 voci**, di cui **14 Planned**, **26 BE Implemented** e **15 FE Implemented**. La tabella riepiloga autenticazione, ruoli e codici HTTP; payload, regole complete e dettagli restano nei contratti canonici.
+Riepilogo: **64 voci**, di cui **14 Planned**, **35 BE Implemented** e **15 FE Implemented**. La tabella riepiloga autenticazione, ruoli e codici HTTP; payload e regole complete restano nei contratti canonici.
 
 Il backend F13 è implementato: tutte le rotte richiedono Bearer JWT e consentono a `USER` e `ADMIN` di gestire soltanto le proprie relazioni. Elenchi, payload, codici HTTP e formato degli errori seguono il [contratto canonico F13](amicizie.md#contratto-tecnico-condiviso). Il cleanup amicizie è incluso nella cancellazione account F01; frontend F13 e cleanup scambi F06 restano da completare.
 
@@ -73,28 +73,52 @@ Il backend F13 è implementato: tutte le rotte richiedono Bearer JWT e consenton
 | `POST /api/admin/cards` | Crea una carta e le varianti grafiche | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `409` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
 | `PUT /api/admin/cards/{cardId}` | Sostituisce una carta non presente in collezioni o mazzi | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
 | `DELETE /api/admin/cards/{cardId}` | Cancella logicamente una carta non utilizzata | BE Implemented | Bearer JWT | `204`, `400`, `401`, `403`, `404`, `409` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/packs` | Elenca tutti i pacchetti visibili per ID crescente, senza paginazione | BE Implemented | Bearer JWT | `200`, `401` | `USER`: solo acquisibili; `ADMIN`: tutti | [F03 — Catalogo e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API) · [Schema risposta](acquisto-pacchetti.md#Schema%20della%20risposta%20PackView) |
+| `GET /api/packs/{packId}` | Legge una definizione di pacchetto; `404` anche per pacchetti non acquisibili richiesti da USER | BE Implemented | Bearer JWT | `200`, `400`, `401`, `404` | `USER`: solo acquisibili; `ADMIN`: tutti | [F03 — Catalogo e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API) · [Schema risposta](acquisto-pacchetti.md#Schema%20della%20risposta%20PackView) |
+| `POST /api/admin/packs` | Crea una definizione senza assegnare pacchetti o carte | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `415` | `ADMIN` | [F03 — Catalogo e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API) · [Schema richiesta](acquisto-pacchetti.md#Schema%20della%20richiesta%20PackWriteRequest) |
+| `PUT /api/admin/packs/{packId}` | Sostituisce la definizione anche con possesso o mercy; conserva quantità e saldi ed elimina i progressi mercy relativi | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `415` | `ADMIN` | [F03 — Catalogo e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API) · [Schema richiesta](acquisto-pacchetti.md#Schema%20della%20richiesta%20PackWriteRequest) |
+| `DELETE /api/admin/packs/{packId}` | Rimborsa il possesso in `cobalt_shards` al prezzo corrente ed elimina riferimenti e definizione | BE Implemented | Bearer JWT | `204`, `400`, `401`, `403`, `404` | `ADMIN` | [F03 — Catalogo e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API) |
+| `GET /api/users/me/inventory` | Legge i tre saldi del chiamante | BE Implemented | Bearer JWT | `200`, `401`, `403`, `500`, `503` | `USER`; solo proprio inventario | [F03 — Inventario e apertura](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) |
+| `GET /api/users/me/inventory/packs` | Elenca quantità e definizioni possedute, incluse quelle non acquisibili | BE Implemented | Bearer JWT | `200`, `401`, `403`, `500`, `503` | `USER`; solo proprio inventario | [F03 — Inventario e apertura](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) |
+| `POST /api/users/me/pack-openings` | Apre atomicamente da 1 a 10 copie; rifiuta il possesso occupato con lock non attendente e restituisce direttamente le carte | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409`, `415`, `500`, `503` | `USER`; solo proprio possesso | [F03 - Inventario e apertura](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) |
+| `POST /api/users/me/pack-purchases` | Addebita Scaglie disponibili e accredita pacchetti chiusi atomicamente; nessun retry automatico o storico | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409`, `415`, `500`, `503` | `USER`; solo proprio inventario | [F03 — Acquisto](acquisto-pacchetti.md#Acquisto%20pacchetti%3A%20contratto%20HTTP) |
 
 ## Contratti e codice di riferimento
 
-- [F01 — Autenticazione](accesso-utenti.md#guida-autenticazione-header-e-openapi)
+- [F01 — Autenticazione](accesso-utenti.md#Guida%20autenticazione%2C%20header%20e%20OpenAPI)
 - [Client React](../../cinder-rift/src/services/authService.js)
-- [F01 — Contratto](accesso-utenti.md#contratto-tecnico-condiviso)
-- [F01 — Recupero password](accesso-utenti.md#recupero-password-base-backend)
-- [F01 — Cancellazione account](accesso-utenti.md#cancellazione-account)
-- [F01 — Profili](accesso-utenti.md#profili-utente)
-- [F05 — API mazzi](gestione-mazzi.md#api-http-implementate)
+- [F01 — Contratto](accesso-utenti.md#Contratto%20tecnico%20condiviso)
+- [F01 — Recupero password](accesso-utenti.md#Recupero%20password%3A%20base%20backend)
+- [F01 — Cancellazione account](accesso-utenti.md#Cancellazione%20account)
+- [F01 — Profili](accesso-utenti.md#Profili%20utente)
+- [F03 — Catalogo pacchetti e CRUD](acquisto-pacchetti.md#Catalogo%20implementato%3A%20migrazione%20e%20API)
+- [F03 — Inventario e apertura](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP)
+- [F03 — Acquisto](acquisto-pacchetti.md#Acquisto%20pacchetti%3A%20contratto%20HTTP)
+- [Controller acquisto](../../springboot_app/app/src/main/java/webapp/pack/PackPurchaseController.java), [servizio di addebito condiviso](../../springboot_app/app/src/main/java/webapp/economy/DebitService.java) e [lettore prenotazioni condiviso](../../springboot_app/app/src/main/java/webapp/economy/ReservationReader.java).
+- [Controller catalogo pacchetti](../../springboot_app/app/src/main/java/webapp/pack/PackController.java) e [amministrazione pacchetti](../../springboot_app/app/src/main/java/webapp/pack/PackManagementController.java).
+- [F05 — API mazzi](gestione-mazzi.md#API%20HTTP%20implementate)
 - [F07 — Endpoint e payload](app-battaglie-api.md)
+- [F06 — Endpoint proposti](scambi-mercato.md#Endpoint%20necessari)
+- [F13 — Contratto definito](amicizie.md#Contratto%20tecnico%20condiviso)
 - [F07 — Coda Ranked e sfide Amichevoli PvP](sfide-simulazione.md)
 - [F08 — Storico PvP](storico-partite.md)
-- [F06 — Endpoint proposti](scambi-mercato.md#endpoint-necessari)
-- [F13 — Contratto definito](amicizie.md#contratto-tecnico-condiviso)
 - [Controller F01](../../springboot_app/app/src/main/java/webapp/auth/AuthController.java), [profili](../../springboot_app/app/src/main/java/webapp/user/UserController.java) e [mazzi F05](../../springboot_app/app/src/main/java/webapp/deck/DeckController.java).
-- [Specifica applicativa PvE e decisioni aperte](app-battaglie.md) · [Stato delle funzionalità](../README.md#stato-delle-funzionalità) · [Indice BackEnd](README.md).
+- [Specifica applicativa PvE e decisioni aperte](app-battaglie.md) · [Stato delle funzionalità](../README.md#Stato%20delle%20funzionalit%C3%A0) · [Indice BackEnd](README.md).
 
 ## Ambito e verifiche
 
-Le chiamate React presenti coprono F01 (accesso, registrazione, rinnovo, uscita, profilo), CRUD F05, PvE F07 e le due letture di elenco F04. Le API di coda Ranked, sfide Amichevoli e storico PvP sono implementate solo nel backend; il client per queste rotte non è presente. I dettagli F04 sono già inclusi negli elenchi; le rotte di dettaglio restano `BE Implemented`. Le scritture del catalogo F10 restano amministrative e senza interfaccia. Per pacchetti F03 e altre aree ancora aperte non vengono inventate rotte.
+Le chiamate React presenti coprono F01 (accesso, registrazione, rinnovo, uscita, profilo), CRUD F05, PvE F07 e le due letture di elenco F04. Le API di coda Ranked, sfide Amichevoli e storico PvP sono implementate solo nel backend; il client per queste rotte non è presente. F03 espone cinque rotte di catalogo/amministrazione e quattro di inventario/apertura/acquisto, anch’esse solo backend. L’apertura aggiorna atomicamente possesso, collezione e mercy; l’acquisto usa addebito Scaglie e servizi condivisi, rispettando gli hold F06. V12 persiste PvP/storico; V13/V14 implementano lo schema pacchetti e slot. Non sono introdotti storico acquisti o migrazione F06. I dettagli F04 sono già inclusi negli elenchi; le rotte di dettaglio restano `BE Implemented`. Le scritture del catalogo F10 restano amministrative e senza interfaccia.
 
-Gli endpoint tecnici documentati separatamente sono [OpenAPI e salute del backend](accesso-utenti.md#guida-autenticazione-header-e-openapi) e [salute del motore](../../springboot_app/game_engine/README.md#avvio-con-docker-compose).
+Le chiamate React presenti coprono F01 (accesso, registrazione, rinnovo, uscita, profilo), CRUD F05, PvE F07 e le due letture di elenco F04. I dettagli F04 sono già inclusi negli elenchi; le rotte di dettaglio restano `BE Implemented`. Le scritture del catalogo F10 restano amministrative e senza interfaccia. Le nove rotte F03 di catalogo/CRUD, inventario/apertura e acquisto restano backend; F03 e storico F08 non sono integrati nel client.
+
+Per l’apertura F03, OpenAPI espone richiesta, risposta e descrizioni dei codici applicativi. Il conflitto sul possesso è `409 OPENING_IN_PROGRESS`; un PUT/DELETE che protegge già la definizione causa `503 TEMPORARILY_UNAVAILABLE`. Se l’apertura ha già il lock condiviso della definizione, la scrittura amministrativa attende il commit e usa il possesso residuo. Dettagli, atomicità e limiti restano nel [contratto canonico](acquisto-pacchetti.md#Lock%20semplice%20sulle%20aperture%20concorrenti).
+
+Per l’acquisto F03, il [contratto canonico](acquisto-pacchetti.md#Acquisto%20pacchetti%3A%20contratto%20HTTP) contiene richiesta, risposta, codici applicativi e regole di concorrenza. Il prezzo corrente del server è autorevole; il limite di dieci pacchetti riguarda soltanto l’apertura. Le Scaglie prenotate non sono spendibili; la risposta distingue saldo totale, prenotato e disponibile. Ogni richiesta riuscita ripetuta è un nuovo acquisto: dopo timeout non reinviare automaticamente e non presumere un rollback. Non sono introdotti endpoint di cronologia o recupero. In assenza completa dello storage F06 le prenotazioni valgono zero; storage parziale o hold incoerenti bloccano l’acquisto.
+
+Verifica finale F03 del **2026-11-27**: **412 test backend superati** e JAR prodotto, incluse 49 prove di acquisto e 5 del lettore prenotazioni condiviso, oltre alle 47 prove API/transazionali di apertura. Ambiente, comando e limiti sono nel [README backend](../../springboot_app/app/README.md#Verifica%20acquisto%20F03%20del%202026-11-27). Frontend F03 e flussi del mercato F06 esclusi. Questa revisione della guida verifica conteggi, link e coerenza con controller e contratto; non riesegue i test applicativi.
+
+Gli endpoint tecnici documentati separatamente sono [OpenAPI e salute del backend](accesso-utenti.md#Guida%20autenticazione%2C%20header%20e%20OpenAPI) e [salute del motore](../../springboot_app/game_engine/README.md#Avvio%20con%20Docker%20Compose).
+
+Gli stati derivano dai contratti, dai controller e dalle chiamate React del branch corrente. La precedente revisione documentale del **2026-11-26** allineava il perimetro al lock semplice richiesto da Chiampo, rimuoveva i flussi esclusi e verificava collegamenti, ancore, schemi e conteggi. Non eseguiva test applicativi né attestava implementazione di nuovi DTO, migrazioni, controller o integrazioni FrontEnd; l’acquisto implementato e verificato il 2026-11-27 è descritto sopra.
 
 Gli stati derivano dall'ispezione del codice corrente. Verifica F04 del **2026-11-22**: 33 test frontend superati, build riuscita e client sorgente contro Spring locale verificato per catalogo, collezione, filtri, paginazione e risposte `400`/`401`. Il frontend locale è stato ricostruito tramite Compose ed è sano; verifica browser non eseguita per host non disponibile. Nessuna nuova esecuzione della suite backend. [Evidenze e limiti F04](../FrontEnd/collezione-carte.md#verifiche-e-limiti).

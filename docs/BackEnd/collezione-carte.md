@@ -14,6 +14,7 @@ Ultimo aggiornamento significativo: 2026-11-27, riscrittura approvata dello sche
 - Ordinamenti concordati: nome, fazione, rarità, energia, attacco, difesa e punti potenza, con direzione crescente o decrescente.
 - Le rotte di consultazione richiedono un bearer token valido secondo F01. La scrittura del catalogo è amministrativa e descritta nel contratto [F10](gestione-amministrativa.md).
 - La collezione non espone scritture dirette: le copie sono gestite dai flussi di dominio, non dal client.
+- Pianificazione F03 del **2026-11-26**: la [proposta di apertura differita](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) prevede accrediti aggregati per carta/arte, lotto atomico e lock non attendente sul possesso; le carte sono restituite direttamente senza persistere il risultato della pesca. Su annotazione dell’utente, le copie estratte incrementano solo `ownedReplica`: `tradableReplica` resta invariato su righe esistenti ed è `0` su righe nuove, anche per duplicati. Le scritture di apertura sono implementate dal 2026-11-27: incremento atomico del solo possesso, in ordine carta/arte, senza cambiare la scambiabilità.
 
 ## Contratto HTTP condiviso
 
@@ -49,7 +50,7 @@ Gli intervalli devono avere limiti non negativi e il minimo non può superare il
 
 La riscrittura delle migrazioni del **2026-11-27** non cambia richieste o risposte HTTP. I campi rimossi `cards.code`, `transfer_and_discard` e `duration` non facevano parte dei payload; `flavor_text` resta nel database e non è esposto. Le proprietà `code` nei riferimenti di tipo, fazione, rarità ed espansione restano valide: appartengono ai relativi cataloghi, non a `cards`.
 
-Ogni elemento contiene `id`, `name`, `faction`, `rarity`, `energyCost`, `attack`, `defense`, `power`, `type`, `expansion` e `artworks`. Un riferimento ha `id`, `code` e `name`; statistiche e riferimenti opzionali possono essere `null`. Ogni elemento di `artworks` contiene `cardArtId`, `artCode` e `imageUrl`, che può essere `null`.
+Ogni elemento contiene `id`, `name`, `faction`, `rarity`, `energyCost`, `attack`, `defense`, `power`, `type`, `expansion` e `artworks`. Un riferimento ha `id`, `code` e `name`; statistiche e riferimenti opzionali possono essere `null`. Ogni elemento di `artworks` contiene `cardArtId`, `artCode` e `imageUrl`, che può essere `null`. `artCode` ammette soltanto `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, vincolati da V13; V5 crea già `STANDARD`. Showcase e livelli di effetti speciali sono esclusi. [Tipi e probabilità F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork).
 
 Esempio illustrativo:
 
@@ -171,7 +172,7 @@ Aggiornamento del **2026-11-27**. [V3](../../springboot_app/app/src/main/resourc
 
 I 30 file in [public/img/cards](../../cinder-rift/public/img/cards/) contengono soltanto l'illustrazione centrale ritagliata dagli originali forniti nella cartella locale `Carte/`, con nomi stampati verificati contro il seed V5. Sono WebP lossless, senza ridimensionamento o rigenerazione dell'illustrazione; cornici, pannelli del titolo, statistiche e testi sono esclusi. Il retro comune non rappresenta una carta e non entra nella migrazione. Gli originali restano esterni al repository; `source_image` ne conserva il nome originale.
 
-La catena corrente V1–V8, V11 e V12 è destinata a un database nuovo; non aggiorna automaticamente una vecchia cronologia Flyway. V12 aggiunge soltanto le tabelle PvP/storico e non modifica il catalogo o gli asset F04. Gli URL sono relativi all’origine del frontend: Vite e Nginx servono gli asset da `/img/cards/`. Ricostruire e distribuire anche il frontend con i file; il backend non serve queste immagini. La ricreazione del database applicativo resta un’operazione separata. Le verifiche datate sotto precedono questa riscrittura.
+La catena combinata V1–V8 e V11–V14 è destinata a un database nuovo; non aggiorna automaticamente una vecchia cronologia Flyway. V12 aggiunge soltanto le tabelle PvP/storico e non modifica il catalogo o gli asset F04; V13/V14 aggiungono lo schema F03. Gli URL sono relativi all’origine del frontend: Vite e Nginx servono gli asset da `/img/cards/`. Ricostruire e distribuire anche il frontend con i file; il backend non serve queste immagini. La ricreazione del database applicativo resta un’operazione separata. Le verifiche datate sotto precedono questa riscrittura.
 
 Verifica locale del **2026-11-22**, copia di lavoro di `test-connessione`: il test `RoundConfigurationMigrationDatabaseTests` passa con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo dedicato. Flyway applica V1–V10 su schema vuoto e non applica ulteriori migrazioni al secondo avvio. Comando dalla cartella backend, con le variabili di prova documentate: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=RoundConfigurationMigrationDatabaseTests" test`.
 

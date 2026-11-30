@@ -51,7 +51,7 @@ class CardArtworkMigrationDatabaseTests {
     void laterMigrationsPreserveArtworkIdentitiesPlayersAndOwnership() {
         target("6").migrate();
         String before = snapshot();
-        assertThat(target("11").migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(6);
         assertThat(snapshot()).isEqualTo(before);
         assertArtwork();
     }

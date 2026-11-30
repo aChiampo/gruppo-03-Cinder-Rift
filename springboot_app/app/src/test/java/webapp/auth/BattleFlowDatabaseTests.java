@@ -130,7 +130,7 @@ class BattleFlowDatabaseTests {
                 """).query(Integer.class).list();
         for (int index = 0; index < cardIds.size(); index++) {
             int card = cardIds.get(index);
-            int art = jdbc.sql("INSERT INTO cards_arts(id_card, art_code) VALUES (:card, 'default') RETURNING id_art")
+            int art = jdbc.sql("INSERT INTO cards_arts(id_card, art_code) VALUES (:card, 'STANDARD') RETURNING id_art")
                     .param("card", card).query(Integer.class).single();
             jdbc.sql("""
                     INSERT INTO collections(id_user, id_card, id_card_art, owned_replica, tradable_replica)
