@@ -1,5 +1,6 @@
 package webapp.pvp;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import webapp.battle.BattleEngineClient;
 import webapp.battle.BattleFailure;
 import webapp.battle.EnginePvpBattleRequest;
 import webapp.battle.EnginePvpBattleResponse;
+import webapp.economy.ReservationTestStorage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.reset;
@@ -119,6 +121,15 @@ class PvpQueueDatabaseTests {
         assertThat(battleB.get("outcome").stringValue()).isEqualTo("PLAYER_A_WIN");
         assertThat(battleB.get("rankingDelta").intValue()).isZero();
         assertThat(battleB.get("battleLog").size()).isEqualTo(2);
+        assertThat(battleB.get("rewards").size()).isEqualTo(2);
+        assertThat(battleB.get("rewards").get(0).get("userId").intValue()).isEqualTo(playerA.userId());
+        assertThat(battleB.get("rewards").get(0).get("policyCode").stringValue()).isEqualTo("RANKED_PVP");
+        assertThat(battleB.get("rewards").get(0).get("resourceType").stringValue()).isEqualTo("COBALT_SHARDS");
+        assertThat(battleB.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
+        assertThat(battleB.get("rewards").get(1).get("userId").intValue()).isEqualTo(playerB.userId());
+        assertThat(battleB.get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));
@@ -150,6 +161,49 @@ class PvpQueueDatabaseTests {
             assertThat(history.get(0).get("id").intValue()).isEqualTo(battleId);
             assertThat(history.get(0).get("mode").stringValue()).isEqualTo("RANKED");
             assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+            assertThat(history.get(0).get("rewards").size()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void adminWinnerReceivesRankedRewardWithoutChangingF06Holds() throws Exception {
+        jdbc.sql("UPDATE users SET id_role = (SELECT id FROM roles WHERE code = 'ADMIN') WHERE id = :user")
+                .param("user", playerA.userId()).update();
+        ReservationTestStorage.install(jdbc);
+        try {
+            int negotiationId = ReservationTestStorage.hold(
+                    jdbc, playerA.userId(), playerB.userId(), 24, OffsetDateTime.now().plusHours(1));
+            when(engineClient.executePvp(any(EnginePvpBattleRequest.class), any(BattleBudget.class)))
+                    .thenReturn(new EnginePvpBattleResponse(
+                            "RANKED", "PLAYER_A_WIN", Integer.toString(playerA.userId()),
+                            playerA.nickname(), List.of("Admin wins")));
+
+            mvc.perform(post("/api/pvp/queue")
+                            .header("Authorization", bearer(playerA))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"deckId\":" + deckAId + "}"))
+                    .andExpect(status().isAccepted());
+            MvcResult matched = mvc.perform(post("/api/pvp/queue")
+                            .header("Authorization", bearer(playerB))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"deckId\":" + deckBId + "}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            JsonNode battle = JSON.readTree(matched.getResponse().getContentAsString()).get("battle");
+            assertThat(battle.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
+            assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
+            assertThat(jdbc.sql("""
+                    SELECT token_amount FROM trade_token_reservations
+                    WHERE negotiation_id = :negotiation AND id_user = :user
+                    """).param("negotiation", negotiationId).param("user", playerA.userId())
+                    .query(Long.class).single()).isEqualTo(24L);
+            assertThat(jdbc.sql("""
+                    SELECT count(*) FROM trade_token_reservations
+                    WHERE negotiation_id = :negotiation
+                    """).param("negotiation", negotiationId).query(Integer.class).single()).isEqualTo(1);
+        } finally {
+            ReservationTestStorage.remove(jdbc);
         }
     }
 
@@ -242,6 +296,13 @@ class PvpQueueDatabaseTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"deckId\":" + deckBId + "}"))
                 .andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM battle_history
+                WHERE player_a_id IN (:playerA, :playerB) OR player_b_id IN (:playerA, :playerB)
+                """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
+                .query(Long.class).single()).isZero();
+        assertThat(cobaltShards(playerA.userId())).isZero();
+        assertThat(cobaltShards(playerB.userId())).isZero();
 
         MvcResult pollA = mvc.perform(get("/api/pvp/queue/" + ticketA)
                         .header("Authorization", bearer(playerA)))
@@ -268,6 +329,10 @@ class PvpQueueDatabaseTests {
         assertThat(retryBody.get("status").stringValue()).isEqualTo("MATCHED");
         assertThat(retryBody.get("battle").get("outcome").stringValue()).isEqualTo("DRAW");
         assertThat(retryBody.get("battle").get("winnerId").isNull()).isTrue();
+        assertThat(retryBody.get("battle").get("rewards").get(0).get("amount").intValue()).isEqualTo(10);
+        assertThat(retryBody.get("battle").get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
     }
 
     @Test
@@ -360,6 +425,13 @@ class PvpQueueDatabaseTests {
 
     private static String bearer(TestUser user) {
         return "Bearer " + user.accessToken();
+    }
+
+    private int cobaltShards(int userId) {
+        return jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", userId)
+                .query(Integer.class)
+                .single();
     }
 
     private record TestUser(String accessToken, int userId, String nickname) {

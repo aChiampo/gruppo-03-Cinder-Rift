@@ -20,6 +20,12 @@ import webapp.battle.EngineBattleRequest;
 import webapp.battle.EnginePvpBattleRequest;
 import webapp.battle.EnginePvpBattleResponse;
 import webapp.battle.PostgresBattleGuard;
+import webapp.reward.BattleRewardContext;
+import webapp.reward.BattleRewardMode;
+import webapp.reward.BattleRewardOutcome;
+import webapp.reward.BattleRewardParticipant;
+import webapp.reward.BattleRewardService;
+import webapp.reward.BattleRewardStatus;
 
 /** Coordinates ranked PvP matchmaking, keeping remote battle execution outside database transactions. */
 @Service
@@ -31,6 +37,7 @@ public class PvpQueueService {
     private final BattleSnapshotService snapshots;
     private final BattleEngineClient engine;
     private final BattleHistoryService battleHistory;
+    private final BattleRewardService battleRewards;
     private final PvpQueueRepository repository;
     private final PlatformTransactionManager transactions;
     private final JsonMapper json;
@@ -40,6 +47,7 @@ public class PvpQueueService {
             BattleSnapshotService snapshots,
             BattleEngineClient engine,
             BattleHistoryService battleHistory,
+            BattleRewardService battleRewards,
             PvpQueueRepository repository,
             PlatformTransactionManager transactions,
             JsonMapper json) {
@@ -47,6 +55,7 @@ public class PvpQueueService {
         this.snapshots = snapshots;
         this.engine = engine;
         this.battleHistory = battleHistory;
+        this.battleRewards = battleRewards;
         this.repository = repository;
         this.transactions = transactions;
         this.json = json;
@@ -135,7 +144,10 @@ public class PvpQueueService {
         if (engineResponse == null || engineResponse.outcome() == null || engineResponse.outcome().isBlank()) {
             throw BattleFailure.integration();
         }
+        if (!RANKED_MODE.equals(engineResponse.mode())) throw BattleFailure.integration();
         Integer winnerId = parseWinnerId(engineResponse.winnerUserId(), opponent.userId(), playerBUserId);
+        BattleRewardContext rewardContext = rankedRewardContext(
+                engineResponse.outcome(), opponent.userId(), playerBUserId, winnerId);
         NewBattleHistoryEntry historyCommand = new NewBattleHistoryEntry(
                 RANKED_MODE,
                 opponent.userId(),
@@ -149,12 +161,43 @@ public class PvpQueueService {
         TransactionTemplate tx = shortTransaction(null);
         return tx.execute(status -> {
             BattleHistoryEntry saved = battleHistory.recordBattle(historyCommand);
+            var grants = battleRewards.award(saved.id(), rewardContext);
             int updated = repository.markMatched(opponent.ticketId(), selfTicketId, saved.id());
             if (updated != 2) {
                 throw new IllegalStateException("Expected two MATCHING tickets when completing battle");
             }
-            return saved;
+            return saved.withRewards(grants);
         });
+    }
+
+    private static BattleRewardContext rankedRewardContext(
+            String outcome, int playerAId, int playerBId, Integer winnerId) {
+        BattleRewardOutcome playerAOutcome;
+        BattleRewardOutcome playerBOutcome;
+        switch (outcome) {
+            case "PLAYER_A_WIN" -> {
+                if (!Integer.valueOf(playerAId).equals(winnerId)) throw BattleFailure.integration();
+                playerAOutcome = BattleRewardOutcome.WIN;
+                playerBOutcome = BattleRewardOutcome.LOSS;
+            }
+            case "PLAYER_B_WIN" -> {
+                if (!Integer.valueOf(playerBId).equals(winnerId)) throw BattleFailure.integration();
+                playerAOutcome = BattleRewardOutcome.LOSS;
+                playerBOutcome = BattleRewardOutcome.WIN;
+            }
+            case "DRAW" -> {
+                if (winnerId != null) throw BattleFailure.integration();
+                playerAOutcome = BattleRewardOutcome.DRAW;
+                playerBOutcome = BattleRewardOutcome.DRAW;
+            }
+            default -> throw BattleFailure.integration();
+        }
+        return new BattleRewardContext(
+                BattleRewardMode.RANKED_PVP,
+                BattleRewardStatus.COMPLETED,
+                java.util.List.of(
+                        new BattleRewardParticipant(playerAId, playerAOutcome),
+                        new BattleRewardParticipant(playerBId, playerBOutcome)));
     }
 
     private void safelyRevertFailedMatch(int opponentTicketId, int selfTicketId) {

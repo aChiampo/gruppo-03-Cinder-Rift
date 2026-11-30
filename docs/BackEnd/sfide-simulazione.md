@@ -2,7 +2,7 @@
 
 ID: F07 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: PvE applicativo e client React disponibili; API backend Ranked e Sfide Amichevoli PvP disponibili; interfaccia React PvP non implementata. Responsabile: DA DEFINIRE (Software Developer).
-Ultimo aggiornamento significativo: **2026-11-27**, documentazione allineata ai sorgenti dei quattro step PvP.
+Ultimo aggiornamento significativo: **2026-11-30**, integrazione dei premi Ranked/PvE e persistenza delle battaglie PvE.
 Il regolamento Versione 2.1 resta una proposta per il prototipo e il bilanciamento; le regole definitive devono essere confermate.
 
 ## Architettura e responsabilità
@@ -11,7 +11,7 @@ Il flusso PvP separa calcolo e orchestrazione:
 
 1. `game_engine` espone `POST /api/battle/pvp`: riceve i due partecipanti e gli snapshot dei mazzi, esegue il calcolo e restituisce l'esito e il log. È stateless e non accede al database applicativo, non autentica gli utenti e non persiste la partita.
 2. `springboot_app/app` autentica l'utente, ricava la sua identità dal Bearer JWT, verifica amicizia e proprietà del mazzo, valida e fotografa i mazzi tramite `BattleSnapshotService`, orchestra la coda o la sfida, protegge le operazioni concorrenti con `PostgresBattleGuard` e registra il risultato in PostgreSQL.
-3. La chiamata HTTP al motore avviene fuori dalla transazione DB. Il backend salva storia e stato finale con le proprie transazioni dopo aver ricevuto il report valido.
+3. La chiamata HTTP al motore avviene fuori dalla transazione DB. Dopo il report valido, Ranked salva storico, premi, accrediti e stato `MATCHED` nella stessa transazione; PvE salva storico, premio e accredito in una transazione successiva e restituisce il risultato solo dopo il commit.
 
 `BattleEngineClient.executePvp` invia al motore `Content-Type`, `Accept` e `X-Battle-Deadline`; non inoltra il JWT dell'utente e non invia un token di servizio. Il controller PvP del motore non richiede autenticazione. Compose colloca applicazione e motore sulla rete interna, ma pubblica anche la porta del motore su loopback per debug: la rete non equivale a un'autenticazione del servizio. **Un token interno tra app e motore non è implementato**; va trattato come limite di sicurezza, non come requisito già soddisfatto. Il motore usa `X-Battle-Deadline` per la deadline cooperativa (8 secondi nel flusso applicativo).
 
@@ -37,7 +37,7 @@ Il body di risposta è `{ "ticketId", "status", "battle" }`; `battle` è omesso 
 
 I body pubblici sono oggetti JSON rigorosi: la coda accetta solo `deckId`, la creazione sfida solo `opponentUserId` e `deckId`, l'accettazione solo `deckId`. Gli ID devono essere interi JSON positivi nel range `int`; campi mancanti, extra, nulli, stringhe o valori non integrali producono `400`.
 
-La selezione del ticket avversario usa una transazione breve e `FOR UPDATE ... SKIP LOCKED`; un indice univoco parziale ammette un solo ticket attivo (`WAITING` o `MATCHING`) per utente. Validazione e snapshot usano `BattleSnapshotService`; il motore viene invocato fuori dalla transazione. Una risposta valida crea lo storico `RANKED` con `rankingDelta = 0` e porta i ticket a `MATCHED`. Se l'esecuzione fallisce, il ticket dell'avversario torna `WAITING` e quello del chiamante diventa `CANCELLED`.
+La selezione del ticket avversario usa una transazione breve e `FOR UPDATE ... SKIP LOCKED`; un indice univoco parziale ammette un solo ticket attivo (`WAITING` o `MATCHING`) per utente. Validazione e snapshot usano `BattleSnapshotService`; il motore viene invocato fuori dalla transazione. Una risposta valida crea lo storico `RANKED` con `rankingDelta = 0`, registra un premio per ciascun partecipante secondo l'esito e accredita le Scaglie; i ticket diventano `MATCHED` nello stesso commit. La risposta `battle` espone l'array opzionale `rewards`. Se l'esecuzione fallisce, il ticket dell'avversario torna `WAITING` e quello del chiamante diventa `CANCELLED`, senza storico o premi.
 
 Codici rilevanti: `400` per body non valido, `401` per autenticazione assente/non valida, `403` per ticket non proprio, `404` per ticket non trovato, `409` per utente già in coda, battaglia in corso o cancellazione di ticket non più `WAITING`, `422` per mazzo non giocabile; gli errori d'integrazione/indisponibilità/timeout del motore sono restituiti dal backend come errori di servizio. Un ticket `MATCHED` non è annullabile.
 
@@ -57,13 +57,21 @@ La risposta della sfida contiene `id`, `challengerId`, `challengerNickname`, `op
 
 Codici rilevanti: creazione `400` per payload non valido o auto-sfida, `403` se non c'è un'amicizia accettata, `404` per mazzo non disponibile e `422` per mazzo non giocabile. Le letture restituiscono `404` per ID inesistente e `403` a un non partecipante. L'accettazione restituisce `403` se chiamata da un utente diverso dall'opponent, `404` per sfida/mazzo non trovato, `409` se non è più `PENDING`, il challenger non è attivo o c'è un conflitto di battaglia, `422` per mazzo non giocabile. Il rifiuto/annullamento è limitato ai partecipanti e allo stato `PENDING` (`403`, `404` o `409` negli altri casi).
 
-`PostgresBattleGuard` e il locking/aggiornamento condizionale del repository impediscono doppie accettazioni. Il mazzo dell'opponent viene validato e fotografato; l'app invoca `executePvp(..., "FRIENDLY")` fuori dalla transazione DB. Dopo un report valido, salva una riga `battle_history` con `rankingDelta = 0` e completa la sfida. Se il motore fallisce, la sfida resta `PENDING`, così l'opponent può riprovare.
+`PostgresBattleGuard` e il locking/aggiornamento condizionale del repository impediscono doppie accettazioni. Il mazzo dell'opponent viene validato e fotografato; l'app invoca `executePvp(..., "FRIENDLY")` fuori dalla transazione DB. Dopo un report valido, salva una riga `battle_history` con `rankingDelta = 0` e completa la sfida, senza invocare le policy o accreditare Scaglie. Se il motore fallisce, la sfida resta `PENDING`, così l'opponent può riprovare.
 
 ## Persistenza e storico (F08)
 
-La migrazione V12 crea `battle_history`, `pvp_matchmaking_queue` e `pvp_challenges`; schema e azioni FK sono descritti in [Storico delle partite](storico-partite.md). Le battaglie PvP Ranked e Friendly sono persistite. Il flusso PvE non crea righe di storico: il relativo report resta disponibile solo nella sessione React.
+La migrazione V12 crea `battle_history`, `pvp_matchmaking_queue` e `pvp_challenges`; schema e azioni FK sono descritti in [Storico delle partite](storico-partite.md). Ranked, Friendly e PvE persistono le battaglie completate. Una simulazione PvE salva lo snapshot del mazzo utente e il log, con `player_b_id` e `deck_b_snapshot` null; `winner_id` è l'utente solo in caso di `VICTORY`.
 
-`GET /api/battles/history` restituisce un array per l'utente autenticato. Il parametro facoltativo `mode` filtra per modalità; il valore è ripulito dagli spazi e confrontato senza distinzione di maiuscole/minuscole. Non ci sono parametri di paginazione. L'ordine è `created_at DESC, id DESC`. Ogni elemento contiene `id`, `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt`. L'implementazione attuale registra `rankingDelta = 0`; non calcola Elo, classifica o ricompense.
+`GET /api/battles/history` restituisce un array per l'utente autenticato. Il parametro facoltativo `mode` filtra per modalità (`RANKED`, `FRIENDLY`, `PVE`); il valore è ripulito dagli spazi e confrontato senza distinzione di maiuscole/minuscole. Non ci sono parametri di paginazione. L'ordine è `created_at DESC, id DESC`. Ogni elemento mantiene i campi `id`, `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt`; `rewards` è presente solo per record premiati e contiene `userId`, `policyCode`, `resourceType` e `amount`. `rankingDelta` resta `0`; non sono calcolati Elo o classifica.
+
+## Nucleo premi F07
+
+Decisione dell’utente del **2026-11-30**: una vittoria assegna 35 Scaglie, una sconfitta 10 e un pareggio 10 a ciascun partecipante. Sono premiate solo `RANKED_PVP` (entrambi i giocatori secondo l’esito) e `PVE` (solo l’utente); `FRIENDLY`, battaglie fallite e annullate non assegnano premi. Non è prevista un’esclusione per ruolo `ADMIN`.
+
+`BattleRewardPolicy` separa la produzione dei `BattleRewardGrant` dal meccanismo di accredito: le policy Ranked PvP e PvE sono distinte e restituiscono, al momento, soltanto `COBALT_SHARDS`. `CreditService` incrementa `inventory.cobalt_shards` con lock pessimista e controllo di overflow; non legge né modifica gli hold F06, quindi l’accredito non consuma le Scaglie prenotate.
+
+V15 crea `battle_rewards`, collegata a `battle_history` e `users`; la chiave univoca `(battle_history_id, user_id, resource_type)` impedisce un secondo premio della stessa risorsa per partecipante e partita. `PvpQueueService` salva report Ranked, ledger, accrediti e stato `MATCHED` nella medesima transazione. `BattleService` chiama il motore fuori transazione e, dopo un esito valido, salva una nuova riga `PVE`, ledger e accredito in un'unica transazione; ogni POST PvE completato genera un nuovo storico e un nuovo premio, senza chiave di idempotenza client. Gli errori e i timeout non persistono storico o premi.
 
 ## Regole di gioco e limiti
 
@@ -72,7 +80,7 @@ Il server usa la simulazione automatica; non sono previste scelte interattive du
 ## Collegamenti
 
 - [Interfaccia sfide](../FrontEnd/sfide-simulazione.md)
-- [Storico](storico-partite.md)
+- [Storico e ledger premi](storico-partite.md)
 - [Amicizie F13](amicizie.md)
 - [Mazzi F05](gestione-mazzi.md)
 - [API PvE](app-battaglie-api.md)

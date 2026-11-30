@@ -1,6 +1,6 @@
 # Offerte e acquisto di pacchetti
 
-**Stato integrato — 2026-11-30.** Il codice corrente include catalogo, CRUD, inventario, apertura e acquisto F03. Flyway applica **12 migrazioni**: V1–V8 e V11–V14; V12 è PvP/storico, V13/V14 sono F03. Questa catena combinata va applicata a un database nuovo: una V12 aggiunta dopo avere già applicato V13/V14 richiederebbe una procedura esplicita per migrazione fuori ordine. Le cronologie che hanno applicato le vecchie V12/V13 F03 richiedono una conversione separata; non usare `repair` per mascherare checksum o versioni incompatibili. Nessuna modifica al database applicativo.
+**Stato integrato — 2026-11-30.** Il codice corrente include catalogo, CRUD, inventario, apertura e acquisto F03. Flyway applica **13 migrazioni**: V1–V8 e V11–V15; V12 è PvP/storico, V13/V14 sono F03 e V15 contiene il ledger premi F07/F08. Questa catena combinata va applicata a un database nuovo: una V12 aggiunta dopo avere già applicato V13/V14 richiederebbe una procedura esplicita per migrazione fuori ordine. Le cronologie che hanno applicato le vecchie V12/V13 F03 richiedono una conversione separata; non usare `repair` per mascherare checksum o versioni incompatibili. Nessuna modifica al database applicativo.
 
 **Note storiche del 2026-11-27.** I sorgenti F03 furono sviluppati nel branch [`feature/f03-packages`](https://github.com/aChiampo/gruppo-03-Cinder-Rift/tree/feature/f03-packages); i collegamenti di quel branch puntavano al commit `208518d`. La rinumerazione portò le migrazioni pacchetti/slot da V12/V13 a V13/V14 per riservare V12 all’altra PR. In quella revisione F03 la catena conteneva 11 script (V1–V8, V11, V13 e V14) e V12 non era ancora inclusa; le verifiche di allora non attestano la catena combinata corrente.
 
@@ -40,7 +40,7 @@ Regole implementate nel backend per configurazione, apertura e acquisto. Seed co
 
 ### Definizione della rarità mercy in V13
 
-[V13](../../springboot_app/app/src/main/resources/db/migration/V13__create_f03_packs_schema.sql) definisce direttamente `packs.mercy_rarity integer NULL`, senza default, con FK `packs_mercy_rarity_fk` a `rarities.id`. `user_mercy` nasce con i soli campi `id_user`, `id_pack` e `mercy_counter`. Su istruzione esplicita dell’utente si modifica lo script iniziale: non viene aggiunta una migrazione successiva o una conversione di dati legacy. Nel merge corrente V13/V14 sono precedute da V12 PvP; la catena totale è di 12 migrazioni. Nessuna modifica al database applicativo.
+[V13](../../springboot_app/app/src/main/resources/db/migration/V13__create_f03_packs_schema.sql) definisce direttamente `packs.mercy_rarity integer NULL`, senza default, con FK `packs_mercy_rarity_fk` a `rarities.id`. `user_mercy` nasce con i soli campi `id_user`, `id_pack` e `mercy_counter`. Su istruzione esplicita dell’utente si modifica lo script iniziale: non viene aggiunta una migrazione successiva o una conversione di dati legacy. Nel merge corrente V13/V14 sono precedute da V12 PvP; V15 segue F03 e la catena totale è di 13 migrazioni. Nessuna modifica al database applicativo.
 
 ## Catalogo implementato: migrazione e API
 

@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import webapp.reward.BattleRewardResource;
+import webapp.reward.BattleRewardView;
 
 /** Persists and queries {@code battle_history} rows using server-owned JSONB snapshots. */
 @Repository
@@ -20,7 +22,15 @@ public class BattleHistoryRepository {
             deck_a_snapshot::text AS deck_a_snapshot,
             deck_b_snapshot::text AS deck_b_snapshot,
             battle_log::text AS battle_log,
-            ranking_delta, created_at
+            ranking_delta, created_at,
+            (SELECT jsonb_agg(jsonb_build_object(
+                'userId', br.user_id,
+                'policyCode', br.policy_code,
+                'resourceType', br.resource_type,
+                'amount', br.amount
+            ) ORDER BY br.user_id)
+             FROM battle_rewards br
+             WHERE br.battle_history_id = battle_history.id)::text AS rewards
             """;
 
     private final JdbcTemplate jdbc;
@@ -95,6 +105,7 @@ public class BattleHistoryRepository {
         List<String> battleLog = parseLog(rs.getString("battle_log"));
         int rankingDelta = rs.getInt("ranking_delta");
         OffsetDateTime createdAt = rs.getObject("created_at", OffsetDateTime.class);
+        List<BattleRewardView> rewards = parseRewards(rs.getString("rewards"));
         return new BattleHistoryEntry(
                 id,
                 mode,
@@ -106,7 +117,8 @@ public class BattleHistoryRepository {
                 deckBSnapshot,
                 battleLog,
                 rankingDelta,
-                createdAt.toInstant());
+                createdAt.toInstant(),
+                rewards);
     }
 
     private JsonNode parseJson(String raw) {
@@ -123,5 +135,20 @@ public class BattleHistoryRepository {
             lines.add(entry.asString());
         }
         return lines;
+    }
+
+    private List<BattleRewardView> parseRewards(String raw) {
+        if (raw == null) return null;
+        JsonNode node = json.readTree(raw);
+        if (!node.isArray()) throw new IllegalStateException("Battle rewards must be a JSON array");
+        List<BattleRewardView> rewards = new ArrayList<>(node.size());
+        for (JsonNode reward : node) {
+            rewards.add(new BattleRewardView(
+                    reward.get("userId").intValue(),
+                    reward.get("policyCode").stringValue(),
+                    BattleRewardResource.valueOf(reward.get("resourceType").stringValue()),
+                    reward.get("amount").intValue()));
+        }
+        return List.copyOf(rewards);
     }
 }

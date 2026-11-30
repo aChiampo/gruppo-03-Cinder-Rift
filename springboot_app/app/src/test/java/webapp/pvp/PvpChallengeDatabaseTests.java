@@ -245,6 +245,11 @@ class PvpChallengeDatabaseTests {
         assertThat(battle.get("outcome").stringValue()).isEqualTo("PLAYER_B_WIN");
         assertThat(battle.get("rankingDelta").intValue()).isZero();
         assertThat(battle.get("battleLog").size()).isEqualTo(2);
+        assertThat(battle.has("rewards")).isFalse();
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :battle")
+                .param("battle", battleId).query(Long.class).single()).isZero();
+        assertThat(cobaltShards(alice.userId())).isZero();
+        assertThat(cobaltShards(bob.userId())).isZero();
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));
@@ -280,6 +285,7 @@ class PvpChallengeDatabaseTests {
             assertThat(history.get(0).get("id").intValue()).isEqualTo(battleId);
             assertThat(history.get(0).get("mode").stringValue()).isEqualTo("FRIENDLY");
             assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+            assertThat(history.get(0).has("rewards")).isFalse();
         }
 
         // Accepting or declining a COMPLETED challenge is rejected.
@@ -438,6 +444,13 @@ class PvpChallengeDatabaseTests {
 
     private static String bearer(TestUser user) {
         return "Bearer " + user.accessToken();
+    }
+
+    private int cobaltShards(int userId) {
+        return jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", userId)
+                .query(Integer.class)
+                .single();
     }
 
     private record TestUser(String accessToken, int userId, String nickname) {
