@@ -15,6 +15,7 @@ import { useToast } from "./hooks/useToast.js";
 import { useAuth } from "./context/AuthContext.jsx";
 import { useChallenges } from "./hooks/useChallenges.js";
 import { processDue } from "./services/challengeStore.js";
+import LandingScreen from "./screens/LandingScreen.jsx";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
 
