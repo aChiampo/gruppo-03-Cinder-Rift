@@ -5,22 +5,26 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import webapp.locking.TransactionLocks;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Provides administrative card catalog writes without changing player-owned cards or decks. */
 @Service
 public class CardManagementService {
+    private final TransactionLocks locks;
     private final CardManagementRepository management;
     private final CardCatalogRepository catalog;
 
-    public CardManagementService(CardManagementRepository management, CardCatalogRepository catalog) {
+    public CardManagementService(CardManagementRepository management, CardCatalogRepository catalog, TransactionLocks locks) {
         this.management = management;
+        this.locks = locks;
         this.catalog = catalog;
     }
 
     @Transactional
     public CardCatalogItem create(CardWriteRequest request) {
+        locks.catalogChange();
         validate(request, null);
         int cardId = management.create(request);
         return findCreatedCard(cardId);
@@ -28,6 +32,7 @@ public class CardManagementService {
 
     @Transactional
     public CardCatalogItem replace(int cardId, CardWriteRequest request) {
+        locks.catalogChange();
         management.lockActiveCard(cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Card not found"));
         ensureNotInUse(cardId);
@@ -38,6 +43,7 @@ public class CardManagementService {
 
     @Transactional
     public void delete(int cardId) {
+        locks.catalogChange();
         management.lockActiveCard(cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Card not found"));
         ensureNotInUse(cardId);

@@ -1,5 +1,7 @@
 # Amicizie
 
+Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 resta da implementare. [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID funzionalità: **F13**; dipendenze: **F01** e **F06**.
 Perimetro: richieste e amicizie reciproche; contratto API definito e backend implementato, frontend e F06 da completare.
 Implementazione: **backend F13 e cleanup amicizie F01 disponibili nella copia di lavoro** del branch `feature/f13-friendships-backend`; frontend e F06 esclusi dall'attività su scelta dell'utente. Responsabile: **DA DEFINIRE**.

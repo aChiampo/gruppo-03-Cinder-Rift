@@ -18,7 +18,7 @@ import webapp.economy.EconomyFailure;
 
 /** Does not expose SQL or partial results when a batch fails. */
 @RestControllerAdvice(assignableTypes = {PackOpeningController.class, PackPurchaseController.class})
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class PackOpeningExceptionHandler {
     @ExceptionHandler(EconomyFailure.class)
     ResponseEntity<ProblemDetail> economy(EconomyFailure failure, HttpServletRequest request) {

@@ -338,7 +338,7 @@ class AccountDeletionDatabaseTests {
     }
 
     @Test
-    void deletionWaitsForEarlierLoginAndRevokesItsNewSession() throws Exception {
+    void deletionRejectsAnEarlierLoginWithoutRevokingItsSession() throws Exception {
         var issuing = new CountDownLatch(1);
         var finishLogin = new CountDownLatch(1);
         var deleting = new CountDownLatch(1);
@@ -357,11 +357,11 @@ class AccountDeletionDatabaseTests {
                 assertThat(issuing.await(10, TimeUnit.SECONDS)).isTrue();
                 var deletion = executor.submit(() -> authentication.deleteAccount(admin.user(), player.user().id()));
                 assertThat(deleting.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> deletion.get(3, TimeUnit.SECONDS)).hasCauseInstanceOf(webapp.locking.LockUnavailable.class);
                 finishLogin.countDown();
                 var session = login.get(10, TimeUnit.SECONDS);
-                deletion.get(10, TimeUnit.SECONDS);
                 mvc.perform(get("/api/auth/user/me").header(HttpHeaders.AUTHORIZATION, bearer(session)))
-                        .andExpect(status().isUnauthorized());
+                        .andExpect(status().isOk());
             } finally {
                 finishLogin.countDown();
             }
@@ -396,6 +396,8 @@ class AccountDeletionDatabaseTests {
         try {
             authentication.deleteAccount(caller, target);
             return true;
+        } catch (webapp.locking.LockUnavailable exception) {
+            return false;
         } catch (ResponseStatusException exception) {
             assertThat(exception.getStatusCode().value()).isEqualTo(401);
             return false;

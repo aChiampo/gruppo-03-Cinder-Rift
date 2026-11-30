@@ -1,5 +1,7 @@
 # Accesso utenti
 
+Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 resta da implementare. [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
 Implementazione: backend disponibile nel branch `feature/f01-accesso-utenti`; integrazione FrontEnd da avviare. Responsabile: DA DEFINIRE.
 Ultimo aggiornamento significativo: **2026-11-30**, approvato il futuro confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti; integrazione F06 non implementata. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 resta da implementare. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.

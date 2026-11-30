@@ -65,7 +65,7 @@ class PackDeletionDatabaseTests {
                 () -> new DataSourceTransactionManager(isolated));
         transactions.registerBean(PackService.class, () -> new PackService(
                 new PackRepository(jdbc, json), new CardCatalogRepository(jdbc), json,
-                new PackConfigurationValidationService(new PackDrawRepository(jdbc))));
+                new PackConfigurationValidationService(new PackDrawRepository(jdbc)), new webapp.locking.TransactionLocks(jdbc)));
         transactions.refresh();
         packs = transactions.getBean(PackService.class);
     }

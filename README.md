@@ -1,6 +1,8 @@
 # Gioco di carte collezionabili digitale
 
-Schema F06 implementato il **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Servizi, endpoint, regolamento e integrazioni cleanup/catalogo restano da implementare; le quindici rotte F06 restano `Planned`. Database applicativo non modificato. [Migrazione, coordinamento e limiti](docs/BackEnd/scambi-mercato.md#migrazione-f06-v18).
+Infrastruttura F06 implementata il **2026-11-30** su `feature/trades`: guard catalogo di transazione `(1806, 0)` non attendente, lock ordinati e validazione riutilizzabile degli hold monetari e delle carte. Coordinati i servizi esistenti; conservati il conflitto possesso `NOWAIT` F03 e snapshot `REPEATABLE READ`/guard battaglia F07. Nessuna nuova migrazione. Lifecycle, endpoint, regolamento, cleanup F06 e controllo restrittivo dei riferimenti catalogo restano da implementare; la scrittura della scambiabilità resta una dipendenza assunta. [Implementazione e verifiche](docs/BackEnd/scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
+Fase schema F06 del **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Il lifecycle e le quindici rotte F06 restano `Planned`; infrastruttura e validazioni sono descritte nell’aggiornamento sopra. Database applicativo non modificato. [Migrazione, coordinamento e limiti](docs/BackEnd/scambi-mercato.md#migrazione-f06-v18).
 
 Rinumerazione F03 del **2026-11-27**: pacchetti e slot diventano V13/V14; V12 è riservata all’altra PR e non è inclusa in questo branch. Gli undici script allora presenti erano V1–V8, V11 e V13–V14. [Compatibilità, ordine di integrazione e limiti](docs/BackEnd/acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
 

@@ -57,6 +57,9 @@ class AccountRepository {
 
     /** Locks caller and target in a stable order, including accounts already soft-deleted. */
     List<AccountState> lockAccountsForDeletion(int callerId, int targetId) {
+        var locks = new webapp.locking.TransactionLocks(jdbc);
+        locks.catalogUse();
+        locks.users(java.util.List.of(callerId, targetId));
         return jdbc.sql("""
                 SELECT u.id, r.code AS role, u.is_deleted
                 FROM users u JOIN roles r ON r.id = u.id_role

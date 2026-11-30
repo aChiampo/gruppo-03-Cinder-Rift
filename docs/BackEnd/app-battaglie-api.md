@@ -1,5 +1,7 @@
 # API delle battaglie PvE per il FrontEnd
 
+Aggiornamento infrastrutturale del **2026-11-30**: preparazione snapshot con guard catalogo `(1806, 0)` condiviso e lock utenti/mazzo non attendenti; conflitti restituiscono `503 TEMPORARILY_UNAVAILABLE` prima della chiamata al motore. Conservati isolamento `REPEATABLE READ`, guard battaglia F07 e deadline esistenti; le carte prenotate restano giocabili. [Implementazione e prove](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID funzionalità: F07. Ultimo aggiornamento significativo: **2026-11-23**, allineamento dello stato ai sorgenti su richiesta dell'utente; contratto HTTP invariato.
 Stato: endpoint applicativo e chiamata React implementati nei sorgenti correnti. L'API interna del motore deriva dalla PR #36, integrata con `786707a`; include ID carta numerici, snapshot completi e deadline cooperativa, come descritto in [App battaglie](app-battaglie.md#api-interna-del-motore-implementata).
 

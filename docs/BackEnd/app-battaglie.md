@@ -1,5 +1,7 @@
 # Battaglie PvE nel backend applicativo
 
+Aggiornamento infrastrutturale del **2026-11-30**: preparazione snapshot con guard catalogo `(1806, 0)` condiviso e lock utenti/mazzo non attendenti; conflitti restituiscono `503 TEMPORARILY_UNAVAILABLE` prima della chiamata al motore. Conservati isolamento `REPEATABLE READ`, guard battaglia F07 e deadline esistenti; le carte prenotate restano giocabili. [Implementazione e prove](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID funzionalità: F07; dipendenze F01, F05 e F08.
 Specifica: flusso PvE, strategia **L2 + T2**, transazione di snapshot e budget 8/9/10 secondi confermati dall'utente.
 Implementazione applicativa: disponibile nei sorgenti correnti e chiamata da React, con visualizzatore del risultato della sessione. Responsabile: **DA DEFINIRE**.

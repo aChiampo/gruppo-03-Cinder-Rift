@@ -29,14 +29,16 @@
   La validazione delle pescate è condivisa fra POST/PUT e apertura; solo il possesso
   delle carte aumenta. Acquisto implementato con `DebitService` e `ReservationReader`
   condivisi in `webapp.economy`; nessuna nuova migrazione, deduplicazione o cronologia
-  acquisti. Gli hold monetari F06 riservano Scaglie. Assenza completa delle tre tabelle
-  F06 significa zero hold; storage parziale o incoerente blocca la spesa. Ogni futuro
+  acquisti. Gli hold monetari F06 riservano Scaglie. Assenza completa delle quattro tabelle
+  F06 di hold/negoziazione/annuncio significa zero hold; storage parziale o incoerente blocca la spesa. Ogni futuro
   scrittore di hold usa il medesimo lock esclusivo utente. Seed commerciale rinviato.
   Showcase ed effetti speciali sono esclusi; contratto in `docs/BackEnd/acquisto-pacchetti.md`.
   V1–V8 e V11 di `dev` restano inalterate; la cronologia precedente al cleanup
   richiede una conversione separata. Frontend F13 e F06 restano da completare.
-  V18 crea le cinque tabelle F06; servizi, endpoint, regolamento e integrazioni
-  cleanup/catalogo restano da implementare. Migrazioni precedenti inalterate e
+  V18 crea le cinque tabelle F06. Guard catalogo `(1806, 0)`, lock comuni non attendenti
+  e validazioni monetarie/carte sono implementati; coordinati F03/F04/F05/F07/F10,
+  cancellazione F01 e scritture F13. Lifecycle, endpoint, regolamento, cleanup F06
+  e controllo restrittivo dei riferimenti catalogo restano da implementare. Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
   Allineamento ai sorgenti del 2026-11-30; stato e limiti in `docs/README.md`.

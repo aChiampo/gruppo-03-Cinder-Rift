@@ -51,6 +51,11 @@ public class BattleService {
                 BattleResponse response = engine.execute(stageId, payload, budget);
                 budget.remaining();
                 result.setResult(response);
+            } catch (webapp.locking.LockUnavailable unavailable) {
+                var problem = org.springframework.http.ProblemDetail.forStatusAndDetail(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage());
+                problem.setProperty("code", "TEMPORARILY_UNAVAILABLE");
+                problem.setInstance(java.net.URI.create(path));
+                result.setResult(org.springframework.http.ResponseEntity.status(503).body(problem));
             } catch (BattleFailure expected) {
                 result.setResult(expected.response(path));
             } catch (Exception unexpected) {
