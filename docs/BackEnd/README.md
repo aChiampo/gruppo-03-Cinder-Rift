@@ -1,8 +1,10 @@
 # Area BackEnd
 
-Pianificazione F06 del **2026-11-30**, su decisione dell’utente: lock minimi non attendenti, cleanup account con eliminazione degli annunci aperti coinvolti senza ripubblicazione e storico completato conservato. Riservata **V18**, nome previsto `V18__create_f06_trades_schema.sql`; file non creato o applicato. Versioni intermedie lasciate ai branch dei colleghi, da integrare prima di verificare la catena combinata. Messaggi e FrontEnd rinviati. [Contratto corrente](scambi-mercato.md).
+Schema F06 implementato il **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Servizi, endpoint, regolamento e integrazioni cleanup/catalogo restano da implementare; le quindici rotte F06 restano `Planned`. Database applicativo non modificato. [Migrazione, coordinamento e limiti](scambi-mercato.md#migrazione-f06-v18).
 
-Rinumerazione F03 del **2026-11-27**: migrazioni V13/V14; V12 riservata all’altra PR e assente da questo branch. Undici script: V1–V8, V11 e V13–V14. [Compatibilità e ordine di integrazione](acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
+Pianificazione precedente F06 del **2026-11-30**, su decisione dell’utente: lock minimi non attendenti, cleanup account con eliminazione degli annunci aperti coinvolti senza ripubblicazione e storico completato conservato. Riservata **V18**, nome previsto `V18__create_f06_trades_schema.sql`; file non creato o applicato. Versioni intermedie lasciate ai branch dei colleghi, da integrare prima di verificare la catena combinata. Messaggi e FrontEnd rinviati. [Contratto corrente](scambi-mercato.md).
+
+Rinumerazione F03 del **2026-11-27**: migrazioni V13/V14; V12 riservata all’altra PR e assente da questo branch. Undici script allora presenti: V1–V8, V11 e V13–V14. [Compatibilità e ordine di integrazione](acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
 
 Aggiornamento F03/F06 del **2026-11-27**: [acquisto atomico](acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) implementato, con lettore prenotazioni e servizio di addebito condivisi. Gli hold monetari F06 riservano Scaglie. Nessuna nuova migrazione, deduplicazione o cronologia acquisti; scritture e migrazione del mercato, frontend e seed commerciale esclusi. Le note di apertura seguenti descrivono l’intervento precedente.
 

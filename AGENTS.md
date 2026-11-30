@@ -10,7 +10,7 @@
   il risultato PvE è consultabile in memoria, senza storico persistito.
   I contratti correnti sono in `docs/BackEnd/accesso-utenti.md`,
   `docs/BackEnd/gestione-mazzi.md`, `docs/BackEnd/collezione-carte.md`
-  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica undici script: V1–V8, V11 e V13–V14.
+  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica dodici script: V1–V8, V11, V13–V14 e V18.
   V3 contiene lo schema completo carte/arti e V5 il seed definitivo CR01 con artwork
   `STANDARD` e URL delle illustrazioni; gli ID carta sono generati dal database.
   V11 crea le amicizie; il cleanup F13 è nella transazione di cancellazione account.
@@ -35,7 +35,11 @@
   Showcase ed effetti speciali sono esclusi; contratto in `docs/BackEnd/acquisto-pacchetti.md`.
   V1–V8 e V11 di `dev` restano inalterate; la cronologia precedente al cleanup
   richiede una conversione separata. Frontend F13 e F06 restano da completare.
-  Allineamento ai sorgenti del 2026-11-27; stato e limiti in `docs/README.md`.
+  V18 crea le cinque tabelle F06; servizi, endpoint, regolamento e integrazioni
+  cleanup/catalogo restano da implementare. Migrazioni precedenti inalterate e
+  versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
+  del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
+  Allineamento ai sorgenti del 2026-11-30; stato e limiti in `docs/README.md`.
 - Leggi [README](README.md), [linee guida](Linee-Guida-e-Regole.md) e
   [indice della documentazione](docs/README.md) prima di intervenire.
 - Per ogni attività consulta le pagine pertinenti di `docs/Digital/`,

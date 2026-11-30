@@ -95,7 +95,10 @@ class PackPurchaseDatabaseTests {
 
     @AfterEach
     void cleanUp() {
-        if (storage) ReservationTestStorage.remove(jdbc);
+        if (storage) {
+            ReservationTestStorage.remove(jdbc);
+            ReservationTestStorage.install(jdbc);
+        }
         jdbc.sql("DELETE FROM user_mercy WHERE id_pack = :pack").param("pack", packId).update();
         jdbc.sql("DELETE FROM inventory_packs WHERE id_pack = :pack").param("pack", packId).update();
         jdbc.sql("DELETE FROM packs WHERE id = :pack").param("pack", packId).update();

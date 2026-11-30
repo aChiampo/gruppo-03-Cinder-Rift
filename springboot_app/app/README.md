@@ -1,5 +1,7 @@
 # Applicazione backend
 
+Schema F06 implementato il **2026-11-30** su `feature/trades`: V18 crea le cinque tabelle canoniche, con migrazioni precedenti preservate e versioni intermedie non occupate da F06. Servizi, endpoint, regolamento e integrazioni cleanup/catalogo restano da implementare; le quindici rotte F06 restano `Planned`. Database applicativo non modificato. [Migrazione, coordinamento e limiti](../../docs/BackEnd/scambi-mercato.md#migrazione-f06-v18).
+
 Rinumerazione F03 del **2026-11-27**: `V13__create_f03_packs_schema.sql` e `V14__normalize_f03_slot_pull_rates.sql` sostituiscono le precedenti V12/V13. V12 è riservata all’altra PR e non è inclusa in questo branch. Catena corrente di undici script: V1–V8, V11 e V13–V14. [Compatibilità e ordine di integrazione](../../docs/BackEnd/acquisto-pacchetti.md). Le verifiche precedenti, inclusa quella dell’acquisto, descrivono la numerazione precedente.
 
 Verifica della rinumerazione del **2026-11-27**: **19 test mirati superati**, zero fallimenti, errori o casi saltati, con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo isolato, senza volumi applicativi. Comando dalla cartella backend: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=PackMigrationDatabaseTests,RoundConfigurationMigrationDatabaseTests,BattleSeedMigrationDatabaseTests,CardArtworkMigrationDatabaseTests" clean test`, con connessione e chiave JWT di prova e scheduler/Compose disabilitati come descritto sotto. Verificati installazione, sequenza esatta V1–V8/V11/V13–V14, aggiornamenti, conservazione dei dati, rollback ed esecuzione successiva senza migrazioni. Controllati 468 collegamenti relativi della documentazione e assenza di vecchi script nelle risorse compilate. Suite completa, JAR e catena combinata con la V12 dell’altra PR non verificati; database applicativo non modificato.
@@ -112,8 +114,8 @@ Le dipendenze forniscono l'infrastruttura. Rispetto ai sorgenti correnti restano
 
 - Interfacce di cancellazione account e recupero password, invio email e cleanup F13/F06. Registrazione, accesso, profilo, rinnovo e uscita React sono già collegati al [backend F01](../../docs/BackEnd/accesso-utenti.md).
 - Bilanciamento definitivo V2.1 e coordinamento con i futuri scrittori del catalogo: validazione F05 e riuso nel PvE sono già implementati.
-- Scambi atomici e loro migrazione F06; acquisto F03 disponibile con addebito e lettore prenotazioni condivisi, senza nuova migrazione.
-- Migrazioni per le funzionalità successive: V1–V8, V11 e V13–V14 coprono la base implementata, seed, effetti, URL immagini, amicizie e catalogo pacchetti; le altre tabelle del modello v1.1 restano da implementare.
+- Servizi, endpoint e scambi atomici F06; schema V18 disponibile; acquisto F03 disponibile con addebito e lettore prenotazioni condivisi, senza nuova migrazione.
+- Migrazioni per le funzionalità successive: V1–V8, V11, V13–V14 e V18 coprono la base implementata, seed, effetti, URL immagini, amicizie, catalogo pacchetti e schema scambi; le altre tabelle del modello v1.1 restano da implementare.
 - Sfide PvP e storico persistito. Simulazione PvE e snapshot per la singola esecuzione sono già implementati.
 - Configurazione SMTP; database, JWT e servizi Compose richiedono già le impostazioni di avvio descritte sotto.
 
@@ -147,7 +149,7 @@ Le proprietà `app.security.access-token-lifetime` e `app.security.refresh-token
 
 Usare PostgreSQL 18 e configurare la connessione con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. Con Compose, la connessione è configurata a partire dalle variabili `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. L’utente che esegue Flyway deve poter creare oggetti nello schema e inserire righe in `roles` usando il relativo generatore di ID. DDL Hibernate, inizializzazione SQL Spring e baseline automatica di Flyway sono disabilitati. [Specifica v1.1](../../docs/BackEnd/Database/database-schema-v1.1.md) · [Configurazione applicativa](src/main/resources/application.properties).
 
-**Database nuovo.** Creare un database vuoto e avviare normalmente il backend. Flyway applica V1 per creare le cinque tabelle F01 e V2 per inserire i ruoli `USER` e `ADMIN`. V3 crea le tabelle di catalogo, arti, collezione, configurazioni dei round e mazzi; V4 inserisce tipi, rarità, fazioni e configurazioni dei round. V5 importa le 30 carte del set iniziale CR01 e le relative arti; V6 crea l’utente dimostrativo e la sua collezione, come descritto sotto. V11 crea le amicizie; V13/V14 aggiungono pacchetti, possesso, mercy e slot relazionali. Le migrazioni non realizzano tutto il modello v1.1. Con Compose, dalla radice del repository eseguire `docker compose up --build -d spring_app` con un database vuoto. Verificare V1–V8, V11 e V13–V14 in `flyway_schema_history` e lo stato di `GET /actuator/health`. [V1](src/main/resources/db/migration/V1__create_f01_schema.sql) · [V2](src/main/resources/db/migration/V2__seed_f01_roles.sql) · [V3](src/main/resources/db/migration/V3__create_f05_cards_and_decks_schema.sql) · [V4](src/main/resources/db/migration/V4__seed_f05_reference_data.sql).
+**Database nuovo.** Creare un database vuoto e avviare normalmente il backend. Flyway applica V1 per creare le cinque tabelle F01 e V2 per inserire i ruoli `USER` e `ADMIN`. V3 crea le tabelle di catalogo, arti, collezione, configurazioni dei round e mazzi; V4 inserisce tipi, rarità, fazioni e configurazioni dei round. V5 importa le 30 carte del set iniziale CR01 e le relative arti; V6 crea l’utente dimostrativo e la sua collezione, come descritto sotto. V11 crea le amicizie; V13/V14 aggiungono pacchetti, possesso, mercy e slot relazionali. Le migrazioni non realizzano tutto il modello v1.1. Con Compose, dalla radice del repository eseguire `docker compose up --build -d spring_app` con un database vuoto. V18 crea le cinque tabelle F06. Prima del deploy integrare le versioni dei colleghi secondo il [contratto F06](../../docs/BackEnd/scambi-mercato.md#migrazione-f06-v18), senza `outOfOrder` o `repair`. Verificare V1–V8, V11, V13–V14 e V18 in `flyway_schema_history` e lo stato di `GET /actuator/health`. [V1](src/main/resources/db/migration/V1__create_f01_schema.sql) · [V2](src/main/resources/db/migration/V2__seed_f01_roles.sql) · [V3](src/main/resources/db/migration/V3__create_f05_cards_and_decks_schema.sql) · [V4](src/main/resources/db/migration/V4__seed_f05_reference_data.sql).
 
 **Database con la vecchia cronologia.** La revisione del 2026-11-27 riscrive V3/V5/V6/V8 e rimuove V9/V10; il normale avvio non aggiorna uno schema installato con quei file precedenti. Le istruzioni seguenti riguardano soltanto l’adozione di una base F01 compatibile, non la conversione di un vecchio catalogo.
 
@@ -162,7 +164,7 @@ Usare PostgreSQL 18 e configurare la connessione con `SPRING_DATASOURCE_URL`, `S
    flyway -defaultSchema=public -schemas=public -baselineOnMigrate=false -locations=filesystem:src/main/resources/db/migration migrate
    ```
 
-4. Verificare in `flyway_schema_history` la baseline a 1 e l’applicazione di V2–V8 e V11 e V13–V14. Verificare i dati esistenti, gli ID dei ruoli già presenti e la presenza dei due ruoli richiesti, quindi avviare il backend e verificare `GET /actuator/health`.
+4. Verificare in `flyway_schema_history` la baseline a 1 e l’applicazione di V2–V8, V11, V13–V14 e V18. Verificare i dati esistenti, gli ID dei ruoli già presenti e la presenza dei due ruoli richiesti, quindi avviare il backend e verificare `GET /actuator/health`.
 
 ### Set iniziale e utente dimostrativo F01/F05
 
@@ -174,7 +176,29 @@ Aggiornamento del **2026-11-27**, su richiesta dell’utente: V3 definisce lo sc
 
 V6 è una migrazione ordinaria applicata automaticamente: crea questo account dimostrativo in ogni database che applica V6. Un’email o un nickname già occupati fanno fallire la migrazione senza sovrascrivere account esistenti. Un nuovo avvio non duplica i dati grazie alla cronologia Flyway.
 
-I [test correnti delle configurazioni dei round](src/test/java/webapp/deck/RoundConfigurationMigrationDatabaseTests.java) verificano l’installazione V1–V8, V11 e V13–V14 su uno schema vuoto, i valori iniziali e i vincoli positivi delle configurazioni dei round, seguiti da un’esecuzione senza ulteriori migrazioni. Richiedono PostgreSQL e le stesse variabili della suite. Comando mirato `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=RoundConfigurationMigrationDatabaseTests" test`. La verifica dettagliata del CSV e dell’accesso dimostrativo del 2026-11-16 è un’evidenza storica descritta sotto.
+I [test correnti delle configurazioni dei round](src/test/java/webapp/deck/RoundConfigurationMigrationDatabaseTests.java) verificano l’installazione V1–V8, V11, V13–V14 e V18 su uno schema vuoto, i valori iniziali e i vincoli positivi delle configurazioni dei round, seguiti da un’esecuzione senza ulteriori migrazioni. Richiedono PostgreSQL e le stesse variabili della suite. Comando mirato `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=RoundConfigurationMigrationDatabaseTests" test`. La verifica dettagliata del CSV e dell’accesso dimostrativo del 2026-11-16 è un’evidenza storica descritta sotto.
+
+## Verifica dello schema F06 V18 del 2026-11-30
+
+Su `feature/trades`, base `a74d728`, verifica mirata con JDK **21.0.11** e PostgreSQL **18.7** in un container temporaneo senza volumi applicativi: **83 test superati**, nessun fallimento, errore o caso saltato. Il database `f06_migration_tests` è separato da quello applicativo; connessione locale di prova sulla porta `62991`. Flyway applica soltanto la catena locale V1–V8, V11, V13–V14 e V18. Non sono eseguiti reset del database applicativo, `repair` o migrazioni fuori ordine.
+
+Dalla cartella `springboot_app/app/`, con `JAVA_HOME` sul JDK 21, impostare `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` per un database PostgreSQL **dedicato ai test**, con permesso `CREATE`. Impostare una chiave JWT casuale di prova tramite `APP_SECURITY_JWT_SECRET`, `SPRING_DOCKER_COMPOSE_ENABLED=false`, `APP_SECURITY_SESSION_TOKEN_CLEANUP_CRON=-` e `APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_CRON=-`. Il comando mirato eseguito è:
+
+```powershell
+.\mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=TradeMigrationDatabaseTests,ReservationReaderDatabaseTests,PackPurchaseDatabaseTests,RoundConfigurationMigrationDatabaseTests" clean test
+```
+
+Verifica completa successiva sul database nuovo `f06_full_verification`, nello stesso container isolato: **440 test backend superati**, nessun fallimento, errore o caso saltato, e JAR prodotto. Comando eseguito:
+
+```powershell
+.\mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean verify
+```
+
+Il JAR contiene esattamente dodici migrazioni, identiche byte per byte ai sorgenti. La verifica completa comprende i 28 casi F06 e tutte le regressioni backend; non esegue il motore separato, il frontend o il deploy.
+
+I [28 casi PostgreSQL F06](src/test/java/webapp/trade/TradeMigrationDatabaseTests.java) verificano installazione vuota, aggiornamento da V14 con conservazione di dati e checksum precedenti, riavvio senza nuove migrazioni, default e ID generati, nullabilità, dominio degli stati, unicità, FK e coppia carta/arte, riferimento a `inventory.id_user`, chiavi composte, indici e ordine delle colonne. Verificati cascata dei soli hold della trattativa eliminata, blocco della cancellazione prematura dell’annuncio, indipendenza dalla riga volatile della collezione e conservazione integrale dello storico dopo eliminazione di trattativa/annuncio e soft delete utenti. Gli altri **55 casi** coprono configurazioni round, lettore prenotazioni e acquisto F03 usando lo schema reale V18; le fixture ripristinano le tabelle dopo i casi di storage assente o corrotto.
+
+Confrontati nomi e tipi delle 49 colonne SQL con il DBML canonico, verificati i riferimenti documentali locali e l’assenza di modifiche agli undici script precedenti. La catena combinata dei colleghi resta da integrare e verificare prima del deploy. Servizi, endpoint, trasferimenti, concorrenza F06, cleanup account/catalogo, frontend e distribuzione non sono implementati o certificati da queste prove SQL.
 
 ## Verifica dell’apertura F03 del 2026-11-27
 
@@ -252,7 +276,7 @@ Queste migrazioni riscritte richiedono un database nuovo: una vecchia cronologia
 
 Aggiornamento richiesto dall'utente il **2026-11-20**. [V7](src/main/resources/db/migration/V7__create_card_effects_schema.sql) aggiunge `effects` e `card_effects` con FK, parametri JSONB a oggetto e ordine positivo univoco per carta. [V8](src/main/resources/db/migration/V8__seed_initial_card_effects.sql) inizializza tre comportamenti e sette associazioni ai cinque equipaggiamenti CR01, risolvendo i `cards.id` generati per nome esatto ed espansione CR01 e gli ID effetto tramite `effects.code`. Non sono presupposti ID numerici delle carte. Il modello vale anche per le creature; non vengono aggiunte abilità non presenti nel seed originale.
 
-Su un database vuoto Flyway applica V1–V8, V11 e V13–V14. Le descrizioni delle carte restano testo editoriale; il comportamento eseguibile deriva da codice effetto e parametri. Il backend carica le associazioni tramite `card_effects.card_id`, ordinate per `execution_order`, per costruire gli snapshot del [contratto interno del motore](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
+Su un database vuoto Flyway applica V1–V8, V11, V13–V14 e V18. Le descrizioni delle carte restano testo editoriale; il comportamento eseguibile deriva da codice effetto e parametri. Il backend carica le associazioni tramite `card_effects.card_id`, ordinate per `execution_order`, per costruire gli snapshot del [contratto interno del motore](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 
 ### Battaglie applicative PvE F07
 
@@ -319,7 +343,7 @@ docker compose down --volumes
 docker compose up --build --wait
 ```
 
-Verificare V1–V8, V11 e V13–V14 in `flyway_schema_history` e i limiti di `round_configurations`, inclusi energia 6 e potenza 10 per `EQUIPMENT`.
+Verifica storica dei limiti: V1–V8, V11 e V13–V14 in `flyway_schema_history` e i limiti di `round_configurations`, inclusi energia 6 e potenza 10 per `EQUIPMENT`.
 
 ### Cancellazione account F01
 

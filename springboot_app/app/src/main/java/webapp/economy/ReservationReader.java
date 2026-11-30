@@ -27,7 +27,7 @@ public class ReservationReader {
                     to_regclass('original_announces') IS NOT NULL AS announcements
                 """).query((r, n) -> new Storage(r.getBoolean("holds"), r.getBoolean("negotiations"),
                         r.getBoolean("announcements"))).single();
-        // No F06 migration is installed yet. Never cache this across schemas or deployments.
+        // Legacy schemas may have no F06 storage. Never cache this across schemas or deployments.
         if (!schema.holds() && !schema.negotiations() && !schema.announcements()) return 0;
         if (!schema.holds() || !schema.negotiations() || !schema.announcements()) {
             throw new EconomyFailure(503, "TEMPORARILY_UNAVAILABLE", "Marketplace reservation storage is incomplete.");

@@ -17,7 +17,7 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 
-/** Boundary and malformed-storage checks use disposable schemas, without adding an F06 migration. */
+/** Boundary and malformed-storage checks use the real F06 migration in disposable schemas. */
 @SpringBootTest(properties = {"app.security.session-token-cleanup-cron=-", "app.security.password-reset-token-cleanup-cron=-"})
 class ReservationReaderDatabaseTests {
     @Autowired DataSource dataSource;
