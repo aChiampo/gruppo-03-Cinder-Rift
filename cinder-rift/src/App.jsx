@@ -10,6 +10,7 @@ import GameScreen from "./screens/GameScreen.jsx";
 import BattleScreen from "./screens/BattleScreen.jsx";
 import BattleResultScreen from "./screens/BattleResultScreen.jsx";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
+import ShopScreen from "./screens/ShopScreen.jsx";
 import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
 import { useToast } from "./hooks/useToast.js";
 import { useAuth } from "./context/AuthContext.jsx";
@@ -27,6 +28,7 @@ export default function App() {
   const [showLanding, setShowLanding] = useState(true); // true all'avvio: prima si vede la landing
   const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
   const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
+  const [shopBalance, setShopBalance] = useState(null);
   const [message, toast] = useToast();
   const { earned } = useChallenges();
 
@@ -92,11 +94,11 @@ export default function App() {
 
   // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
   const navPage = { campagna: "home", "risultato-battaglia": "home", catalogo: "collezione" }[page] ?? page;
-  const known = ["home", "collezione", "catalogo", "deck", "gioca", "campagna", "risultato-battaglia", "profilo", "impostazioni"];
+  const known = ["home", "collezione", "catalogo", "deck", "gioca", "campagna", "risultato-battaglia", "profilo", "impostazioni", "negozio"];
 
   return (
     <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
-      <Header page={navPage} setPage={(p) => go(p)} credits={(user.credits ?? 0) + earned.credits} />
+      <Header page={navPage} setPage={(p) => go(p)} credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)} />
       {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
       {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} />}
       {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
@@ -123,6 +125,7 @@ export default function App() {
       )}
       {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
       {(page === "profilo" || page === "impostazioni") && <ProfileScreen key={page} settings={page === "impostazioni"} />}
+      {page === "negozio" && <ShopScreen onBalance={setShopBalance} />}
       {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
       <Toast message={message} />
     </div>

@@ -31,7 +31,7 @@ export default function LoginScreen({ mode = 'login', onMode }) {
 
   return (
     <div className="login">
-      <img className="login-logo" src="/img/logo-horizontal.png" alt="Cinder-Rift — The Cobalt Addiction" />
+      <img className="login-logo" src="/img/logo-cinder-rift-bianco.png" alt="Cinder-Rift — The Cobalt Addiction" />
 
       <div className="login-wrap">
         <div className="login-card">

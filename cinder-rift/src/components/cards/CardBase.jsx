@@ -29,7 +29,7 @@ export default function CardBase({
         aria-label={card?.name || 'Carta'}
       >
         <div className="card-base__image-wrap">
-          <img src={card?.image || '/img/logo-horizontal.png'} alt={card?.name || 'Carta'} />
+          <img src={card?.image || '/img/logo-cinder-rift-bianco.png'} alt={card?.name || 'Carta'} />
           {card?.energy !== undefined && <span className="card-base__energy">{card.energy}</span>}
         </div>
 

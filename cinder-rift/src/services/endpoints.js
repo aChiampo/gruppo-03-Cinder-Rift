@@ -10,4 +10,9 @@ export const ENDPOINTS = {
   profile: '/users/me',
   cards: '/cards',
   collection: '/users/me/collections',
+  packs: '/packs',
+  packInventory: '/users/me/inventory',
+  ownedPacks: '/users/me/inventory/packs',
+  packPurchases: '/users/me/pack-purchases',
+  packOpenings: '/users/me/pack-openings',
 }
