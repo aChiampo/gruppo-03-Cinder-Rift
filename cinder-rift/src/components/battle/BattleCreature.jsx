@@ -22,7 +22,7 @@ export default function BattleCreature({ creature, defeated, enemy = false }) {
   const card = illustration?.name === name ? illustration.card : null
   return <div className={`battle-creature ${enemy ? 'battle-creature--enemy' : ''}`}>
     <figure className={`battle-card ${defeated ? 'battle-card--defeated' : ''}`}>
-      <CardArt card={card ?? { artworks: [] }} />
+      <CardArt card={{ art: { src: card?.artworks?.find((art) => art.imageUrl)?.imageUrl ?? null } }} />
       <figcaption>{name ?? 'Creatura non riportata'}</figcaption>
       {defeated && <span className="battle-card__defeated"><Skull size={16} /> Eliminata</span>}
     </figure>

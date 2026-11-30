@@ -25,7 +25,7 @@ function Participant({ name, score, hp, enemy, avatar }) {
 export default function BattleResultScreen({ result, go }) {
   if (!result) return <main className="page-stack"><section className="panel request-state">
     <ScrollText size={36} /><h1>Nessun risultato disponibile</h1><p>Il risultato resta disponibile durante questa sessione. Avvia una battaglia per consultarne il resoconto.</p>
-    <button className="btn-outline" onClick={() => go('gioca')}>VAI ALLA CAMPAGNA</button>
+    <button className="btn-outline" onClick={() => go('campagna')}>VAI ALLA CAMPAGNA</button>
   </section></main>
   return <BattleReport result={result} go={go} />
 }
@@ -134,6 +134,6 @@ function BattleReport({ result, go }) {
       </footer>
     </section>
     <details className="battle-raw"><summary><ScrollText size={19} /> Resoconto completo <span>{result.battleLog.length} voci</span></summary><ol className="battle-log">{result.battleLog.map((line, index) => <li key={index}>{line}</li>)}</ol></details>
-    <div className="battle-page__footer"><p>Il risultato resta disponibile durante questa sessione. I valori non riportati sono indicati con —.</p><button className="battle-button" onClick={() => go('gioca')}><RotateCcw size={16} /> Nuova battaglia</button></div>
+    <div className="battle-page__footer"><p>Il risultato resta disponibile durante questa sessione. I valori non riportati sono indicati con —.</p><button className="battle-button" onClick={() => go('campagna')}><RotateCcw size={16} /> Nuova battaglia</button></div>
   </main>
 }

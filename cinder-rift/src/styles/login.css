@@ -1,4 +1,4 @@
-.login { position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; padding: 32px 20px; background: linear-gradient(#15192555, #151925cc), url('/img/login-bg.jpg') center / cover no-repeat, var(--bg); }
+.login { position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; padding: 32px 20px; background: linear-gradient(#15192555, #151925cc), url('/img/schermata_login.png') center / cover no-repeat, var(--bg); }
 .login-logo { width: min(520px, 80vw); height: auto; filter: drop-shadow(0 0 22px #165DD9aa); }
 
 /* Card con angoli tagliati */

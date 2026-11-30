@@ -7,7 +7,7 @@ export default function LastMatch({ match: m, onDetails }) {
       <div className="match">
         <div className="player">
           <img className="avatar lg cyan" src={m.me.avatar} alt="" />
-          <div><strong>{m.me.name}</strong><span className="win">{m.result}</span></div>
+          <div><strong>{m.me.name}</strong><span className={`win ${m.result === "SCONFITTA" ? "lose" : ""}`}>{m.result}</span></div>
         </div>
         <div className="score"><b>VS</b><em>{m.score}</em><small>({m.rounds} round)</small></div>
         <div className="player right">

@@ -1,42 +1,111 @@
-import { useEffect, useState } from 'react'
-import Header from './components/layout/Header.jsx'
-import LoginScreen from './screens/LoginScreen.jsx'
-import HomeScreen from './screens/HomeScreen.jsx'
-import CollectionScreen from './screens/CollectionScreen.jsx'
-import DeckScreen from './screens/DeckScreen.jsx'
-import BattleScreen from './screens/BattleScreen.jsx'
-import BattleResultScreen from './screens/BattleResultScreen.jsx'
-import ShopScreen from './screens/ShopScreen.jsx'
-import ProfileScreen from './screens/ProfileScreen.jsx'
-import { useAuth } from './context/AuthContext.jsx'
-import RequestState from './components/ui/RequestState.jsx'
+import { useEffect, useState } from "react";
+import Header from "./components/layout/Header.jsx";
+import Toast from "./components/ui/Toast.jsx";
+import RequestState from "./components/ui/RequestState.jsx";
+import LoginScreen from "./screens/LoginScreen.jsx";
+import HomeScreen from "./screens/HomeScreen.jsx";
+import CollectionScreen from "./screens/CollectionScreen.jsx";
+import DeckScreen from "./screens/DeckScreen.jsx";
+import GameScreen from "./screens/GameScreen.jsx";
+import BattleScreen from "./screens/BattleScreen.jsx";
+import BattleResultScreen from "./screens/BattleResultScreen.jsx";
+import ProfileScreen from "./screens/ProfileScreen.jsx";
+import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
+import { useToast } from "./hooks/useToast.js";
+import { useAuth } from "./context/AuthContext.jsx";
+import { useChallenges } from "./hooks/useChallenges.js";
+import { processDue } from "./services/challengeStore.js";
 
-const pages = new Set(['home', 'catalogo', 'collezione', 'deck', 'gioca', 'risultato-battaglia', 'negozio', 'profilo', 'impostazioni'])
-const currentPage = () => { const page = window.location.hash.slice(1).split('?')[0]; return pages.has(page) ? page : 'home' }
+const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
+
 export default function App() {
-  const { user, checking, sessionError, restore } = useAuth()
-  const [page, setPage] = useState(currentPage)
-  const [authMode, setAuthMode] = useState('login')
-  const [battle, setBattle] = useState(null)
-  const go = (next) => { if (pages.has(next)) { window.location.hash = next; setPage(next); window.scrollTo(0, 0) } }
+  const { user, checking, sessionError, restore } = useAuth(); // user null = non autenticato
+  const [page, setPage] = useState("home");
+  const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
+  const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
+  const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
+  const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
+  const [message, toast] = useToast();
+  const { earned } = useChallenges();
+
+  // Navigazione con parametri opzionali: go('gioca', { open: 3 })
+  const go = (target, params = null) => {
+    setPageParams(params);
+    setPage(target);
+    window.scrollTo(0, 0);
+  };
+
+  // Gli avversari rispondono alle sfide inviate (anche mentre sei in un'altra pagina)
   useEffect(() => {
-    const change = () => setPage(currentPage())
-    window.addEventListener('hashchange', change)
-    return () => window.removeEventListener('hashchange', change)
-  }, [])
-  useEffect(() => { if (!user) setBattle(null) }, [user?.id])
-  useEffect(() => { document.title = `${page.charAt(0).toUpperCase() + page.slice(1)} — Cinder-Rift` }, [page])
-  if (checking) return <div className="session-check" role="status">Verifica sessione…</div>
-  if (!user) return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />
-  return <div className="app">
-    <Header page={page === 'risultato-battaglia' ? 'gioca' : page} setPage={go} />
-    {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
-    {page === 'home' && <HomeScreen go={go} battle={battle} />}
-    {(page === 'catalogo' || page === 'collezione') && <CollectionScreen key={page} go={go} catalog={page === 'catalogo'} />}
-    {page === 'deck' && <DeckScreen go={go} />}
-    {page === 'gioca' && <BattleScreen result={battle} onResult={(result) => { setBattle(result); go('risultato-battaglia') }} go={go} />}
-    {page === 'risultato-battaglia' && <BattleResultScreen result={battle} go={go} />}
-    {page === 'negozio' && <ShopScreen go={go} />}
-    {(page === 'profilo' || page === 'impostazioni') && <ProfileScreen key={page} settings={page === 'impostazioni'} />}
-  </div>
+    if (!user) return;
+    const t = setInterval(() => {
+      processDue().forEach((e) =>
+        toast(
+          e.type === "accepted"
+            ? `${e.name} ha accettato la sfida: ${OUTCOME_TXT[e.outcome]}! Vedi lo Storico.`
+            : `${e.name} ha rifiutato la tua sfida.`,
+        ),
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, [user, toast]);
+
+  // Dopo il logout (o a sessione scaduta) al prossimo accesso si riparte dalla Home
+  useEffect(() => {
+    if (!user) {
+      setPage("home");
+      setPageParams(null);
+      setBattle(null);
+      setAuthMode("login"); // dopo un logout si torna all'accesso, non alla registrazione
+    }
+  }, [user]);
+
+  // Ricaricamento della pagina: la sessione si ripristina col cookie di rinnovo (POST /api/auth/session-renewals)
+  if (checking)
+    return (
+      <div className="session-check" role="status">
+        Verifica sessione…
+      </div>
+    );
+
+  // La prima schermata è il login: dopo l'accesso (user valorizzato) si vede la Home
+  if (!user) return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />;
+
+  // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
+  const navPage = { campagna: "home", "risultato-battaglia": "home", catalogo: "collezione" }[page] ?? page;
+  const known = ["home", "collezione", "catalogo", "deck", "gioca", "campagna", "risultato-battaglia", "profilo", "impostazioni"];
+
+  return (
+    <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
+      <Header page={navPage} setPage={(p) => go(p)} credits={(user.credits ?? 0) + earned.credits} />
+      {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
+      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} />}
+      {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
+      {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
+      {page === "gioca" && (
+        <GameScreen
+          key={JSON.stringify(pageParams)}
+          user={user}
+          activeDeckId={activeDeck}
+          initial={pageParams}
+          go={go}
+          toast={toast}
+        />
+      )}
+      {page === "campagna" && (
+        <BattleScreen
+          result={battle}
+          onResult={(result) => {
+            setBattle(result);
+            go("risultato-battaglia");
+          }}
+          go={go}
+        />
+      )}
+      {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
+      {(page === "profilo" || page === "impostazioni") && <ProfileScreen key={page} settings={page === "impostazioni"} />}
+      {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
+      <Toast message={message} />
+    </div>
+  );
 }

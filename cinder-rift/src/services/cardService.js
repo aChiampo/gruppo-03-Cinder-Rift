@@ -1,11 +1,14 @@
 import { apiFetch, ApiError } from './api.js'
 import { ENDPOINTS } from './endpoints.js'
-import { defaultFilters, PAGE_SIZE } from '../models/cards.js'
+import { PAGE_SIZE } from '../models/cards.js'
+
+// Parametri di filtro accettati dal backend (GET /cards e GET /users/me/collections)
+const FILTER_KEYS = ['name', 'type', 'faction', 'rarity', 'expansion', 'energyMin', 'energyMax', 'attackMin', 'attackMax', 'defenseMin', 'defenseMax', 'powerMin', 'powerMax']
 
 /** Translate the UI's one-based page to F04 query parameters. Empty bounds stay unfiltered. */
-export function buildCollectionParams({ filters = defaultFilters, sort = 'name', direction = 'asc', page = 1, pageSize = PAGE_SIZE } = {}) {
+export function buildCollectionParams({ filters = {}, sort = 'name', direction = 'asc', page = 1, pageSize = PAGE_SIZE } = {}) {
   const params = { sort, direction, page: page - 1, size: pageSize }
-  for (const key of Object.keys(defaultFilters)) {
+  for (const key of FILTER_KEYS) {
     const value = typeof filters[key] === 'string' ? filters[key].trim() : filters[key]
     if (value !== '' && value !== undefined && value !== null) params[key] = value
   }

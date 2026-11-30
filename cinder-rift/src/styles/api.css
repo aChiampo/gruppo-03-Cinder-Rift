@@ -1,0 +1,34 @@
+/* Stati e pagine usati dalle schermate collegate al backend (richieste, form, profilo, campagna).
+   Solo stili neutri nella palette del progetto: nessun override del tema. */
+.page-stack { display: flex; flex-direction: column; gap: 22px; }
+.page-heading h1 { display: flex; align-items: center; gap: 10px; font-size: 30px; letter-spacing: 1px; }
+.page-heading h1 svg { color: var(--cyan); }
+.page-heading p, .hint { color: var(--muted); line-height: 1.5; margin: 8px 0 18px; }
+
+.request-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 26px 14px; color: var(--muted); min-height: 125px; }
+.request-state svg { color: var(--cyan); }
+.request-state h1, .request-state h3 { color: var(--text); font-size: 19px; }
+.request-state p { max-width: 48ch; line-height: 1.5; }
+.request-state small { font-size: 13px; }
+.request-state ul { text-align: left; }
+.request-state.error { color: #ff8a96; }
+.request-state.error svg { color: #ff6b7a; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0; }
+.form-grid label { display: flex; flex-direction: column; gap: 7px; font-weight: 600; }
+.form-grid input, .form-grid select { min-height: 46px; min-width: 0; width: 100%; color: var(--text); border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #151925; font: inherit; }
+.form-grid input:focus, .form-grid select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 12px #44C3F44d; }
+.form-grid small { color: var(--muted); font-weight: 400; line-height: 1.4; }
+.form-grid button { justify-content: center; }
+.form-grid > button:last-child { grid-column: 1 / -1; justify-self: start; }
+.success-message { padding: 14px 0; color: var(--cyan); }
+
+.profile-page { width: min(760px, 100%); margin: 20px auto; }
+.profile-page .btn-ghost { margin-top: 8px; }
+.battle-latest { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.battle-latest h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.battle-latest h2 svg { color: var(--cyan); }
+
+@media (max-width: 760px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
