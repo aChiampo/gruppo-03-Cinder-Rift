@@ -8,6 +8,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,7 +18,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import static webapp.trade.TradeViews.*;
 
-/** F06 reads, announcement creation and publisher cancellation. */
+/** Canonical F06 reads and transactional announcement/negotiation mutations. */
 @RestController
 @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 @Tag(name = "Trades", description = "F06 announcements, negotiations, history and availability")
@@ -25,9 +26,11 @@ import static webapp.trade.TradeViews.*;
 public class TradeController extends TradeExceptionHandler {
     private final TradeReadService reads;
     private final AnnouncementService announcements;
-    public TradeController(TradeReadService reads, AnnouncementService announcements) {
+    private final NegotiationService negotiations;
+    public TradeController(TradeReadService reads, AnnouncementService announcements, NegotiationService negotiations) {
         this.reads = reads;
         this.announcements = announcements;
+        this.negotiations = negotiations;
     }
     @PostMapping("/api/announcements")
     ResponseEntity<TradeActionResult> create(@AuthenticationPrincipal UserProfile user, @RequestBody JsonNode body,
@@ -42,6 +45,32 @@ public class TradeController extends TradeExceptionHandler {
         new TradeQuery(query);
         if (body != null && body.length > 0) throw CreateAnnouncementRequest.invalid();
         return announcements.cancel(user.id(), TradeQuery.path(announceId));
+    }
+    @PostMapping("/api/announcements/{announceId}/negotiations")
+    ResponseEntity<TradeActionResult> start(@AuthenticationPrincipal UserProfile user, @PathVariable String announceId,
+            @RequestBody JsonNode body, @RequestParam MultiValueMap<String, String> query) {
+        new TradeQuery(query);
+        var result = negotiations.start(user.id(), TradeQuery.path(announceId), body);
+        String location = result.trade() == null ? "/api/negotiations/" + result.negotiation().id() : "/api/trades/" + result.trade().id();
+        return ResponseEntity.created(URI.create(location)).body(result);
+    }
+    @PutMapping("/api/negotiations/{negotiationId}/offers/current")
+    TradeActionResult replace(@AuthenticationPrincipal UserProfile user, @PathVariable String negotiationId,
+            @RequestBody JsonNode body, @RequestParam MultiValueMap<String, String> query) {
+        new TradeQuery(query);
+        return negotiations.replace(user.id(), TradeQuery.path(negotiationId), body);
+    }
+    @PostMapping("/api/negotiations/{negotiationId}/acceptances")
+    TradeActionResult accept(@AuthenticationPrincipal UserProfile user, @PathVariable String negotiationId,
+            @RequestBody JsonNode body, @RequestParam MultiValueMap<String, String> query) {
+        new TradeQuery(query);
+        return negotiations.accept(user.id(), TradeQuery.path(negotiationId), body);
+    }
+    @PostMapping("/api/negotiations/{negotiationId}/rejections")
+    TradeActionResult reject(@AuthenticationPrincipal UserProfile user, @PathVariable String negotiationId,
+            @RequestBody JsonNode body, @RequestParam MultiValueMap<String, String> query) {
+        new TradeQuery(query);
+        return negotiations.reject(user.id(), TradeQuery.path(negotiationId), body);
     }
     @GetMapping("/api/announcements")
     Page<AnnouncementView> announcements(@AuthenticationPrincipal UserProfile user, @RequestParam MultiValueMap<String, String> query) {

@@ -347,10 +347,11 @@ class TradeReadDatabaseTests {
     }
 
     @Test
-    void creationRequiresJsonAndUnimplementedOrPrivateAvailabilityRoutesStayAbsent() throws Exception {
+    void writesRequireJsonAndPrivateAvailabilityRouteStaysAbsent() throws Exception {
         problem(mvc.perform(post("/api/announcements").header("Authorization", a.bearer())
                 .contentType(MediaType.APPLICATION_JSON).content("{")), 400, "INVALID_REQUEST");
-        mvc.perform(put("/api/negotiations/1/offers/current").header("Authorization", a.bearer())).andExpect(status().isNotFound());
+        problem(mvc.perform(put("/api/negotiations/1/offers/current").header("Authorization", a.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{")), 400, "INVALID_REQUEST");
         mvc.perform(get("/api/users/" + b.id + "/trade-availability").header("Authorization", a.bearer())).andExpect(status().isNotFound());
     }
 

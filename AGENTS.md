@@ -42,7 +42,10 @@
   Creazione pubblica/privata e annullamento del pubblicatore sono implementati,
   con hold atomici e protezione restrittiva del catalogo anche per carte solo richieste.
   Verifica di questa fase limitata al parsing sintattico Java; nessun test eseguito.
-  Quattro mutazioni, regolamento e cleanup account F06 restano da implementare. Migrazioni precedenti inalterate e
+  Le quattro mutazioni di negoziazione e il regolamento dedicato sono implementati,
+  con entrambe le uscite validate prima degli accrediti, hold altrui preservati e chiusura atomica.
+  Verifica limitata al parsing sintattico dei otto file Java coinvolti, senza test o compilazione completa.
+  Cleanup account F06 resta da implementare. Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
   Allineamento ai sorgenti del 2026-11-30; stato e limiti in `docs/README.md`.

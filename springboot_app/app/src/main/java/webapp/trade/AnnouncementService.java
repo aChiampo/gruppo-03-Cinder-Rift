@@ -89,7 +89,7 @@ public class AnnouncementService {
                     RETURNING id
                     """).param("announcement", id).param("publisher", publisher).param("responder", request.recipientId())
                     .param("negotiable", request.isNegotiable()).params(offers(request)).query(Integer.class).single();
-            reservePublisher(negotiationId, publisher, request.publisherOffer(), now, expires);
+            reserveSide(negotiationId, publisher, 1, request.publisherOffer(), now, expires);
             jdbc.sql("UPDATE current_negotiations SET p_acceptance = true WHERE id = :id").param("id", negotiationId).update();
             // Check the committed invariant only after both the holds and acceptance exist.
             reservations.validate(publisher, now);
@@ -143,7 +143,7 @@ public class AnnouncementService {
                 announcement.originalResponderOffer(), null), null, null);
     }
 
-    private void validateCatalog(Offer offer) {
+    void validateCatalog(Offer offer) {
         for (var card : offer.cards()) {
             if (!jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM cards c JOIN cards_arts ca ON ca.id_card = c.id
@@ -154,19 +154,20 @@ public class AnnouncementService {
         }
     }
 
-    private void reservePublisher(int negotiation, int publisher, Offer offer, OffsetDateTime now, OffsetDateTime expires) {
+    void reserveSide(int negotiation, int publisher, long version, Offer offer, OffsetDateTime now, OffsetDateTime expires) {
         long amount = Long.parseLong(offer.scaglie());
         if (amount > 0) jdbc.sql("""
                 INSERT INTO trade_token_reservations (negotiation_id, id_user, offer_version, token_amount, created_at, expires_at)
-                VALUES (:negotiation, :user, 1, :amount, :created, :expires)
+                VALUES (:negotiation, :user, :version, :amount, :created, :expires)
                 """).param("negotiation", negotiation).param("user", publisher).param("amount", amount)
-                .param("created", now).param("expires", expires).update();
+                .param("version", version).param("created", now).param("expires", expires).update();
         for (var card : offer.cards()) jdbc.sql("""
                 INSERT INTO trade_card_reservations (negotiation_id, id_user, id_card, id_card_art,
                     offer_version, quantity, created_at, expires_at)
-                VALUES (:negotiation, :user, :card, :art, 1, :quantity, :created, :expires)
+                VALUES (:negotiation, :user, :card, :art, :version, :quantity, :created, :expires)
                 """).param("negotiation", negotiation).param("user", publisher).param("card", card.cardId())
-                .param("art", card.cardArtId()).param("quantity", card.quantity()).param("created", now).param("expires", expires).update();
+                .param("art", card.cardArtId()).param("quantity", card.quantity()).param("version", version)
+                .param("created", now).param("expires", expires).update();
     }
 
     private Map<String, Object> offers(CreateAnnouncementRequest request) {
@@ -176,13 +177,13 @@ public class AnnouncementService {
                 "rTokens", Long.parseLong(request.responderOffer().scaglie()));
     }
 
-    private static Map<CardArtworkKey, Integer> cards(Offer offer) {
+    static Map<CardArtworkKey, Integer> cards(Offer offer) {
         var result = new LinkedHashMap<CardArtworkKey, Integer>();
         for (var card : offer.cards()) result.put(new CardArtworkKey(card.cardId(), card.cardArtId()), card.quantity());
         return result;
     }
 
-    private void requireActive(int user, boolean principal) {
+    void requireActive(int user, boolean principal) {
         if (!jdbc.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = :id AND NOT is_deleted)")
                 .param("id", user).query(Boolean.class).single()) {
             throw new TradeFailure(principal ? 401 : 404, principal ? "UNAUTHORIZED" : "USER_NOT_FOUND", "The account is unavailable.");
@@ -199,7 +200,7 @@ public class AnnouncementService {
         throw new TradeFailure(403, "FORBIDDEN", "Only the publisher can cancel the announcement.");
     }
 
-    private State state(int id) {
+    State state(int id) {
         return jdbc.sql("""
                 SELECT a.*, n.id AS negotiation_id, n.responder_id FROM original_announces a
                 LEFT JOIN current_negotiations n ON n.announce_id = a.id WHERE a.id = :id
@@ -213,5 +214,5 @@ public class AnnouncementService {
     }
 
     private static TradeFailure missing() { return new TradeFailure(404, "ANNOUNCEMENT_NOT_FOUND", "The announcement was not found."); }
-    private record State(AnnouncementView announcement, Integer responder) { }
+    record State(AnnouncementView announcement, Integer responder) { }
 }

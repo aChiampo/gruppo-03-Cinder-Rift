@@ -22,7 +22,7 @@ record CreateAnnouncementRequest(boolean isPrivate, boolean isNegotiable, Intege
                 offer(required(body, "publisherOffer")), offer(required(body, "responderOffer")));
     }
 
-    private static Offer offer(JsonNode node) {
+    static Offer offer(JsonNode node) {
         object(node, "cards", "scaglie");
         JsonNode cards = required(node, "cards"), scaglie = required(node, "scaglie");
         if (!cards.isArray() || !scaglie.isString()) throw invalid();
@@ -43,13 +43,13 @@ record CreateAnnouncementRequest(boolean isPrivate, boolean isNegotiable, Intege
         return new Offer(java.util.List.copyOf(result), amount);
     }
 
-    private static void object(JsonNode node, String... allowed) {
+    static void object(JsonNode node, String... allowed) {
         if (node == null || !node.isObject()) throw invalid();
         Set<String> names = Set.of(allowed);
         for (String name : node.propertyNames()) if (!names.contains(name)) throw invalid();
     }
 
-    private static JsonNode required(JsonNode node, String name) {
+    static JsonNode required(JsonNode node, String name) {
         JsonNode value = node.get(name);
         if (value == null || value.isNull()) throw validation();
         return value;
