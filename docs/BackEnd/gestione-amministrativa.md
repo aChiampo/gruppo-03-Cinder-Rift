@@ -8,7 +8,7 @@ ID: F10 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: API CRUD dei cataloghi carte e pacchetti disponibili; altre funzioni di backoffice non implementate.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo il **2026-11-30**, implementata l’estensione restrittiva F06 ai riferimenti aperti del catalogo, con sola verifica sintattica Java; nessun test eseguito in questa attività. Il **2026-11-26** per visibilità e riconciliazione del CRUD pacchetti F03, su richiesta dell’utente; acquisto, apertura e seed dei pacchetti esclusi; aggiunte configurazione artwork e validazione dei quattro tipi. La revisione del **2026-11-18** riguarda la propagazione delle decisioni dell'utente sui confini dei permessi F13 e sul futuro cleanup F01/F06. I permessi amministrativi di cancellazione account F01 risalgono al 2026-11-13; la protezione del namespace amministrativo al 2026-11-12. L'allineamento a inventario, mercy e regolamento Versione 2.1 risale al 2026-11-09. Verifica CRUD pacchetti/artwork del **2026-11-24**: 244 test backend e JAR superati su PostgreSQL 18.7 isolato; [ambito e limiti](acquisto-pacchetti.md#Tipi%20e%20probabilit%C3%A0%20degli%20artwork). Altre funzioni di backoffice da verificare.
+Ultimo aggiornamento significativo il **2026-11-30**: il contratto F10 è allineato al backend consolidato. `./mvnw test` ha superato **633 test** senza fallimenti, errori o casi saltati su PostgreSQL 18.7 isolato, applicando le 14 migrazioni correnti; la classe d'integrazione carte ha inoltre superato 13 test mirati. Il **2026-11-26** sono state confermate visibilità e riconciliazione del CRUD pacchetti F03; il **2026-11-24** 244 test e il JAR avevano verificato il CRUD pacchetti/artwork su PostgreSQL 18.7 isolato, con [ambito e limiti](acquisto-pacchetti.md#Tipi%20e%20probabilit%C3%A0%20degli%20artwork). Le decisioni su permessi, dati e regolamento sono documentate nelle sezioni pertinenti. Altre funzioni di backoffice restano da verificare.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#dettaglio-struttura-delle-carte).
 
 Aggiornamento del **2026-11-21**: importate le API CRUD del catalogo da `feature/api-collezione-catalogo`; 8 test API superati il 2026-11-21 su JDK 21.0.11/PostgreSQL 18.6 isolato; JAR prodotto. Le prove non verificano il browser o le nuove immagini Compose.
@@ -19,8 +19,8 @@ Aggiornamento del **2026-11-21**: importate le API CRUD del catalogo da `feature
 - In [F13](amicizie.md#attori-autorizzazioni-e-precondizioni), `ADMIN` gestisce soltanto le proprie richieste e amicizie, con gli stessi permessi di `USER`; nessuna rotta di eliminazione amministrativa delle relazioni altrui è prevista. Il potere distinto di cancellare account F01 resta invariato. La [pulizia F13/F06 al soft delete](accesso-utenti.md#integrazione-prevista-con-f13-e-f06) è un requisito futuro del servizio account, non un privilegio diretto sulle amicizie: non è implementata dalla presente revisione.
 - Backoffice per il catalogo delle carte e dei pacchetti.
 - Prezzo e configurazione del singolo pacchetto sono gestibili dal backoffice; ogni offerta contiene una sola unità, secondo il contratto canonico F03.
-- L’accesso al namespace amministrativo è riservato ad `ADMIN`; `USER` non può accedervi. La matrice dei permessi per le singole operazioni di backoffice resta **DA DEFINIRE**. [Ruoli F01](accesso-utenti.md#attori-autorizzazioni-e-precondizioni).
-- Il namespace `/api/admin/**` richiede il ruolo `ADMIN` per tutti i metodi HTTP. La regola di sicurezza è stata corretta il **2026-11-12**, su richiesta dell’utente di verificare le restrizioni amministrative in `SecurityConfiguration.java`. Sono disponibili le scritture carte F04/F10 e, dal 2026-11-24, il CRUD pacchetti F03; la matrice delle altre operazioni resta **DA DEFINIRE**.
+- Le operazioni F10 descritte in questa pagina sono riservate ad `ADMIN`; `USER` non può accedere a `/api/admin/**`. I permessi per eventuali altre operazioni di backoffice restano **DA DEFINIRE**. [Ruoli F01](accesso-utenti.md#attori-autorizzazioni-e-precondizioni).
+- Il namespace `/api/admin/**` richiede il ruolo `ADMIN` per tutti i metodi HTTP. La regola di sicurezza è stata corretta il **2026-11-12**, su richiesta dell’utente di verificare le restrizioni amministrative in `SecurityConfiguration.java`. Sono disponibili le scritture carte F04/F10 e il CRUD pacchetti F03.
 
 I pacchetti richiedono la FK diretta `id_artwork_pull_rates` e restituiscono la configurazione in sola lettura; valori, campi e gestione delle configurazioni sono nel [contratto F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork). Non è introdotto un CRUD HTTP delle probabilità.
 
@@ -48,11 +48,15 @@ Le rotte richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono 
 | `PUT /api/admin/cards/{cardId}` | Sostituisce la definizione e le varianti di una carta attiva non utilizzata | `200` con dettaglio F04 |
 | `DELETE /api/admin/cards/{cardId}` | Cancella logicamente una carta attiva non utilizzata | `204` |
 
+La lettura delle carte riusa `GET /api/cards` e `GET /api/cards/{cardId}` del contratto [F04](collezione-carte.md): ricerca e dettaglio espongono soltanto carte attive. Non esiste un endpoint GET amministrativo duplicato. Le operazioni di scrittura delle carte sono riservate ad `ADMIN`.
+
 La riscrittura del **2026-11-27** non modifica il payload amministrativo. `cards.code`, `transfer_and_discard` e `duration` non erano campi del contratto; `flavor_text` resta persistito ma non è gestibile tramite queste rotte.
 
 POST e PUT ricevono `name`, `description`, `typeId`, `energyCost`, `power`, `rarityId`, `attack`, `defense`, `factionId`, `expansionId` e `artworks`. `name` è obbligatorio e non vuoto; `artworks` è obbligatorio e può essere vuoto. Ogni variante contiene `artCode` obbligatorio, con uno dei soli valori esatti `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, e `imageUrl` facoltativo. Il backend e il `CHECK` SQL rifiutano gli altri codici; una carta ha al massimo una variante per tipo. Showcase ed effetti speciali sovrapposti sono esclusi. Gli ID di riferimento facoltativi devono essere positivi e riferirsi a voci esistenti non cancellate. Il payload non modifica gli effetti delle carte.
 
-Parametri non validi, riferimenti sconosciuti e codici arte duplicati producono `400`; carta assente o cancellata produce `404` su PUT/DELETE; URL immagine duplicati e carte già presenti in collezioni o mazzi producono `409`. Riferimenti nelle offerte originali o correnti di annunci/trattative aperti non scaduti producono `409 CATALOG_IN_USE_BY_TRADE`, anche se soltanto richiesti e senza hold. PUT/DELETE acquisiscono il lock della carta nella transazione. La conversione delle copie e la pulizia dei futuri scambi non sono implementate da queste rotte. Le risposte di dettaglio seguono [F04](collezione-carte.md#risposta-catalogo).
+Parametri non validi, riferimenti sconosciuti e codici arte duplicati producono `400`; carta assente o cancellata produce `404` su PUT/DELETE; URL immagine duplicati e carte già presenti in collezioni o mazzi producono `409`. PUT e soft-delete sono quindi rifiutati per carte in uso; il rifiuto non modifica definizione, varianti o riferimenti. Riferimenti nelle offerte originali o correnti di annunci/trattative aperti non scaduti producono `409 CATALOG_IN_USE_BY_TRADE`, anche se soltanto richiesti e senza hold. PUT/DELETE acquisiscono il lock della carta nella transazione. Una carta cancellata logicamente non è ripristinabile tramite API. La conversione delle copie e la pulizia dei futuri scambi non sono implementate da queste rotte. Le risposte di dettaglio seguono [F04](collezione-carte.md#risposta-catalogo).
+
+Per i pacchetti, la lettura riusa `GET /api/packs` e `GET /api/packs/{packId}` del contratto [F03](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api): `ADMIN` vede tutti i pacchetti, inclusi quelli non acquistabili; `USER` vede soltanto quelli acquistabili. Non esistono GET amministrative duplicate. PUT conserva le quantità possedute e resetta i progressi mercy eliminando le righe relative; DELETE rimborsa ogni quantità al prezzo corrente in `cobalt_shards` e rimuove i riferimenti nella stessa transazione. Payload, transazione ed errori sono definiti nel contratto F03.
 
 ## Riferimenti alla proposta di regolamento
 
@@ -69,6 +73,13 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 - Eventuali altre funzioni amministrative.
 - Compatibilità e versionamento delle modifiche con mazzi, partite e flussi futuri, in coordinamento con F03, F05, F06 e F07.
 - Altri endpoint amministrativi e compatibilità dei futuri acquisti/aperture con la riconciliazione del CRUD F03; modifica e rimozione con possesso o mercy sono ora consentite secondo il contratto canonico.
+
+## Fuori dal perimetro F10
+
+- Interfaccia UI di amministrazione.
+- Gestione amministrativa di utenti o ruoli; le operazioni account F01 restano nel rispettivo contratto e non ampliano F10.
+- Accrediti manuali di risorse o saldi.
+- CRUD HTTP delle probabilità artwork o delle distribuzioni: il catalogo pacchetti referenzia configurazioni esistenti in sola lettura.
 
 ## Collegamenti
 
