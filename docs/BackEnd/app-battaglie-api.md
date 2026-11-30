@@ -2,7 +2,7 @@
 
 Aggiornamento infrastrutturale del **2026-11-30**: preparazione snapshot con guard catalogo `(1806, 0)` condiviso e lock utenti/mazzo non attendenti; conflitti restituiscono `503 TEMPORARILY_UNAVAILABLE` prima della chiamata al motore. Conservati isolamento `REPEATABLE READ`, guard battaglia F07 e deadline esistenti; le carte prenotate restano giocabili. [Implementazione e prove](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
 
-ID funzionalità: F07. Ultimo aggiornamento significativo: **2026-11-23**, allineamento dello stato ai sorgenti su richiesta dell'utente; contratto HTTP invariato.
+ID funzionalità: F07. Ultimo aggiornamento significativo: **2026-11-30**, aggiunta della proprietà `shardsAwarded` alla risposta delle battaglie PvE completate.
 Stato: endpoint applicativo e chiamata React implementati nei sorgenti correnti. L'API interna del motore deriva dalla PR #36, integrata con `786707a`; include ID carta numerici, snapshot completi e deadline cooperativa, come descritto in [App battaglie](app-battaglie.md#api-interna-del-motore-implementata).
 
 Questo file è il riferimento canonico di endpoint, header e payload pubblici usati dal FrontEnd. [App battaglie](app-battaglie.md) contiene il comportamento server, il contratto interno del motore e le decisioni infrastrutturali. Il [client React](../FrontEnd/sfide-simulazione.md) applica la specifica; l'integrazione browser non è verificata in questa revisione.
@@ -64,6 +64,7 @@ Nella revisione interna consultata esistono `stage_01` e `stage_03`; il secondo 
 | `outcome` | stringa enumerata | `VICTORY`, `DEFEAT` o `DRAW`, dal punto di vista dello sfidante. |
 | `winner` | stringa | Nome di visualizzazione del vincitore; `"NONE"` in caso di pareggio. |
 | `battleLog` | array di stringhe | Resoconto testuale completo del combattimento, nell'ordine ricevuto e senza messaggi tutorial. |
+| `shardsAwarded` | intero | Scaglie accreditate all'utente nella stessa transazione che persiste il risultato: 35 per `VICTORY`, 10 per `DEFEAT` o `DRAW`. |
 
 Tutti i campi elencati sono presenti nella risposta pubblica positiva. Il backend popola i metadati del partecipante prima della chiamata interna. Non aggiungere al client un account utente fittizio: l'ID di esempio non è una credenziale o una fixture garantita.
 
@@ -82,6 +83,7 @@ Esempio illustrativo, con **log abbreviato** per mostrare la forma; la risposta 
   "enemyName": "Recluta Cultista",
   "outcome": "VICTORY",
   "winner": "Player42",
+  "shardsAwarded": 35,
   "battleLog": [
     "RISULTATO FINALE: Player42 3 - 1 Recluta Cultista",
     "VINCITORE PARTITA: Player42"
@@ -91,7 +93,7 @@ Esempio illustrativo, con **log abbreviato** per mostrare la forma; la risposta 
 
 Per una sconfitta `outcome` è `DEFEAT` e `winner` contiene il nome dell'avversario. Per un pareggio `outcome` è `DRAW` e `winner` è esattamente `"NONE"`. Non dedurre l'esito dal nome o dal testo del log: nomi uguali non identificano il vincitore.
 
-Il campo `tutorialHints` è **assente**, non restituito come array vuoto o null. Anche i messaggi tutorial anteposti dal motore sono rimossi dal log dal backend; il frontend non deve filtrarli. Il titolo dello stage resta un metadato invariato. Le altre stringhe conservano ordine, spazi e ritorni a capo. Non sono presenti `battleResult`, round annidati, `battleId`, premi o avanzamento della campagna.
+Il campo `tutorialHints` è **assente**, non restituito come array vuoto o null. Anche i messaggi tutorial anteposti dal motore sono rimossi dal log dal backend; il frontend non deve filtrarli. Il titolo dello stage resta un metadato invariato. Le altre stringhe conservano ordine, spazi e ritorni a capo. `shardsAwarded` è aggiunto in modo retrocompatibile rispetto ai campi preesistenti. Non sono presenti `battleResult`, round annidati, `battleId` o avanzamento della campagna.
 
 ## Codici HTTP e payload di errore
 
@@ -182,4 +184,4 @@ Il budget approvato è cumulativo: deadline motore a **8 secondi**, obiettivo di
 - [F07 — Sfide e simulazione](sfide-simulazione.md) · [Riepilogo API](GUIDA-API-FRONTEND.md) · [Indice BackEnd](README.md).
 - [F01 — Autenticazione](accesso-utenti.md) · [F05 — Mazzi](gestione-mazzi.md) · [Interfaccia F07](../FrontEnd/sfide-simulazione.md).
 
-Questo documento definisce il contratto HTTP implementato. Per strategia di lock ed evidenze di verifica consultare [App battaglie](app-battaglie.md). Persistenza PvE, ricompense, progressione della campagna e scoperta degli stage restano **DA DEFINIRE**.
+Questo documento definisce esclusivamente il contratto HTTP PvE. Il contratto applicativo PvP Ranked/Sfide Amichevoli, la persistenza V12 e il confine di sicurezza tra applicazione e motore sono descritti in [F07 — Sfide e simulazione](sfide-simulazione.md); lo storico PvE/PvP in [F08](storico-partite.md). Per strategia di lock ed evidenze PvE consultare [App battaglie](app-battaglie.md). Progressione della campagna e scoperta degli stage restano **DA DEFINIRE**.

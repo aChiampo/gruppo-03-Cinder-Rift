@@ -3,19 +3,19 @@
 ## Contesto e fonti
 
 - I backend F01 (autenticazione e profili), F04 (catalogo e collezione),
-  F05 (mazzi), F07 (orchestrazione PvE), F13 (amicizie) e le scritture catalogo F10 sono implementati
+  F05 (mazzi), F07 (PvE/PvP e premi), F08 (storico), F13 (amicizie) e le scritture catalogo F10 sono implementati
   in `springboot_app/app/` con Java 21,
   Spring Boot 4.1.2, Spring Security e JWT locali; Compose prevede PostgreSQL 18.
   Il frontend React in `cinder-rift/` usa F01, F04, F05 e F07 reali;
-  il risultato PvE è consultabile in memoria, senza storico persistito.
+  il risultato PvE è consultabile in memoria nel client; il backend persiste lo storico e i premi.
   I contratti correnti sono in `docs/BackEnd/accesso-utenti.md`,
   `docs/BackEnd/gestione-mazzi.md`, `docs/BackEnd/collezione-carte.md`
-  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica dodici script: V1–V8, V11, V13–V14 e V18.
+  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica quattordici script: V1–V8, V11–V15 e V18.
   V3 contiene lo schema completo carte/arti e V5 il seed definitivo CR01 con artwork
   `STANDARD` e URL delle illustrazioni; gli ID carta sono generati dal database.
   V11 crea le amicizie; il cleanup F13 è nella transazione di cancellazione account.
-  V12 è riservata all'altra PR e non è inclusa in questo branch; integrare e verificare
-  la catena combinata prima del deploy. Le vecchie V12/V13 F03 richiedono una conversione separata.
+  V12 PvP/storico e V15 premi sono integrate con V18 F06; verificare la compatibilità
+  della cronologia esistente prima del deploy. Le vecchie V12/V13 F03 richiedono una conversione separata.
   V13 crea le strutture F03, inizializza `artwork_pull_rates` (81/10/7,5/1,5)
   con FK diretta da `packs` e vincola i quattro tipi di artwork.
   V14 normalizza gli slot in `pack_slots`, `slot_pull_type` e `type_pull_rate`,

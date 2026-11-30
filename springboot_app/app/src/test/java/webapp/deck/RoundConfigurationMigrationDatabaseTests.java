@@ -57,7 +57,13 @@ class RoundConfigurationMigrationDatabaseTests {
 
     @Test
     void freshInstallationLoadsApprovedLimitsAndEnforcesConstraints() {
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(14);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM flyway_schema_history
+                WHERE version = '15' AND success
+                """).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT to_regclass('battle_rewards') IS NOT NULL")
+                .query(Boolean.class).single()).isTrue();
         assertApprovedLimits();
         assertThatThrownBy(() -> jdbc.sql(
                 "UPDATE round_configurations SET max_card_energy = 0 WHERE round_name = 'ROUND1'").update())

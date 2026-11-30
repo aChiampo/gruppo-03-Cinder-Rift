@@ -103,6 +103,12 @@ class AccountRepository {
                 .param("id", userId).update();
     }
 
+    /** Removes reward ledger entries because account deletion is a soft delete. */
+    void deleteBattleRewards(int userId) {
+        jdbc.sql("DELETE FROM battle_rewards WHERE user_id = :userId")
+                .param("userId", userId).update();
+    }
+
     /** Removes every recovery secret for an account being deleted. */
     void deletePasswordResetTokens(int userId) {
         jdbc.sql("DELETE FROM password_reset_tokens WHERE id_user = :userId")

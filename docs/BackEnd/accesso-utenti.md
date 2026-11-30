@@ -4,7 +4,7 @@ Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione accoun
 
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
 Implementazione: backend disponibile nel branch `feature/f01-accesso-utenti`; integrazione FrontEnd da avviare. Responsabile: DA DEFINIRE.
-Ultimo aggiornamento significativo: **2026-11-30**, implementato il confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti e rollback senza retry se l’insieme cambia. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 è integrato dal 2026-11-30. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
+Ultimo aggiornamento significativo: **2026-11-30**, implementato il confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti e rollback senza retry se l’insieme cambia. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 e del ledger premi F07/F08 è integrato dal 2026-11-30. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-autenticazione-e-autorizzazione).
 
 ## Riepilogo API
@@ -315,14 +315,14 @@ Gli errori MVC usano `application/problem+json` con i campi standard `type`, `ti
 
 ## Cancellazione account
 
-Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-11-22** il servizio elimina anche tutte le amicizie del destinatario nella stessa transazione. Il cleanup degli scambi F06 è integrato dal 2026-11-30: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
+Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-11-22** il servizio elimina anche tutte le amicizie e le righe `battle_rewards` del destinatario nella stessa transazione. Il cleanup degli scambi F06 è integrato dal 2026-11-30: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
 
 `DELETE /api/auth/users/{userId}` non ha body e richiede `Authorization: Bearer <accessToken>`, cookie `__Host-cinder-csrf` e header `X-XSRF-TOKEN`. L’ID deve essere un intero positivo nel dominio Java `int`.
 
 - `USER` può cancellare soltanto il proprio account. Un altro ID restituisce `403` prima della ricerca del destinatario, anche se inesistente.
 - `ADMIN` può cancellare qualsiasi account, inclusi altri amministratori o account con ruolo non ammesso all’accesso. Un ID inesistente restituisce `404`; ripetere la cancellazione di un destinatario già cancellato restituisce `204`.
-- Il servizio scopre le controparti degli scambi aperti, blocca tutti gli utenti necessari in ordine crescente di ID dopo il guard catalogo e ricontrolla ruolo e stato del chiamante. Revoca le sessioni, elimina token di recupero e amicizie, rilascia hold ed elimina trattative e annunci aperti coinvolti, poi imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
-- Le righe utente, inventario, collezione e mazzi sono conservate; non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
+- Il servizio scopre le controparti degli scambi aperti, blocca tutti gli utenti necessari in ordine crescente di ID dopo il guard catalogo e ricontrolla ruolo e stato del chiamante. Revoca le sessioni, elimina token di recupero, amicizie e premi del destinatario, rilascia hold ed elimina trattative e annunci aperti coinvolti, poi imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
+- Le righe utente, inventario, collezione, mazzi e storico battaglie sono conservate; il ledger `battle_rewards` del destinatario viene eliminato esplicitamente perché `is_deleted` non attiva le FK. Non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
 - Il successo restituisce `204` senza body. Se il destinatario è il chiamante, scade anche `__Host-cinder-refresh`; il client elimina il JWT in memoria e torna all’accesso. Cancellare un altro account non cambia il cookie del chiamante.
 - ID malformato o non positivo: `400`; Bearer assente o non valido, con CSRF valido: `401`; CSRF mancante/non valido o permesso insufficiente: `403`. Il filtro CSRF precede l’autorizzazione e può quindi restituire `403` anche senza Bearer. Contesa dei lock o insieme dei partecipanti cambiato: `503 TEMPORARILY_UNAVAILABLE`, con rollback e senza retry.
 
@@ -330,7 +330,7 @@ Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-
 
 ### Integrazione prevista con F13 e F06
 
-Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il cleanup amicizie F13 e il **2026-11-30** per il cleanup F06 atomico.
+Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il cleanup amicizie F13 e il **2026-11-30** per il cleanup F06 atomico e il ledger premi F07/F08.
 
 - La cancellazione logica deve eliminare tutte le richieste `pending` e le amicizie `accepted` che coinvolgono il destinatario, da entrambi i lati della coppia, secondo [F13](amicizie.md#cancellazione-degli-account-e-notifiche). Impostare `is_deleted` non attiva le cascate delle FK.
 - Decisione dell’utente del **2026-11-30**: al soft delete si eliminano tutti gli annunci aperti coinvolti, pubblici e privati, anche quelli altrui cui il destinatario partecipa come rispondente. Si rilasciano gli hold di entrambi e si rimuovono le trattative prima degli annunci. Nessuna ripubblicazione al cleanup account: la scelta sostituisce il precedente rifiuto/ripubblicazione del 2026-11-18. Storico completato e trasferimenti conclusi restano conservati senza scadenza o job di cancellazione. [Contratto F06](scambi-mercato.md#amicizie-e-cancellazione-degli-account).

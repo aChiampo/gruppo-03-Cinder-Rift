@@ -63,9 +63,9 @@ class TradeMigrationDatabaseTests {
     void installsFromEmptySchemaWithoutOccupyingIntermediateVersionsAndValidatesOnRestart() {
         var flyway = target("latest");
         assertThat(flyway.getConfiguration().isOutOfOrder()).isFalse();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(14);
         assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
-                .query(String.class).list()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "13", "14", "18");
+                .query(String.class).list()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "12", "13", "14", "15", "18");
         for (String table : new String[]{"original_announces", "current_negotiations", "trades_completed",
                 "trade_token_reservations", "trade_card_reservations"}) {
             assertThat(jdbc.sql("SELECT count(*) FROM " + table).query(Long.class).single()).isZero();
@@ -75,8 +75,8 @@ class TradeMigrationDatabaseTests {
     }
 
     @Test
-    void upgradesV14WithoutChangingExistingPlayersCatalogCollectionOrMigrationChecksums() {
-        target("14").migrate();
+    void upgradesV15WithoutChangingExistingPlayersCatalogCollectionOrMigrationChecksums() {
+        target("15").migrate();
         jdbc.sql("UPDATE inventory SET cobalt_shards = 125, scraps = 7").update();
         String before = existingData();
         var checksums = jdbc.sql("SELECT version || ':' || checksum FROM flyway_schema_history ORDER BY installed_rank")

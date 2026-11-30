@@ -166,6 +166,7 @@ class AuthenticationService {
         accounts.deletePasswordResetTokens(userId);
         accounts.deleteFriendships(userId);
         accounts.deleteOpenTrades(caller.id(), userId, locked);
+        accounts.deleteBattleRewards(userId);
         accounts.markDeleted(userId);
     }
 

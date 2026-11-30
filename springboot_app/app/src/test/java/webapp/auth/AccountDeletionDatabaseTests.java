@@ -270,6 +270,11 @@ class AccountDeletionDatabaseTests {
     @Test
     void failureAfterRevocationsAndRecoveryCleanupRollsBackAllChanges() throws Exception {
         seedRecoveryToken(player.user().id());
+        int battleId = seedBattle(player.user().id());
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'PVE', 'COBALT_SHARDS', 35)
+                """).param("battle", battleId).param("user", player.user().id()).update();
         jdbc.sql("""
                 INSERT INTO friendships (user_a_id, user_b_id, requested_by, status)
                 VALUES (:a, :b, :a, 'pending')
@@ -281,8 +286,39 @@ class AccountDeletionDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM friendships").query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM password_reset_tokens WHERE id_user = :id")
                 .param("id", player.user().id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :id")
+                .param("id", player.user().id()).query(Integer.class).single()).isEqualTo(1);
         mvc.perform(get("/api/auth/user/me").header(HttpHeaders.AUTHORIZATION, bearer(player)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void softDeletionRemovesOnlyTheTargetUsersRewardLedgerRows() {
+        int playerBattle = seedBattle(player.user().id());
+        int adminBattle = seedBattle(admin.user().id());
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'PVE', 'COBALT_SHARDS', 35)
+                """).param("battle", playerBattle).param("user", player.user().id()).update();
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'RANKED_PVP', 'COBALT_SHARDS', 10)
+                """).param("battle", adminBattle).param("user", admin.user().id()).update();
+
+        authentication.deleteAccount(admin.user(), player.user().id());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :user")
+                .param("user", player.user().id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :user")
+                .param("user", admin.user().id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_history").query(Integer.class).single()).isEqualTo(2);
+    }
+
+    private int seedBattle(int userId) {
+        return jdbc.sql("""
+                INSERT INTO battle_history (mode, player_a_id, outcome, deck_a_snapshot)
+                VALUES ('PVE', :user, 'VICTORY', '{}'::jsonb) RETURNING id
+                """).param("user", userId).query(Integer.class).single();
     }
 
     @Test
