@@ -3,14 +3,14 @@
 ID: F01 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: accesso, registrazione, rinnovo, uscita e aggiornamento profilo integrati con Spring; cancellazione account e recupero password UI da realizzare. Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-23**, verifica richiesta dall'utente e allineamento ai sorgenti React. I requisiti F13/F06 alla cancellazione account risalgono al 2026-11-18; cleanup e relative verifiche restano da eseguire.
+Ultimo aggiornamento significativo: **2026-11-30**, allineamento al cleanup backend F01/F13/F06 implementato e verificato; interfaccia di cancellazione e relative verifiche frontend ancora da realizzare. La verifica React del 2026-11-23 resta storica.
 
 ## Obiettivo e decisioni note
 
 - Interfacce di registrazione e accesso con email e password.
 - Integrazione con il servizio JWT nell'app Spring Boot e con i ruoli `ADMIN` e `USER`.
 - Integrare la cancellazione account secondo il [contratto F01](../BackEnd/accesso-utenti.md#cancellazione-account), con i permessi di `USER` e `ADMIN` definiti dal server. Al completamento della cancellazione del proprio account, scartare il JWT e tornare alla schermata di accesso. Interfaccia di conferma e messaggi sono da definire.
-- La futura pulizia di richieste, amicizie e scambi aperti, con conservazione degli scambi completati, segue l'[integrazione prevista F01/F13/F06](../BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06). Non è ancora compresa nel backend F01 corrente: il client non deve presentare la risposta attuale come prova di questa integrazione. Testi di conferma e rappresentazione dello storico con account eliminato restano da concordare con F06.
+- La pulizia di richieste, amicizie e scambi aperti, con conservazione degli scambi completati, è integrata nel backend dal **2026-11-30** secondo il [contratto F01/F13/F06](../BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06). Il futuro client deve gestire anche `503 TEMPORARILY_UNAVAILABLE`, senza retry automatici; [copertura backend e limiti](../report/2026-11-30-cleanup-account-scambi.md). Testi di conferma e rappresentazione dello storico con account eliminato restano da concordare con F06.
 - L’interfaccia integra CSRF, rinnovo e uscita secondo il [contratto F01](../BackEnd/accesso-utenti.md#contratto-tecnico-condiviso) e il [comportamento del client](../BackEnd/accesso-utenti.md#comportamento-del-client). Le chiamate usano i percorsi correnti `/api/auth`; il profilo è aggiornato tramite F01.
 - Il client conserva il JWT di accesso in memoria e include i cookie nelle richieste di autenticazione; il segreto di rinnovo e il cookie CSRF sono HttpOnly. Il token CSRF leggibile si ottiene dal bootstrap previsto nel contratto. Dopo un rinnovo riuscito sostituisce il JWT in memoria; serializza rinnovo e uscita e scarta il JWT all’uscita o dopo un rinnovo rifiutato con `401`.
 - Usare l’origine frontend configurata nel backend, lo stesso nome host in sviluppo e HTTPS nello stesso sito in distribuzione, secondo i requisiti CORS e cookie del contratto. Non è previsto un accesso tramite provider OAuth2 esterno.

@@ -28,12 +28,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -108,9 +106,7 @@ class AccountDeletionDatabaseTests {
                         });
             }
         };
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__create_f01_schema.sql"),
-                new ClassPathResource("db/migration/V2__seed_f01_roles.sql"),
-                new ClassPathResource("db/migration/V11__create_friendships.sql")).execute(isolated);
+        org.flywaydb.core.Flyway.configure().dataSource(isolated).defaultSchema(schema).schemas(schema).load().migrate();
         jdbc = JdbcClient.create(isolated);
         accounts = spy(new AccountRepository(jdbc));
         context = new AnnotationConfigWebApplicationContext();

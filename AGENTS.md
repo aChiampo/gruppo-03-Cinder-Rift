@@ -45,9 +45,16 @@
   Le quattro mutazioni di negoziazione e il regolamento dedicato sono implementati,
   con entrambe le uscite validate prima degli accrediti, hold altrui preservati e chiusura atomica.
   Verifica limitata al parsing sintattico dei otto file Java coinvolti, senza test o compilazione completa.
-  Cleanup account F06 resta da implementare. Migrazioni precedenti inalterate e
+  Cleanup account F06 integrato nella transazione F01/F13, con scoperta delle controparti,
+  lock ordinati, rollback senza retry su insieme cambiato e conservazione di storico/trasferimenti.
+  Prove e limiti attuali in `docs/report/2026-11-30-cleanup-account-scambi.md`.
+  Le precedenti note di sola verifica sintattica descrivono le rispettive fasi storiche.
+  Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
+  V12 è disponibile nel riferimento locale `dev`; V15 rewards e V15 seed collidono.
+  Verificate separatamente le combinazioni compatibili con V12, V15 rewards o V15 seed/V16;
+  nessuna V17 disponibile nei riferimenti locali esaminati.
   Allineamento ai sorgenti del 2026-11-30; stato e limiti in `docs/README.md`.
 - Leggi [README](README.md), [linee guida](Linee-Guida-e-Regole.md) e
   [indice della documentazione](docs/README.md) prima di intervenire.
