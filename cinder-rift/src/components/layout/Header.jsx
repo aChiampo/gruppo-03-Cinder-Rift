@@ -9,7 +9,7 @@ export default function Header({ page, setPage, credits }) {
   return (
     <header className="header">
       <button className="brand" onClick={() => setPage('home')} aria-label="Cinder-Rift home">
-        <img src="/img/logo-horizontal.png" alt="Cinder-Rift — The Cobalt Addiction" />
+        <img src="/img/logo-cinder-rift-bianco.png" alt="Cinder-Rift — The Cobalt Addiction" />
       </button>
 
       <nav className="nav">
