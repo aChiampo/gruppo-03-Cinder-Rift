@@ -6,6 +6,7 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import webapp.locking.TransactionLocks;
+import webapp.trade.TradeCatalogProtection;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -15,11 +16,14 @@ public class CardManagementService {
     private final TransactionLocks locks;
     private final CardManagementRepository management;
     private final CardCatalogRepository catalog;
+    private final TradeCatalogProtection trades;
 
-    public CardManagementService(CardManagementRepository management, CardCatalogRepository catalog, TransactionLocks locks) {
+    public CardManagementService(CardManagementRepository management, CardCatalogRepository catalog, TransactionLocks locks,
+            TradeCatalogProtection trades) {
         this.management = management;
         this.locks = locks;
         this.catalog = catalog;
+        this.trades = trades;
     }
 
     @Transactional
@@ -33,6 +37,8 @@ public class CardManagementService {
     @Transactional
     public CardCatalogItem replace(int cardId, CardWriteRequest request) {
         locks.catalogChange();
+        trades.requireUnused(cardId);
+        trades.releaseExpiredArtworkHolds(cardId);
         management.lockActiveCard(cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Card not found"));
         ensureNotInUse(cardId);
@@ -44,6 +50,7 @@ public class CardManagementService {
     @Transactional
     public void delete(int cardId) {
         locks.catalogChange();
+        trades.requireUnused(cardId);
         management.lockActiveCard(cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Card not found"));
         ensureNotInUse(cardId);

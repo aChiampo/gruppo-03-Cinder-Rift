@@ -39,8 +39,10 @@
   e validazioni monetarie/carte sono implementati; coordinati F03/F04/F05/F07/F10,
   cancellazione F01 e scritture F13. Le nove GET F06 sono implementate con DTO canonici,
   visibilità, disponibilità validate e snapshot read-only REPEATABLE READ; nessun seed di scambi.
-  Lifecycle, sei mutazioni, regolamento, cleanup F06
-  e controllo restrittivo dei riferimenti catalogo restano da implementare. Migrazioni precedenti inalterate e
+  Creazione pubblica/privata e annullamento del pubblicatore sono implementati,
+  con hold atomici e protezione restrittiva del catalogo anche per carte solo richieste.
+  Verifica di questa fase limitata al parsing sintattico Java; nessun test eseguito.
+  Quattro mutazioni, regolamento e cleanup account F06 restano da implementare. Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
   Allineamento ai sorgenti del 2026-11-30; stato e limiti in `docs/README.md`.

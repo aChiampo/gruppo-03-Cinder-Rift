@@ -18,6 +18,7 @@ public final class TradeViews {
             boolean publisherAccepted, boolean responderAccepted) { }
     public record CompletedTradeView(int id, int announcementId, int publisherId, int responderId,
             boolean isPrivate, Instant completedAt, Offer publisherOffer, Offer responderOffer) { }
+    public record TradeActionResult(AnnouncementView announcement, NegotiationView negotiation, CompletedTradeView trade) { }
     public record TradeAvailabilityView(String cobaltShards, String reservedCobaltShards,
             String availableCobaltShards, Instant asOf) { }
     public record TradableCardView(int cardId, int cardArtId, String artCode, String imageUrl,

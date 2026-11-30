@@ -3,7 +3,7 @@
 ID: F06 · Perimetro: confermato; specifica sintetica.
 Implementazione: non iniziata; attività rinviata su richiesta dell’utente del **2026-11-30**. Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-30**, contratto HTTP e liste F06 definiti su delega; carte prenotate giocabili e retry/recovery esclusi, senza implementazione. Cleanup account aggiornato con eliminazione degli annunci aperti coinvolti senza ripubblicazione e conservazione dello storico completato; sostituisce la precedente ripubblicazione prevista il **2026-11-18**. La rimozione dell’amicizia conserva gli scambi esistenti. La durata di due giorni è confermata dal 2026-11-09. Verifiche applicative: non eseguite.
+Ultimo aggiornamento significativo: **2026-11-30**, contratto HTTP e liste F06 definiti su delega; carte prenotate giocabili e retry/recovery esclusi, senza implementazione frontend. Creazione annunci e annullamento del pubblicatore ora disponibili nel backend, verificati solo sintatticamente. Cleanup account aggiornato con eliminazione degli annunci aperti coinvolti senza ripubblicazione e conservazione dello storico completato; sostituisce la precedente ripubblicazione prevista il **2026-11-18**. La rimozione dell’amicizia conserva gli scambi esistenti. La durata di due giorni è confermata dal 2026-11-09. Verifiche applicative: non eseguite.
 
 ## Obiettivo e decisioni note
 
@@ -15,7 +15,7 @@ Ultimo aggiornamento significativo: **2026-11-30**, contratto HTTP e liste F06 d
 
 ## Integrazione del contratto definito
 
-Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico HTTP](../BackEnd/scambi-mercato.md#endpoint-necessari). Dal **2026-11-30** le nove GET sono disponibili nel backend; le sei mutazioni restano pianificate. Il frontend resta rinviato e non viene introdotta una modalità simulata. Il futuro client conserva come stringhe le versioni e gli importi F06 e usa i codici Problem Details descritti dal contratto per gli errori.
+Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico HTTP](../BackEnd/scambi-mercato.md#endpoint-necessari). Dal **2026-11-30** le nove GET sono disponibili nel backend; creazione annunci e annullamento del pubblicatore sono disponibili, le altre quattro mutazioni restano pianificate. Queste scritture sono state controllate soltanto sintatticamente, senza prove applicative. Il frontend resta rinviato e non viene introdotta una modalità simulata. Il futuro client conserva come stringhe le versioni e gli importi F06 e usa i codici Problem Details descritti dal contratto per gli errori.
 
 Gli elenchi consumano la pagina server e i filtri ammessi; il client non scarica tutti i dati per ricostruire paginazione o disponibilità. Consenso e modifica usano la versione corrente ricevuta. Un hold F06 non disabilita l’uso della carta nei mazzi o nel gioco.
 
