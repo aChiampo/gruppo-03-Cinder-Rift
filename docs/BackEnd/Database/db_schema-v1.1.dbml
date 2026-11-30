@@ -77,9 +77,6 @@ Table ROUND_CONFIGURATIONS {
 Table CARDS {
   id int [pk, not null, increment]
   name varchar
-  code varchar [unique]
-  transfer_and_discard varchar
-  duration varchar
   flavor_text varchar
   description varchar
   id_type int
@@ -201,33 +198,87 @@ Table INVENTORY {
   rift_cores int [not null, default: 0]
   scraps int [not null, default: 0]
 
-  Note: 'cobalt_shards stores Scaglie earned in the game world; rift_cores stores purchasable premium Nuclei Rift; scraps stores Rotami recoverable from duplicates. These are distinct required integer balances with default zero. Non-negative balances and integer bounds are validated by the backend. Legacy token offer, reservation and reward fields do not identify which resource they represent; that mapping is DA DEFINIRE. No cached reserved balance or movement registry is modeled. All resource writers follow the common locking protocol documented in database-schema-v1.1.md.'
+  Note: 'cobalt_shards stores Scaglie earned in the game world; rift_cores stores purchasable premium Nuclei Rift; scraps stores Rotami recoverable from duplicates. These are distinct required integer balances with default zero. Non-negative balances and integer bounds are validated by the backend. Monetary token offer and reservation fields represent cobalt_shards (Scaglie), confirmed on 2026-11-27. Generic reward fields still require a resource mapping. No cached reserved balance or movement registry is modeled. All resource writers follow the common locking protocol documented in database-schema-v1.1.md.'
+}
+
+Table ARTWORK_PULL_RATES {
+  id int [pk, not null, increment]
+  standard decimal(7,4) [not null, default: 81.0000]
+  extended_art decimal(7,4) [not null, default: 10.0000]
+  full_art decimal(7,4) [not null, default: 7.5000]
+  alternate_art decimal(7,4) [not null, default: 1.5000]
+
+  checks {
+    `standard BETWEEN 0 AND 100 AND extended_art BETWEEN 0 AND 100 AND full_art BETWEEN 0 AND 100 AND alternate_art BETWEEN 0 AND 100` [name: 'artwork_pull_rates_range_check']
+    `standard + extended_art + full_art + alternate_art = 100` [name: 'artwork_pull_rates_total_check']
+  }
+
+  Note: 'Approved on 2026-11-24: percentages per artwork roll, total 100. One configuration is seeded by V13. Packs reference one configuration directly; several packs may reuse it. No junction table, Showcase category or special-effects layer. Independent artwork rolls per slot and Standard fallback for missing variants are approved; backend opening is implemented with atomic batches and last-slot mercy.'
 }
 
 Table PACKS {
   id int [pk, not null, increment]
+  id_artwork_pull_rates int [not null]
   pack_name varchar [not null]
-  pack_description varchar [not null]
+  pack_description jsonb [not null, note: 'Required object: pack_description string, card_number integer, granted_number integer, granted_rarity string, best_pull_rarity string, example_pull object keyed by card1...cardN. Each card requires id (int32), name (string or null), faction/rarity/type/expansion (object or null; required id: int32 or null, code: string or null, name: string or null), energyCost/attack/defense/power (int32 or null), artworks (non-null array; each object requires cardArtId: int32, artCode: string, imageUrl: string or null). No additional card/reference/artwork properties. Complete JSON Schema: F03, Schema JSON completo di una carta. Application validation; no nested foreign keys.']
+  pack_price int [not null, note: 'Price for one pack; no SQL default. Payment uses cobalt_shards; seed amounts remain DA DEFINIRE.']
+  is_acquirable boolean [not null, default: false, note: 'Eligibility for new acquisitions and USER catalog visibility; ADMIN sees all packs. Existing ownership is preserved when disabled. Purchase is not implemented.']
   pack_image_url varchar
   allowed_factions jsonb [not null]
   allowed_types jsonb [not null]
   allowed_expansions jsonb [not null]
   allowed_rarities jsonb [not null]
+  mercy_rarity int [note: 'Nullable FK to RARITIES.id; shared pack configuration created directly by V13. Mercy requires both threshold and rarity. Natural equal-or-higher pulls reset the counter; at expiry without one, replace the last slot with exactly this rarity, preserving filters and Standard artwork fallback.']
   mercy_threshold int [note: 'NULL disables mercy for this pack. A positive value is the initial countdown copied by the backend into USER_MERCY.mercy_counter; it is not a SQL default on the user row.']
-  slot_pulls jsonb [not null]
 
   checks {
     `mercy_threshold IS NULL OR mercy_threshold > 0` [name: 'packs_mercy_threshold_check']
   }
 
-  Note: 'Each shop offer contains exactly one unit of one pack; no multi-pack bundles. Source: user decision on 2026-11-04. price storage and the offer-to-pack mapping are DA DEFINIRE. Filters use FACTIONS.code, CARD_TYPES.code, EXPANSIONS.code and RARITIES.code. Slot probabilities may include common, rare, epic and legendary outcomes. JSON contracts are DA DEFINIRE.'
+  Note: 'Each shop offer contains exactly one unit of one pack; no multi-pack bundles. pack_price stores the price; payment uses cobalt_shards and each pack is its own offer. pack_description is display metadata; example_pull is a preview. Filters use catalog codes. V14 replaces slot_pulls JSON with PACK_SLOTS and adds is_acquirable, default false. API writes require one ordered slot type ID per card_number; repeated types are allowed. Filters are cumulative; an empty array allows no cards. Backend opening and eligibility validation on POST/PUT are implemented.'
+}
+
+Table SLOT_PULL_TYPE {
+  id int [pk, not null, increment]
+  description varchar [not null]
+
+  Note: 'Reusable rarity distribution. Create the type and its rates in one transaction: deferred SQL triggers require a total of 100.0000 percent, including for new types. Rate writes lock the parent; any PACK_SLOTS reference freezes the distribution. Create a new type for revised odds. No seed or HTTP CRUD for types.'
+}
+
+Table TYPE_PULL_RATE {
+  id_slot_pull_type int [not null]
+  id_rarity int [not null]
+  probability decimal(7,4) [not null]
+
+  indexes {
+    (id_slot_pull_type, id_rarity) [pk]
+    id_rarity
+  }
+  checks {
+    `probability BETWEEN 0 AND 100` [name: 'type_pull_rate_probability_check']
+  }
+  Note: 'One rate per type and catalog rarity; omitted rarities have zero probability. Three integer digits and four decimal places. Aggregate totals are checked by deferred SQL triggers, not a row CHECK. API references require non-deleted rarities.'
+}
+
+Table PACK_SLOTS {
+  id_pack int [not null]
+  slot_position int [not null]
+  id_slot_pull_type int [not null]
+
+  indexes {
+    (id_pack, slot_position) [pk]
+    id_slot_pull_type
+  }
+  checks {
+    `slot_position > 0` [name: 'pack_slots_position_check']
+  }
+  Note: 'One row per ordered slot. API positions are consecutive from 1; repeated type IDs are allowed. Slot count equals pack_description.card_number on API writes. Deleting a pack cascades to its slots, preserving reusable types.'
 }
 
 Table USER_MERCY {
   id_user int [not null]
   id_pack int [not null]
-  mercy_counter int [not null, note: 'No SQL default. On the first opening of the corresponding enabled pack, the backend initializes this countdown from PACKS.mercy_threshold, then decrements it for that opening. Zero forces a card of mercy_rarity or higher. Any qualifying pull, including the forced one, resets the counter to the pack threshold. Pack consumption, progress and granted cards are committed atomically; failure leaves all unchanged.']
-  mercy_rarity int [not null, note: 'Required minimum rarity, referencing RARITIES.id. The backend uses an explicit rarity ranking, never the numeric ID, to determine qualifying outcomes. Rarity initialization comes from an approved pack policy.']
+  mercy_counter int [not null, note: 'No SQL default. On the first opening of the corresponding enabled pack, the backend initializes this countdown from PACKS.mercy_threshold, then decrements it for that opening. At zero without a natural qualifying pull, replace the last slot with exactly PACKS.mercy_rarity. Any qualifying pull, including the forced one, resets the counter to the pack threshold. Pack consumption, progress and granted cards are committed atomically; failure leaves all unchanged.']
 
   indexes {
     (id_user, id_pack) [pk]
@@ -237,7 +288,7 @@ Table USER_MERCY {
     `mercy_counter >= 0` [name: 'user_mercy_counter_check']
   }
 
-  Note: 'One progress row per user and pack. The two primary-key columns are inherited foreign keys, not generated IDs. Progress is independent of INVENTORY_PACKS and survives consumption of the last owned pack. Counter initialization and the cross-table bound mercy_counter <= PACKS.mercy_threshold are backend responsibilities, not enforced by a default or this row CHECK. Only successful openings of the corresponding pack advance mercy. NULL mercy_threshold disables mercy and no progress is initialized or advanced while disabled. A zero counter is resolved by a guaranteed qualifying pull in the opening transaction and resets only with successful delivery. Full rules are defined in database-schema-v1.1.md.'
+  Note: 'One progress row per user and pack. The two primary-key columns are inherited foreign keys, not generated IDs. Progress is independent of INVENTORY_PACKS and survives consumption of the last owned pack. Counter initialization and the cross-table bound mercy_counter <= PACKS.mercy_threshold are backend responsibilities, not enforced by a default or this row CHECK. Only successful openings of the corresponding pack advance mercy. NULL mercy_threshold or PACKS.mercy_rarity disables mercy and no progress is initialized or advanced while disabled. A zero counter is resolved by a guaranteed qualifying pull in the opening transaction and resets only with successful delivery. Full rules are defined in database-schema-v1.1.md.'
 }
 
 Table INVENTORY_PACKS {
@@ -422,7 +473,7 @@ Table TRADES_COMPLETED {
 
 Table CARDS_ARTS {
   id_card int [not null]
-  art_code varchar [not null, note: 'Artwork variant code, for example STANDARD or LV2.']
+  art_code varchar [not null, note: 'Artwork type: STANDARD, EXTENDED_ART, FULL_ART or ALTERNATE_ART; case-sensitive.']
   id_art int [not null, unique, increment, note: 'Generated unique artwork identifier.']
   url_card_art varchar [unique]
   source_image varchar
@@ -430,6 +481,10 @@ Table CARDS_ARTS {
   indexes {
     (id_card, art_code) [pk]
     (id_card, id_art) [unique]
+  }
+
+  checks {
+    `art_code IN ('STANDARD', 'EXTENDED_ART', 'FULL_ART', 'ALTERNATE_ART')` [name: 'cards_arts_art_code_check']
   }
 
   Note: 'Artwork variants belong to a logical card. The composite unique key (id_card, id_art) supports collection referential integrity. The URL remains nullable as in the supplied artwork definition.'
@@ -449,7 +504,7 @@ Table TRADE_TOKEN_RESERVATIONS {
     (expires_at)
   }
 
-  Note: 'Current outgoing token hold for an accepted offer version. Zero amounts have no row. expires_at equals the original announcement expiry. Owner, version, positive amount, availability and release are enforced by backend transactions. Balance is not debited until completion.'
+  Note: 'Current outgoing Scaglie hold for an accepted offer version. Zero amounts have no row. expires_at equals the original announcement expiry. Owner, version, positive amount, availability and release are enforced by backend transactions. Balance is not debited until completion.'
 }
 
 Table TRADE_CARD_RESERVATIONS {
@@ -492,10 +547,15 @@ Ref password_reset_tokens_id_user_fk: PASSWORD_RESET_TOKENS.id_user > USERS.id
 Ref refresh_tokens_id_user_fk: REFRESH_TOKENS.id_user > USERS.id
 Ref inventory_id_user_fk: INVENTORY.id_user > USERS.id
 Ref inventory_packs_id_inventory_fk: INVENTORY_PACKS.id_inventory > INVENTORY.id
+Ref packs_id_artwork_pull_rates_fk: PACKS.id_artwork_pull_rates > ARTWORK_PULL_RATES.id
+Ref pack_slots_pack_fk: PACK_SLOTS.id_pack > PACKS.id [delete: cascade]
+Ref pack_slots_type_fk: PACK_SLOTS.id_slot_pull_type > SLOT_PULL_TYPE.id
+Ref type_pull_rate_type_fk: TYPE_PULL_RATE.id_slot_pull_type > SLOT_PULL_TYPE.id [delete: cascade]
+Ref type_pull_rate_rarity_fk: TYPE_PULL_RATE.id_rarity > RARITIES.id
 Ref inventory_packs_id_pack_fk: INVENTORY_PACKS.id_pack > PACKS.id
 Ref user_mercy_id_user_fk: USER_MERCY.id_user > USERS.id
 Ref user_mercy_id_pack_fk: USER_MERCY.id_pack > PACKS.id
-Ref user_mercy_rarity_fk: USER_MERCY.mercy_rarity > RARITIES.id
+Ref packs_mercy_rarity_fk: PACKS.mercy_rarity > RARITIES.id
 Ref original_announces_publisher_id_fk: ORIGINAL_ANNOUNCES.publisher_id > USERS.id
 Ref current_negotiations_announce_id_fk: CURRENT_NEGOTIATIONS.announce_id > ORIGINAL_ANNOUNCES.id
 Ref current_negotiations_publisher_id_fk: CURRENT_NEGOTIATIONS.publisher_id > USERS.id

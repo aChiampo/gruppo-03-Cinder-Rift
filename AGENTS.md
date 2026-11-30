@@ -2,13 +2,40 @@
 
 ## Contesto e fonti
 
-- I backend F01 (autenticazione e profili) e F05 (mazzi) sono implementati
+- I backend F01 (autenticazione e profili), F04 (catalogo e collezione),
+  F05 (mazzi), F07 (orchestrazione PvE), F13 (amicizie) e le scritture catalogo F10 sono implementati
   in `springboot_app/app/` con Java 21,
   Spring Boot 4.1.2, Spring Security e JWT locali; Compose prevede PostgreSQL 18.
-  Il frontend React e la relativa integrazione F01 sono ancora da avviare.
-  I contratti correnti sono in `docs/BackEnd/accesso-utenti.md` e
-  `docs/BackEnd/gestione-mazzi.md`; Flyway applica V1–V6,
-  incluso il set iniziale CR01 e l’utente dimostrativo.
+  Il frontend React in `cinder-rift/` usa F01, F04, F05 e F07 reali;
+  il risultato PvE è consultabile in memoria, senza storico persistito.
+  I contratti correnti sono in `docs/BackEnd/accesso-utenti.md`,
+  `docs/BackEnd/gestione-mazzi.md`, `docs/BackEnd/collezione-carte.md`
+  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica undici script: V1–V8, V11 e V13–V14.
+  V3 contiene lo schema completo carte/arti e V5 il seed definitivo CR01 con artwork
+  `STANDARD` e URL delle illustrazioni; gli ID carta sono generati dal database.
+  V11 crea le amicizie; il cleanup F13 è nella transazione di cancellazione account.
+  V12 è riservata all'altra PR e non è inclusa in questo branch; integrare e verificare
+  la catena combinata prima del deploy. Le vecchie V12/V13 F03 richiedono una conversione separata.
+  V13 crea le strutture F03, inizializza `artwork_pull_rates` (81/10/7,5/1,5)
+  con FK diretta da `packs` e vincola i quattro tipi di artwork.
+  V14 normalizza gli slot in `pack_slots`, `slot_pull_type` e `type_pull_rate`,
+  usa percentuali `decimal(7,4)` e aggiunge `packs.is_acquirable`.
+  V13 definisce direttamente la FK nullable `packs.mercy_rarity`;
+  `user_mercy` conserva soltanto utente, pacchetto e contatore.
+  Catalogo e CRUD pacchetti sono implementati, senza seed dei pacchetti o dei tipi;
+  distribuzioni referenziate immutabili e totali per rarità verificati al commit.
+  F03 espone inventario e apertura atomica di 1–10 pacchetti: lock possesso NOWAIT,
+  filtri cumulativi, artwork indipendente con fallback Standard e mercy sull’ultimo slot.
+  La validazione delle pescate è condivisa fra POST/PUT e apertura; solo il possesso
+  delle carte aumenta. Acquisto implementato con `DebitService` e `ReservationReader`
+  condivisi in `webapp.economy`; nessuna nuova migrazione, deduplicazione o cronologia
+  acquisti. Gli hold monetari F06 riservano Scaglie. Assenza completa delle tre tabelle
+  F06 significa zero hold; storage parziale o incoerente blocca la spesa. Ogni futuro
+  scrittore di hold usa il medesimo lock esclusivo utente. Seed commerciale rinviato.
+  Showcase ed effetti speciali sono esclusi; contratto in `docs/BackEnd/acquisto-pacchetti.md`.
+  V1–V8 e V11 di `dev` restano inalterate; la cronologia precedente al cleanup
+  richiede una conversione separata. Frontend F13 e F06 restano da completare.
+  Allineamento ai sorgenti del 2026-11-27; stato e limiti in `docs/README.md`.
 - Leggi [README](README.md), [linee guida](Linee-Guida-e-Regole.md) e
   [indice della documentazione](docs/README.md) prima di intervenire.
 - Per ogni attività consulta le pagine pertinenti di `docs/Digital/`,
