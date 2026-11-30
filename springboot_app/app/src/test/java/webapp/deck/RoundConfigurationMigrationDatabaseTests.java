@@ -57,7 +57,7 @@ class RoundConfigurationMigrationDatabaseTests {
 
     @Test
     void freshInstallationLoadsApprovedLimitsAndEnforcesConstraints() {
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(14);
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM flyway_schema_history
                 WHERE version = '15' AND success

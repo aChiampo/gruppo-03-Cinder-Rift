@@ -7,7 +7,7 @@ Aggiornamento F03 del **2026-11-26**, su decisione dell’utente: la cancellazio
 ID: D03 · Perimetro: confermato; specifica sintetica.
 Implementazione: premi Ranked/PvE collegati al ledger e all’inventario; Friendly escluso. Proiezioni e resto dell’economia non iniziati. Responsabile: DA DEFINIRE (Digital Strategist).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-30**, importi dei premi per vittoria, sconfitta e pareggio confermati dall’utente. Hold Scaglie F06 e acquisto senza cronologia o deduplicazione del 2026-11-27; rimborso amministrativo al prezzo corrente e accredito delle carte al solo possesso del 2026-11-26; percentuali artwork del 2026-11-24 e terminologia economica del 2026-11-09 invariate. Verifiche dei materiali Digital: non eseguite.
+Ultimo aggiornamento significativo: **2026-11-30**, confermati dall’utente la scambiabilità delle copie trasferite F06 e gli importi dei premi per vittoria, sconfitta e pareggio. Il **2026-11-27**, confermata dall’utente la corrispondenza degli hold monetari F06 con le Scaglie e l’acquisto senza cronologia o deduplicazione. Rimborso amministrativo al prezzo corrente e accredito delle carte al solo possesso confermati il 2026-11-26; percentuali artwork del 2026-11-24 e terminologia economica del 2026-11-09 invariate. Verifiche dei materiali Digital: non eseguite.
 
 ## Obiettivo e decisioni note
 
@@ -52,6 +52,10 @@ Le percentuali valgono per una singola estrazione del tipo di artwork; non fissa
 ## Copie ottenute dalle aperture
 
 Decisione dell’utente del **2026-11-26**: le carte estratte incrementano solo il possesso, senza aumentare le copie scambiabili. Per una variante già posseduta il contatore scambiabile resta invariato; per una variante nuova parte da zero. La regola vale anche per doppioni e non introduce conversioni in Rotami o nuove regole per rendere scambiabili le copie. [Contratto tecnico F03](../BackEnd/acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP), implementato nel backend il 2026-11-27.
+
+## Copie trasferite negli scambi
+
+Decisione dell’utente del **2026-11-30**: le copie ricevute aumentano solo il possesso, senza aumentare la scambiabilità; per una nuova variante ricevuta il contatore scambiabile parte da zero. Le copie cedute riducono sia il possesso sia la scambiabilità del cedente della quantità trasferita. La regola vale per entrambe le parti e per la precisa variante carta/arte; ricevere la stessa variante non ripristina la scambiabilità consumata dalle uscite. [Contratto e criteri F06](../BackEnd/scambi-mercato.md#copie-trasferite-al-completamento). Regola implementata nel regolamento dedicato F06 del 2026-11-30, con sola verifica sintattica Java e senza test applicativi. Su ulteriore decisione dell’utente del **2026-11-30**, la collezione modifica il numero di copie scambiabili ed è assunta come dipendenza disponibile per F06; la funzione manca nel codice corrente e non viene implementata da questa attività. Le copie prenotate restano giocabili.
 
 ## Garanzia mercy all'apertura
 

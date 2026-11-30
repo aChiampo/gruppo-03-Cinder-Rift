@@ -305,6 +305,10 @@ class BattleFlowDatabaseTests {
         try (var connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try (var statement = connection.createStatement()) {
+                try (var rows = statement.executeQuery("SELECT pg_try_advisory_xact_lock(1806, 0)")) {
+                    assertThat(rows.next()).isTrue();
+                    assertThat(rows.getBoolean(1)).isTrue();
+                }
                 statement.executeQuery("SELECT id FROM users WHERE id=" + owner.user().id() + " FOR UPDATE NOWAIT").close();
                 statement.executeQuery("SELECT id FROM decks WHERE id=" + deckId + " FOR UPDATE NOWAIT").close();
             }
@@ -370,6 +374,53 @@ class BattleFlowDatabaseTests {
                 .param("user", owner.user().id()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
                 .param("user", owner.user().id()).query(Integer.class).single()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"catalog", "user", "deck"})
+    void snapshotConflictsReturn503AndReleaseTheBattleGuard(String resource) throws Exception {
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            String sql = switch (resource) {
+                case "catalog" -> "SELECT pg_advisory_xact_lock(1806, 0)";
+                case "user" -> "SELECT id FROM users WHERE id = " + owner.user().id() + " FOR UPDATE";
+                default -> "SELECT id FROM decks WHERE id = " + deckId + " FOR UPDATE";
+            };
+            try (var statement = connection.createStatement()) { statement.executeQuery(sql).close(); }
+            var result = finish(send());
+            assertThat(result.getResponse().getStatus()).isEqualTo(503);
+            assertThat(JSON.readTree(result.getResponse().getContentAsString()).path("code").asText())
+                    .isEqualTo("TEMPORARILY_UNAVAILABLE");
+            assertThat(CALLS.get()).isZero();
+            try (var next = guards.acquire(owner.user().id(), BattleBudget.start(Clock.systemUTC()))) {
+                assertThat(next).isNotNull();
+            }
+            connection.rollback();
+        }
+        assertThat(finish(send()).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void reservedCopiesRemainPlayableInTheSnapshot() {
+        int other = authentication.register("Hold-" + UUID.randomUUID(), UUID.randomUUID() + "@example.invalid", "test password").user().id();
+        int n = webapp.economy.ReservationTestStorage.hold(jdbc, owner.user().id(), other, 0,
+                java.time.OffsetDateTime.now().plusHours(1));
+        jdbc.sql("DELETE FROM trade_token_reservations WHERE negotiation_id = :id").param("id", n).update();
+        var entry = decks.findEntries(owner.user().id(), deckId).getFirst();
+        jdbc.sql("UPDATE collections SET tradable_replica = 1 WHERE id_user = :user AND id_card = :card AND id_card_art = :art")
+                .param("user", owner.user().id()).param("card", entry.cardId()).param("art", entry.cardArtId()).update();
+        String offer = "[{\"cardId\":" + entry.cardId() + ",\"cardArtId\":" + entry.cardArtId() + ",\"quantity\":1}]";
+        jdbc.sql("UPDATE current_negotiations SET current_p_cards_offer = CAST(:offer AS jsonb) WHERE id = :n")
+                .param("offer", offer).param("n", n).update();
+        jdbc.sql("INSERT INTO trade_card_reservations (negotiation_id, id_user, id_card, id_card_art, offer_version, quantity, expires_at) SELECT :n, :user, :card, :art, 1, 1, a.expires_at FROM original_announces a JOIN current_negotiations n ON n.announce_id = a.id WHERE n.id = :n")
+                .param("n", n).param("user", owner.user().id()).param("card", entry.cardId()).param("art", entry.cardArtId()).update();
+        try {
+            var payload = snapshots.prepare(owner.user(), deckId, BattleBudget.start(Clock.systemUTC()));
+            assertThat(payload.deck().entries()).isNotEmpty();
+        } finally {
+            int announce = jdbc.sql("DELETE FROM current_negotiations WHERE id = :n RETURNING announce_id").param("n", n).query(Integer.class).single();
+            jdbc.sql("DELETE FROM original_announces WHERE id = :id").param("id", announce).update();
+        }
     }
 
     @Test

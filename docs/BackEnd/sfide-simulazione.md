@@ -4,6 +4,7 @@ ID: F07 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: PvE applicativo e client React disponibili; API backend Ranked e Sfide Amichevoli PvP disponibili; interfaccia React PvP non implementata. Responsabile: DA DEFINIRE (Software Developer).
 Ultimo aggiornamento significativo: **2026-11-30**, integrazione dei premi Ranked/PvE e persistenza delle battaglie PvE.
 Il regolamento Versione 2.1 resta una proposta per il prototipo e il bilanciamento; le regole definitive devono essere confermate.
+Decisione F06 del **2026-11-30**: le copie prenotate restano giocabili; il controllo usa il possesso senza sottrarre hold o scambiabilità. Il guard catalogo comune protegge la preparazione breve PvE. [Protocollo comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune) · [Contratto F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata).
 
 ## Architettura e responsabilità
 

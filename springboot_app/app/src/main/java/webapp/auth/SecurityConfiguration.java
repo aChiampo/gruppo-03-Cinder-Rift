@@ -47,6 +47,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import jakarta.servlet.DispatcherType;
 import webapp.friendship.FriendshipErrors;
 import webapp.pack.PackOpeningErrors;
+import webapp.trade.TradeErrors;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -77,11 +78,13 @@ class SecurityConfiguration {
         AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
             if (FriendshipErrors.matches(request)) FriendshipErrors.write(request, response, 401);
             else if (PackOpeningErrors.matches(request)) PackOpeningErrors.write(request, response, 401);
+            else if (TradeErrors.matches(request)) TradeErrors.write(request, response, 401);
             else bearerEntryPoint.commence(request, response, failure);
         };
         AccessDeniedHandler denied = (request, response, failure) -> {
             if (FriendshipErrors.matches(request)) FriendshipErrors.write(request, response, 403);
             else if (PackOpeningErrors.matches(request)) PackOpeningErrors.write(request, response, 403);
+            else if (TradeErrors.matches(request)) TradeErrors.write(request, response, 403);
             else bearerDenied.handle(request, response, failure);
         };
         // Public browser authentication writes require CSRF, including password recovery.
@@ -148,6 +151,7 @@ class SecurityConfiguration {
                         .requestMatchers("/api/pvp/**", "/api/battles/history").hasAnyRole("ADMIN", "USER")
                         .requestMatchers("/api/users/me/inventory", "/api/users/me/inventory/packs",
                                 "/api/users/me/pack-openings", "/api/users/me/pack-purchases").hasRole("USER")
+                        .requestMatchers(TradeErrors::matches).hasAnyRole("USER", "ADMIN")
                         // Every request not matched above must have a valid authenticated principal.
                         .anyRequest().authenticated())
                 // Reads Authorization: Bearer <JWT> and validates it using the JwtDecoder bean below.

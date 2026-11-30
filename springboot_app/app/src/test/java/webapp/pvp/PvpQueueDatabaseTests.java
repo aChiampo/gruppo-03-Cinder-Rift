@@ -170,9 +170,9 @@ class PvpQueueDatabaseTests {
         jdbc.sql("UPDATE users SET id_role = (SELECT id FROM roles WHERE code = 'ADMIN') WHERE id = :user")
                 .param("user", playerA.userId()).update();
         ReservationTestStorage.install(jdbc);
+        int negotiationId = ReservationTestStorage.hold(
+                jdbc, playerA.userId(), playerB.userId(), 24, OffsetDateTime.now().plusHours(1));
         try {
-            int negotiationId = ReservationTestStorage.hold(
-                    jdbc, playerA.userId(), playerB.userId(), 24, OffsetDateTime.now().plusHours(1));
             when(engineClient.executePvp(any(EnginePvpBattleRequest.class), any(BattleBudget.class)))
                     .thenReturn(new EnginePvpBattleResponse(
                             "RANKED", "PLAYER_A_WIN", Integer.toString(playerA.userId()),
@@ -203,7 +203,9 @@ class PvpQueueDatabaseTests {
                     WHERE negotiation_id = :negotiation
                     """).param("negotiation", negotiationId).query(Integer.class).single()).isEqualTo(1);
         } finally {
-            ReservationTestStorage.remove(jdbc);
+            int announcementId = jdbc.sql("DELETE FROM current_negotiations WHERE id = :id RETURNING announce_id")
+                    .param("id", negotiationId).query(Integer.class).single();
+            jdbc.sql("DELETE FROM original_announces WHERE id = :id").param("id", announcementId).update();
         }
     }
 
