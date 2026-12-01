@@ -1,6 +1,6 @@
 # Area BackEnd
 
-Rinumerazione F03 del **2026-11-27**: migrazioni V13/V14; V12 riservata all’altra PR e assente da questo branch. Con V15/V16 i tredici script correnti sono V1–V8, V11 e V13–V16. [Compatibilità e ordine di integrazione](acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
+Rinumerazione F03 del **2026-11-27**: migrazioni V13/V14; V12 riservata all’altra PR e assente da questo branch. Con il catalogo in V5 e i pacchetti in V16 i dodici script correnti sono V1–V8, V11, V13–V14 e V16. [Compatibilità e ordine di integrazione](acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
 
 Aggiornamento F03/F06 del **2026-11-27**: [acquisto atomico](acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) implementato, con lettore prenotazioni e servizio di addebito condivisi. Gli hold monetari F06 riservano Scaglie. Nessuna nuova migrazione, deduplicazione o cronologia acquisti; scritture e migrazione del mercato, frontend e seed commerciale esclusi. Le note di apertura seguenti descrivono l’intervento precedente.
 
@@ -8,7 +8,7 @@ Apertura F03 implementata il **2026-11-27**, su richiesta dell’utente: letture
 
 Aggiornamento F03 del **2026-11-27**, su decisione dell’utente: V13 crea direttamente `mercy_rarity` in `packs` come FK nullable; `user_mercy` conserva soltanto utente, pacchetto e contatore. CRUD e apertura usano questo campo; la garanzia sostituisce l’ultimo slot con la rarità esatta configurata quando necessaria. Acquisto non implementato. [Contratto corrente](acquisto-pacchetti.md).
 
-Allineamento del **2026-11-29**: backend Java 21, Spring Boot 4.1.2, Spring Security e JWT locali; Compose prevede PostgreSQL 18. Implementati [F01](accesso-utenti.md), [F04](collezione-carte.md), [F05](gestione-mazzi.md), PvE F07, amicizie F13 e [scritture F10](gestione-amministrativa.md). Il [catalogo e CRUD F03](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api) conserva visibilità per ruolo, possesso su PUT e rimborso in Scaglie su DELETE. V15 inserisce CR02, V16 i pacchetti standard: 13 script, V1–V8, V11 e V13–V16; V12 resta riservata all’altra PR. Catalogo di 60 carte e acquisto dei due pacchetti standard a 100 Scaglie. Sorgenti backend e test compilati con `-DskipTests`; test PostgreSQL non eseguiti in assenza del database.
+Allineamento del **2026-11-29**: backend Java 21, Spring Boot 4.1.2, Spring Security e JWT locali; Compose prevede PostgreSQL 18. Implementati [F01](accesso-utenti.md), [F04](collezione-carte.md), [F05](gestione-mazzi.md), PvE F07, amicizie F13 e [scritture F10](gestione-amministrativa.md). Il [catalogo e CRUD F03](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api) conserva visibilità per ruolo, possesso su PUT e rimborso in Scaglie su DELETE. V5 inserisce CR01/CR02/CR03, V16 i pacchetti standard: 12 script, V1–V8, V11, V13–V14 e V16; V12 resta riservata all’altra PR. Catalogo di 90 carte e acquisto dei due pacchetti standard a 100 Scaglie. Sorgenti backend e test compilati con `-DskipTests`; test PostgreSQL non eseguiti in assenza del database.
 
 Le pagine BackEnd ospitano i contratti tecnici canonici delle funzionalità
 trasversali, concordati con le altre aree. Approfondire progressivamente permessi,

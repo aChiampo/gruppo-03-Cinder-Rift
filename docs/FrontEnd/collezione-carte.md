@@ -2,13 +2,13 @@
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: catalogo e collezione React collegati alle API backend esistenti.
-Ultimo aggiornamento significativo: **2026-11-29**, V15 aggiunge CR02 e porta a 60 le carte restituite dal catalogo; non cambia il comportamento React né il contratto API. Verifica visuale della nuova serie: da eseguire. Fonte canonica: [contratto BackEnd F04](../BackEnd/collezione-carte.md).
+Ultimo aggiornamento significativo: **2026-11-30**, V5 comprende 90 carte CR01/CR02/CR03 e arti individuali. I 60 nuovi ritagli centrali WebP sono stati controllati visivamente; verifica nel browser non eseguita. Fonte canonica: [contratto BackEnd F04](../BackEnd/collezione-carte.md).
 
 ## Schermate e richieste
 
 - Catalogo e collezione usano componenti condivisi; il parametro `catalog` sceglie la rotta di lettura documentata. Le richieste passano dal client F01 con Bearer, rinnovo della sessione e cancellazione delle richieste superate.
 - Il catalogo mostra una riga per carta; il dettaglio permette di scegliere fra tutte le varianti grafiche restituite. La collezione mostra una riga per carta e variante, identificata dalla coppia degli ID, con copie possedute e scambiabili registrate.
-- Con V15 il catalogo comprende le 30 carte CR01 e le 30 carte CR02; il parametro di espansione continua a filtrare per codice.
+- Con V5 il catalogo comprende 30 carte per ciascuna espansione CR01, CR02 e CR03; il parametro di espansione continua a filtrare per codice.
 - I dettagli sono già presenti negli elenchi: le due rotte di dettaglio backend non sono chiamate da queste schermate.
 - Il client conserva i payload canonici, inclusi riferimenti, valori nulli e contatori. Non inventa durata, effetti, lore, saldi o disponibilità netta agli scambi.
 - Immagini assenti o non caricabili mostrano un segnaposto; statistiche nulle mostrano un trattino. Riferimenti sconosciuti usano nome o codice ricevuto; riferimenti assenti mostrano «Non disponibile».
