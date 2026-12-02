@@ -3,9 +3,11 @@ export const ENDPOINTS = {
   auth: {
     csrfTokens: '/auth/csrf-tokens', signin: '/auth/signin', login: '/auth/login',
     me: '/auth/user/me', renewal: '/auth/session-renewals', logout: '/auth/logout',
+    account: (id) => `/auth/users/${encodeURIComponent(id)}`,
   },
   decks: '/users/me/decks',
   deck: (id) => `/decks/${encodeURIComponent(id)}`,
+  publicProfile: (id) => `/users/${encodeURIComponent(id)}`,
   pve: (stageId) => `/battle/pve/${encodeURIComponent(stageId)}`,
   profile: '/users/me',
   cards: '/cards',

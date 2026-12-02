@@ -124,7 +124,14 @@ export default function App() {
         />
       )}
       {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
-      {(page === "profilo" || page === "impostazioni") && <ProfileScreen key={page} settings={page === "impostazioni"} />}
+      {(page === "profilo" || page === "impostazioni") && (
+        <ProfileScreen
+          key={page}
+          settings={page === "impostazioni"}
+          go={go}
+          credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
+        />
+      )}
       {page === "negozio" && <ShopScreen onBalance={setShopBalance} />}
       {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
       <Toast message={message} />
