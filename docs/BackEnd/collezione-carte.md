@@ -2,7 +2,7 @@
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: 2026-11-30, collegamento alla politica catalogo F06 restrittiva approvata e non implementata. Il 2026-11-27, riscrittura approvata dello schema V3 e del seed V5 con ID generati e arti definitive, rimozione dei tre campi carta e delle migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+Ultimo aggiornamento significativo: **2026-11-30**, la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
 
 ## Obiettivo e decisioni note
 
