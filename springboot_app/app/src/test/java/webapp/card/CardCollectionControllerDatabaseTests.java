@@ -83,8 +83,8 @@ class CardCollectionControllerDatabaseTests {
     }
 
     @Test
-    void showsBothSeededExpansionsAndTheirCardProfiles() throws Exception {
-        for (String expansion : new String[]{"CR01", "CR02"}) {
+    void showsAllSeededExpansionsAndTheirCardProfiles() throws Exception {
+        for (String expansion : new String[]{"CR01", "CR02", "CR03"}) {
             mvc.perform(get("/api/cards")
                             .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                             .param("expansion", expansion)
@@ -100,21 +100,21 @@ class CardCollectionControllerDatabaseTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode items = objectMapper.readTree(catalog).path("items");
-        JsonNode shadowVeil = null;
+        JsonNode seededCard = null;
         for (JsonNode item : items) {
-            if (item.path("name").asText().equals("Velo di Ombra")) {
-                shadowVeil = item;
+            if (item.path("name").asText().equals("Rivet Scavenger")) {
+                seededCard = item;
                 break;
             }
         }
-        assertThat(shadowVeil).isNotNull();
-        assertThat(shadowVeil.path("rarity").isNull()).isTrue();
+        assertThat(seededCard).isNotNull();
+        assertThat(seededCard.path("rarity").path("code").asText()).isEqualTo("COMMON");
 
-        String profile = mvc.perform(get("/api/cards/{cardId}", shadowVeil.path("id").asInt())
+        String profile = mvc.perform(get("/api/cards/{cardId}", seededCard.path("id").asInt())
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(objectMapper.readTree(profile).path("rarity").isNull()).isTrue();
+        assertThat(objectMapper.readTree(profile).path("rarity").path("code").asText()).isEqualTo("COMMON");
     }
 
     @Test
