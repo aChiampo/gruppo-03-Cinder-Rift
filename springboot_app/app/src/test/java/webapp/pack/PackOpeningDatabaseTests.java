@@ -579,6 +579,46 @@ class PackOpeningDatabaseTests {
         }
     }
 
+    @Test
+    void weightedMercyDrawsALegendaryAndCarriesTheResetThroughABatch() throws Exception {
+        int legendary = enableWeightedMercy();
+        when(random.nextInt(1_000_000)).thenReturn(0, 0, 950000, 0, 0, 0, 0, 0);
+        openRequest(user, request(2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.packs[0].cards[1].rarity.code").value("LEGENDARY"))
+                .andExpect(jsonPath("$.packs[1].cards[1].rarity.code").value("COMMON"))
+                .andExpect(jsonPath("$.mercy.counter").value(9));
+        assertThat(counter()).isEqualTo(9);
+        assertThat(quantity(packId)).isEqualTo(3);
+        assertThat(owned(legendary)).isEqualTo(1);
+        assertThat(owned(epic)).isZero();
+    }
+
+    @Test
+    void weightedMercyRollsBackItsCardsCounterAndConsumptionOnFailure() throws Exception {
+        int legendary = enableWeightedMercy();
+        when(random.nextInt(1_000_000)).thenReturn(0, 0, 950000, 0);
+        doAnswer(i -> { i.callRealMethod(); throw new IllegalStateException("Injected weighted mercy failure"); })
+                .when(ownership).saveMercy(anyInt(), anyInt(), anyInt());
+        openRequest(user, request(1)).andExpect(status().isInternalServerError());
+        assertThat(counter()).isEqualTo(1);
+        assertThat(quantity(packId)).isEqualTo(5);
+        assertThat(owned(common)).isZero();
+        assertThat(owned(epic)).isZero();
+        assertThat(owned(legendary)).isZero();
+    }
+
+    private int enableWeightedMercy() {
+        int legendary = card("LEGENDARY");
+        jdbc.sql("""
+                UPDATE packs SET mercy_threshold = 10,
+                    mercy_slot_pull_type = (SELECT id FROM slot_pull_type WHERE description = 'SLOT_PITY_EPICA'),
+                    allowed_rarities = '["COMMON","EPIC","LEGENDARY"]'::jsonb WHERE id = :id
+                """).param("id", packId).update();
+        jdbc.sql("INSERT INTO user_mercy VALUES (:user, :pack, 1)")
+                .param("user", user.id()).param("pack", packId).update();
+        return legendary;
+    }
+
     private int card(String rarity) {
         int id = jdbc.sql("""
                 INSERT INTO cards (name, id_type, id_faction, id_expansion, id_rarity)

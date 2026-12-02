@@ -107,6 +107,48 @@ class PackDrawingServiceTests {
                 .isInstanceOf(PackOpeningFailure.class);
     }
 
+    @Test
+    void weightedMercyUsesExactNinetyFiveFiveBoundaries() {
+        var config = weightedConfig(List.of(type(1, "COMMON")));
+        for (int roll : new int[]{0, 949999, 950000, 999999}) {
+            var result = drawWith(roll, 0, 0).openOnePack(config, 1);
+            assertThat(result.cards().getLast().rarity().code()).isEqualTo(roll < 950000 ? "EPIC" : "LEGENDARY");
+            assertThat(result.nextMercy()).isEqualTo(10);
+        }
+        assertThat(drawWith().openOnePack(config, 0).cards().getLast().rarity().code()).isEqualTo("EPIC");
+    }
+
+    @Test
+    void weightedMercyGuaranteesTheTenthPackAndCarriesStateIntoTheNextPack() {
+        var config = weightedConfig(java.util.Collections.nCopies(5, type(1, "COMMON")));
+        Integer counter = null;
+        for (int opening = 1; opening <= 11; opening++) {
+            var result = drawWith().openOnePack(config, counter);
+            assertThat(result.cards()).hasSize(5);
+            assertThat(result.cards().subList(0, 4)).allMatch(c -> c.rarity().code().equals("COMMON"));
+            assertThat(result.cards().getLast().rarity().code()).isEqualTo(opening == 10 ? "EPIC" : "COMMON");
+            assertThat(result.nextMercy()).isEqualTo(opening == 10 ? 10 : 10 - (opening % 10));
+            counter = result.nextMercy();
+        }
+    }
+
+    @Test
+    void weightedMercyStillUsesTheDueProfileWhenAnEarlierSlotQualifiesNaturally() {
+        var config = weightedConfig(List.of(type(3, "EPIC"), type(1, "COMMON")));
+        var result = drawWith(0, 0, 0, 950000, 0, 0).openOnePack(config, 1);
+        assertThat(result.cards()).extracting(c -> c.rarity().code()).containsExactly("EPIC", "LEGENDARY");
+        assertThat(result.nextMercy()).isEqualTo(10);
+        var early = drawWith().openOnePack(config, 7);
+        assertThat(early.cards()).extracting(c -> c.rarity().code()).containsExactly("EPIC", "COMMON");
+        assertThat(early.nextMercy()).isEqualTo(10);
+    }
+
+    private static PackOpeningConfiguration weightedConfig(List<SlotPullType> slots) {
+        return new PackOpeningConfiguration(slots, CARDS, ART, 10, new CardReference(3, "EPIC", "Epic"),
+                new SlotPullType(20, "SLOT_PITY_EPICA", List.of(rate(1, "COMMON", "0"), rate(2, "RARE", "0"),
+                        rate(3, "EPIC", "95"), rate(4, "LEGENDARY", "5"))));
+    }
+
     private static PackDrawingService drawWith(int... rolls) {
         var random = mock(PackDrawSource.class);
         var position = new AtomicInteger();

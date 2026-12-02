@@ -1,8 +1,10 @@
 # Gioco di carte collezionabili digitale
 
+Aggiornamento F03/D03 del **2026-12-02**: V16 riscritta con nove prodotti, tutti acquistabili sul catalogo corrente, Archivio Stagionale CR03 e quattro profili di probabilità. Pool di fazione completi e Frattura Instabile con mercy pesato 95% EPIC / 5% LEGENDARY, soglia 10. Le composizioni precedenti sono sostituite. [Fattibilità, proposta di estensione e compatibilità Flyway](docs/BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02).
+
 Rinumerazione F03 del **2026-11-27**: pacchetti e slot diventano V13/V14; V12 è riservata all’altra PR e non è inclusa in questo branch. Con i seed CR02 e F03, la catena corrente comprende V1–V8, V11, V13–V14 e V16 (12 script). [Compatibilità, ordine di integrazione e limiti](docs/BackEnd/acquisto-pacchetti.md). Le verifiche precedenti descrivono la numerazione precedente.
 
-Aggiornamento F03/F04/D03 del **2026-11-30**, su richiesta dell’utente: V5 consolida 90 carte, 30 per ciascuna espansione CR01/CR02/CR03, con ID generati e illustrazioni WebP individuali. I dati CR02/CR03 provengono dalle nuove cartelle sorgente; il precedente seed separato è rimosso. V6 include tutte le espansioni nella collezione dimostrativa; V8 associa gli effetti già supportati dal motore. V16 conserva i due pacchetti standard CR01/CR02 a 100 Scaglie.
+Aggiornamento F03/F04/D03 del **2026-11-30**, su richiesta dell’utente: V5 consolida 90 carte, 30 per ciascuna espansione CR01/CR02/CR03, con ID generati e illustrazioni WebP individuali. I dati CR02/CR03 provengono dalle nuove cartelle sorgente; il precedente seed separato è rimosso. V6 include tutte le espansioni nella collezione dimostrativa; V8 associa gli effetti già supportati dal motore. Il precedente seed V16 dei due standard CR01/CR02 è sostituito dall’aggiornamento del 2026-12-01.
 
 Verifica finale acquisto F03 del **2026-11-27**: **412 test backend superati**, zero fallimenti/errori/casi saltati, e JAR prodotto con JDK 21.0.11 e PostgreSQL 18.6 isolato. Incluse 49 prove di acquisto e 5 del lettore prenotazioni condiviso. Nessuna migrazione o modifica al database applicativo; frontend e flussi F06 esclusi. [Comando, copertura e limiti](springboot_app/app/README.md#verifica-acquisto-f03-del-2026-11-27).
 
@@ -71,7 +73,7 @@ Le modalità di assegnazione dei crediti in fase 1 restano **DA DEFINIRE**; i pa
 | Pacchetto | Contenitore di carte con slot configurabili e apertura backend implementata; composizioni commerciali da definire | Un pacchetto del tipo «Rare» |
 | Carta | Elemento della collezione utilizzabile nei mazzi | Creatura con attacco, difesa e fazione |
 
-Ogni offerta contiene esattamente un pacchetto; gli insiemi di più pacchetti non rientrano nel perimetro. Gli esempi non stabiliscono prezzi, nomi commerciali, rarità o quantità definitive. Catalogo, CRUD, inventario, acquisto e apertura F03 disponibili senza seed commerciale. [Contratto canonico](docs/BackEnd/acquisto-pacchetti.md).
+Ogni offerta contiene esattamente un pacchetto; gli insiemi di più pacchetti non rientrano nel perimetro. Gli esempi non stabiliscono prezzi, nomi commerciali, rarità o quantità definitive. Catalogo, CRUD, inventario, acquisto e apertura F03 disponibili con il seed V16 e i limiti indicati nell’aggiornamento del 2026-12-01. [Contratto canonico](docs/BackEnd/acquisto-pacchetti.md).
 
 ## Tecnologie
 

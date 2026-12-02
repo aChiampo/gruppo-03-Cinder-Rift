@@ -93,7 +93,9 @@ public class PackService {
             throw failure(HttpStatus.BAD_REQUEST, "pack_slots must contain one type ID per card_number");
         }
         // Lock in a stable order; repeated IDs represent distinct slots using the same type.
-        for (int typeId : pack.packSlots().stream().distinct().sorted().toList()) {
+        var typeIds = new java.util.ArrayList<>(pack.packSlots());
+        if (pack.mercySlotPullType() != null) typeIds.add(pack.mercySlotPullType());
+        for (int typeId : typeIds.stream().distinct().sorted().toList()) {
             if (!packs.lockValidSlotPullType(typeId)) {
                 throw failure(HttpStatus.BAD_REQUEST, "Unknown or invalid slot pull type");
             }

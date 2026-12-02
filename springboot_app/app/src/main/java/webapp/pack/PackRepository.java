@@ -23,7 +23,8 @@ public class PackRepository {
                      FROM type_pull_rate r JOIN rarities c ON c.id = r.id_rarity
                      WHERE r.id_slot_pull_type = t.id)) ORDER BY t.id)
                     FROM slot_pull_type t WHERE t.id IN
-                        (SELECT s.id_slot_pull_type FROM pack_slots s WHERE s.id_pack = p.id)),
+                        (SELECT s.id_slot_pull_type FROM pack_slots s WHERE s.id_pack = p.id)
+                        OR t.id = p.mercy_slot_pull_type),
                     '[]'::jsonb) AS slot_pull_types
             FROM packs p JOIN artwork_pull_rates a ON a.id = p.id_artwork_pull_rates
             """;
@@ -63,10 +64,10 @@ public class PackRepository {
         int id = parameters(jdbc.sql("""
                 INSERT INTO packs (id_artwork_pull_rates, pack_name, pack_description, pack_price, is_acquirable, pack_image_url,
                     allowed_factions, allowed_types, allowed_expansions, allowed_rarities,
-                    mercy_threshold, mercy_rarity)
+                    mercy_threshold, mercy_rarity, mercy_slot_pull_type)
                 VALUES (:artworkRates, :name, CAST(:description AS jsonb), :price, :acquirable, :image,
                     CAST(:factions AS jsonb), CAST(:types AS jsonb), CAST(:expansions AS jsonb),
-                    CAST(:rarities AS jsonb), :mercy, :mercyRarity)
+                    CAST(:rarities AS jsonb), :mercy, :mercyRarity, :mercySlot)
                 RETURNING id
                 """), pack).query(Integer.class).single();
         insertSlots(id, pack.packSlots());
@@ -81,7 +82,7 @@ public class PackRepository {
                     allowed_factions = CAST(:factions AS jsonb), allowed_types = CAST(:types AS jsonb),
                     allowed_expansions = CAST(:expansions AS jsonb),
                     allowed_rarities = CAST(:rarities AS jsonb), mercy_threshold = :mercy,
-                    mercy_rarity = :mercyRarity
+                    mercy_rarity = :mercyRarity, mercy_slot_pull_type = :mercySlot
                 WHERE id = :id
                 """), pack).param("id", id).update();
         jdbc.sql("DELETE FROM pack_slots WHERE id_pack = :id").param("id", id).update();
@@ -157,7 +158,8 @@ public class PackRepository {
                 .param("types", json.writeValueAsString(pack.allowedTypes()))
                 .param("expansions", json.writeValueAsString(pack.allowedExpansions()))
                 .param("rarities", json.writeValueAsString(pack.allowedRarities()))
-                .param("mercy", pack.mercyThreshold()).param("mercyRarity", pack.mercyRarity());
+                .param("mercy", pack.mercyThreshold()).param("mercyRarity", pack.mercyRarity())
+                .param("mercySlot", pack.mercySlotPullType());
     }
 
     private PackView map(ResultSet row, int index) throws SQLException {
@@ -169,6 +171,7 @@ public class PackRepository {
                 strings(row, "allowed_expansions"), strings(row, "allowed_rarities"),
                 row.getObject("mercy_threshold", Integer.class),
                 row.getObject("mercy_rarity", Integer.class),
+                row.getObject("mercy_slot_pull_type", Integer.class),
                 json.readValue(row.getString("slot_type_ids"),
                         json.getTypeFactory().constructCollectionType(List.class, Integer.class))),
                 new ArtworkPullRates(ratesId, row.getBigDecimal("standard"), row.getBigDecimal("extended_art"),

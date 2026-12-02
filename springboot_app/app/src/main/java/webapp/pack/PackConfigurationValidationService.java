@@ -34,13 +34,32 @@ public class PackConfigurationValidationService {
         ArtworkPullRates artwork = catalog.artwork(pack.artworkPullRatesId())
                 .orElseThrow(() -> invalid("The artwork configuration is unavailable."));
         requireDistribution(List.of(artwork.standard(), artwork.extendedArt(), artwork.fullArt(), artwork.alternateArt()));
-        var types = catalog.slotTypes(pack.packSlots().stream().distinct().sorted().toList());
+        var typeIds = new java.util.ArrayList<>(pack.packSlots());
+        if (pack.mercySlotPullType() != null) typeIds.add(pack.mercySlotPullType());
+        var types = catalog.slotTypes(typeIds.stream().distinct().sorted().toList());
         var cards = catalog.eligibleCards(pack);
         var pools = cards.stream().collect(Collectors.groupingBy(c -> c.rarity().id()));
         var mercy = pack.mercyRarity() == null ? null : catalog.rarity(pack.mercyRarity())
                 .orElseThrow(() -> invalid("The mercy rarity is unavailable."));
         boolean active = pack.mercyThreshold() != null && mercy != null;
         var reachableRarities = new HashSet<Integer>();
+        SlotPullType mercySlot = null;
+        if (pack.mercySlotPullType() != null) {
+            if (!active) throw invalid("A mercy slot profile requires mercy_threshold and mercy_rarity.");
+            mercySlot = types.get(pack.mercySlotPullType());
+            if (mercySlot == null) throw invalid("The mercy slot distribution is unavailable.");
+            requireDistribution(mercySlot.pullRates().stream().map(SlotPullType.RarityPullRate::probability).toList());
+            for (var rate : mercySlot.pullRates()) {
+                if (rate.probability().signum() == 0) continue;
+                if (rank(rate.rarityCode()) < rank(mercy.code())) {
+                    throw invalid("A mercy slot cannot draw below mercy_rarity.");
+                }
+                if (!pools.containsKey(rate.rarityId())) {
+                    throw invalid("No eligible cards for mercy slot rarity " + rate.rarityCode() + ".");
+                }
+                reachableRarities.add(rate.rarityId());
+            }
+        }
         if (active && pack.mercyThreshold() <= 0) throw invalid("The mercy threshold must be positive.");
         for (int id : pack.packSlots()) {
             SlotPullType type = types.get(id);
@@ -55,7 +74,7 @@ public class PackConfigurationValidationService {
                 if (active) rank(rate.rarityCode());
             }
         }
-        if (active) {
+        if (active && mercySlot == null) {
             rank(mercy.code());
             reachableRarities.add(mercy.id());
             if (!pools.containsKey(mercy.id())) throw invalid("No eligible cards for the exact mercy rarity.");
@@ -70,7 +89,7 @@ public class PackConfigurationValidationService {
         Map<Integer, List<PackOpeningConfiguration.DrawCard>> immutablePools = pools.entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> List.copyOf(e.getValue())));
         return new PackOpeningConfiguration(pack.packSlots().stream().map(types::get).toList(),
-                immutablePools, artwork, pack.mercyThreshold(), mercy);
+                immutablePools, artwork, pack.mercyThreshold(), mercy, mercySlot);
     }
 
     static int rank(String code) {
