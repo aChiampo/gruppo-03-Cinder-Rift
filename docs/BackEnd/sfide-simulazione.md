@@ -1,8 +1,8 @@
 # Sfide e simulazione
 
 ID: F07 · Perimetro: confermato; specifica in approfondimento.
-Implementazione: PvE applicativo e client React disponibili; API backend Ranked e Sfide Amichevoli PvP disponibili; interfaccia React PvP non implementata. Responsabile: DA DEFINIRE (Software Developer).
-Ultimo aggiornamento significativo: **2026-11-30**, integrazione dei premi Ranked/PvE e persistenza delle battaglie PvE.
+Implementazione: PvE applicativo e client React disponibili; API backend Ranked e Sfide Amichevoli PvP disponibili; punti ranking Ranked implementati in `PvpQueueService`; interfaccia React PvP e endpoint leaderboard non implementati. Responsabile: DA DEFINIRE (Software Developer).
+Ultimo aggiornamento significativo: **2026-12-02**, aggiunta assegnazione/detrazione punti ranking per le partite `RANKED` (migrazione V19).
 Il regolamento Versione 2.1 resta una proposta per il prototipo e il bilanciamento; le regole definitive devono essere confermate.
 Decisione F06 del **2026-11-30**: le copie prenotate restano giocabili; il controllo usa il possesso senza sottrarre hold o scambiabilità. Il guard catalogo comune protegge la preparazione breve PvE. [Protocollo comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune) · [Contratto F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata).
 
@@ -38,7 +38,20 @@ Il body di risposta è `{ "ticketId", "status", "battle" }`; `battle` è omesso 
 
 I body pubblici sono oggetti JSON rigorosi: la coda accetta solo `deckId`, la creazione sfida solo `opponentUserId` e `deckId`, l'accettazione solo `deckId`. Gli ID devono essere interi JSON positivi nel range `int`; campi mancanti, extra, nulli, stringhe o valori non integrali producono `400`.
 
-La selezione del ticket avversario usa una transazione breve e `FOR UPDATE ... SKIP LOCKED`; un indice univoco parziale ammette un solo ticket attivo (`WAITING` o `MATCHING`) per utente. Validazione e snapshot usano `BattleSnapshotService`; il motore viene invocato fuori dalla transazione. Una risposta valida crea lo storico `RANKED` con `rankingDelta = 0`, registra un premio per ciascun partecipante secondo l'esito e accredita le Scaglie; i ticket diventano `MATCHED` nello stesso commit. La risposta `battle` espone l'array opzionale `rewards`. Se l'esecuzione fallisce, il ticket dell'avversario torna `WAITING` e quello del chiamante diventa `CANCELLED`, senza storico o premi.
+La selezione del ticket avversario usa una transazione breve e `FOR UPDATE ... SKIP LOCKED`; un indice univoco parziale ammette un solo ticket attivo (`WAITING` o `MATCHING`) per utente. Validazione e snapshot usano `BattleSnapshotService`; il motore viene invocato fuori dalla transazione. Una risposta valida aggiorna atomicamente i punti ranking dei partecipanti (vedi sotto), crea lo storico `RANKED` con `rankingDelta = 0` e i due delta effettivi (`playerARankingDelta`, `playerBRankingDelta`), registra un premio per ciascun partecipante secondo l'esito, accredita le Scaglie e porta i ticket a `MATCHED` nello stesso commit. La risposta `battle` espone l'array opzionale `rewards` e i campi `playerARankingDelta`/`playerBRankingDelta`. Se l'esecuzione o la transazione di completamento fallisce, l'aggiornamento viene annullato, il ticket dell'avversario torna `WAITING` e quello del chiamante diventa `CANCELLED`, senza storico, delta ranking o premi.
+
+### Punti ranking Ranked (V19)
+
+Solo le partite `RANKED` completate in `PvpQueueService.completeMatch` modificano `users.ranking_points` (mai `FRIENDLY` o `PVE`). Nella stessa transazione di completamento, prima di `battleHistory.recordBattle(...)`:
+
+1. Le due righe `users` vengono bloccate in ordine crescente di `userId` (`SELECT id, ranking_points FROM users WHERE id IN (...) ORDER BY id FOR UPDATE`), coerente con l'ordine usato da `BattleRewardService`/`CreditService`.
+2. Vengono calcolati e salvati i nuovi punteggi su `users`:
+   - Vittoria: `+350` (`actualDelta = +350`).
+   - Sconfitta: `-100` con pavimento a `0` (`newPoints = Math.max(0, currentPoints - 100)`), salvando in storico il delta effettivo `actualDelta = newPoints - currentPoints` (es. da `40` a `0` salva `-40`; da `0` a `0` salva `0`).
+   - Pareggio (`DRAW`): `newPoints = currentPoints`, `actualDelta = 0` per entrambi.
+3. Il vincolo SQL `users_ranking_points_check` (`CHECK (ranking_points >= 0)`, aggiunto da `V19__add_ranked_points_constraints_and_history_deltas.sql`) impedisce valori negativi su `users.ranking_points`.
+
+I due delta effettivi sono salvati nelle colonne `battle_history.player_a_ranking_delta` e `battle_history.player_b_ranking_delta`, lasciando invariata `ranking_delta` (`0`). Nessun endpoint leaderboard è implementato.
 
 Codici rilevanti: `400` per body non valido, `401` per autenticazione assente/non valida, `403` per ticket non proprio, `404` per ticket non trovato, `409` per utente già in coda, battaglia in corso o cancellazione di ticket non più `WAITING`, `422` per mazzo non giocabile; gli errori d'integrazione/indisponibilità/timeout del motore sono restituiti dal backend come errori di servizio. Un ticket `MATCHED` non è annullabile.
 
@@ -64,7 +77,7 @@ Codici rilevanti: creazione `400` per payload non valido o auto-sfida, `403` se 
 
 La migrazione V12 crea `battle_history`, `pvp_matchmaking_queue` e `pvp_challenges`; schema e azioni FK sono descritti in [Storico delle partite](storico-partite.md). Ranked, Friendly e PvE persistono le battaglie completate. Una simulazione PvE salva lo snapshot del mazzo utente e il log, con `player_b_id` e `deck_b_snapshot` null; `winner_id` è l'utente solo in caso di `VICTORY`.
 
-`GET /api/battles/history` restituisce un array per l'utente autenticato. Il parametro facoltativo `mode` filtra per modalità (`RANKED`, `FRIENDLY`, `PVE`); il valore è ripulito dagli spazi e confrontato senza distinzione di maiuscole/minuscole. Non ci sono parametri di paginazione. L'ordine è `created_at DESC, id DESC`. Ogni elemento mantiene i campi `id`, `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt`; `rewards` è presente solo per record premiati e contiene `userId`, `policyCode`, `resourceType` e `amount`. `rankingDelta` resta `0`; non sono calcolati Elo o classifica.
+`GET /api/battles/history` restituisce un array per l'utente autenticato. Il parametro facoltativo `mode` filtra per modalità (`RANKED`, `FRIENDLY`, `PVE`); il valore è ripulito dagli spazi e confrontato senza distinzione di maiuscole/minuscole. Non ci sono parametri di paginazione. L'ordine è `created_at DESC, id DESC`. Ogni elemento mantiene i campi `id`, `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` (`0`) e `createdAt`; per la sola modalità `RANKED` include `playerARankingDelta` e `playerBRankingDelta` (omessi nel JSON per `FRIENDLY` e `PVE`); `rewards` è presente solo per record premiati e contiene `userId`, `policyCode`, `resourceType` e `amount`. Non è implementato alcun endpoint leaderboard.
 
 ## Nucleo premi F07
 

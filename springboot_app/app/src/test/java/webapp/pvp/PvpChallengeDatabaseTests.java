@@ -244,12 +244,20 @@ class PvpChallengeDatabaseTests {
         assertThat(battle.get("winnerId").intValue()).isEqualTo(bob.userId());
         assertThat(battle.get("outcome").stringValue()).isEqualTo("PLAYER_B_WIN");
         assertThat(battle.get("rankingDelta").intValue()).isZero();
+        assertThat(battle.has("playerARankingDelta")).isFalse();
+        assertThat(battle.has("playerBRankingDelta")).isFalse();
         assertThat(battle.get("battleLog").size()).isEqualTo(2);
         assertThat(battle.has("rewards")).isFalse();
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :battle")
                 .param("battle", battleId).query(Long.class).single()).isZero();
         assertThat(cobaltShards(alice.userId())).isZero();
         assertThat(cobaltShards(bob.userId())).isZero();
+        assertThat(rankingPoints(alice.userId())).isEqualTo(1000);
+        assertThat(rankingPoints(bob.userId())).isEqualTo(1000);
+        assertThat(jdbc.sql("SELECT player_a_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", battleId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT player_b_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", battleId).query(Integer.class).single()).isZero();
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));
@@ -275,6 +283,8 @@ class PvpChallengeDatabaseTests {
         assertThat(alicePoll.get("battle").get("id").intValue()).isEqualTo(battleId);
         assertThat(alicePoll.get("battle").get("mode").stringValue()).isEqualTo("FRIENDLY");
         assertThat(alicePoll.get("battle").get("rankingDelta").intValue()).isZero();
+        assertThat(alicePoll.get("battle").has("playerARankingDelta")).isFalse();
+        assertThat(alicePoll.get("battle").has("playerBRankingDelta")).isFalse();
 
         for (TestUser player : List.of(alice, bob)) {
             JsonNode history = JSON.readTree(mvc.perform(get("/api/battles/history?mode=FRIENDLY")
@@ -285,6 +295,8 @@ class PvpChallengeDatabaseTests {
             assertThat(history.get(0).get("id").intValue()).isEqualTo(battleId);
             assertThat(history.get(0).get("mode").stringValue()).isEqualTo("FRIENDLY");
             assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+            assertThat(history.get(0).has("playerARankingDelta")).isFalse();
+            assertThat(history.get(0).has("playerBRankingDelta")).isFalse();
             assertThat(history.get(0).has("rewards")).isFalse();
         }
 
@@ -448,6 +460,13 @@ class PvpChallengeDatabaseTests {
 
     private int cobaltShards(int userId) {
         return jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", userId)
+                .query(Integer.class)
+                .single();
+    }
+
+    private int rankingPoints(int userId) {
+        return jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
                 .param("user", userId)
                 .query(Integer.class)
                 .single();

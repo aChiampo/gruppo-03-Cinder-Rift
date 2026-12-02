@@ -3,6 +3,8 @@ package webapp.pvp;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -139,6 +141,49 @@ public class PvpQueueRepository {
                 .param("id", ticketId)
                 .param("userId", userId)
                 .update() == 1;
+    }
+
+    /** Locks both participants in ascending user ID order and returns their current ranking points. */
+    public Map<Integer, Integer> lockUsersRankingPoints(int userIdA, int userIdB) {
+        if (userIdA == userIdB) {
+            throw new IllegalArgumentException("Ranked players must be distinct");
+        }
+        int firstId = Math.min(userIdA, userIdB);
+        int secondId = Math.max(userIdA, userIdB);
+        var rows = jdbc.sql("""
+                SELECT id, ranking_points
+                FROM users
+                WHERE id IN (:firstId, :secondId)
+                ORDER BY id
+                FOR UPDATE
+                """)
+                .param("firstId", firstId)
+                .param("secondId", secondId)
+                .query((rs, rowNum) -> Map.entry(rs.getInt("id"), rs.getInt("ranking_points")))
+                .list();
+        if (rows.size() != 2) {
+            throw new IllegalStateException("Expected two users when locking ranking points");
+        }
+        Map<Integer, Integer> pointsByUser = new LinkedHashMap<>(2);
+        for (var row : rows) {
+            pointsByUser.put(row.getKey(), row.getValue());
+        }
+        return pointsByUser;
+    }
+
+    /** Updates a locked user's ranking points. */
+    public void updateRankingPoints(int userId, int rankingPoints) {
+        int updated = jdbc.sql("""
+                UPDATE users
+                SET ranking_points = :rankingPoints
+                WHERE id = :userId
+                """)
+                .param("rankingPoints", rankingPoints)
+                .param("userId", userId)
+                .update();
+        if (updated != 1) {
+            throw new IllegalStateException("Locked user disappeared while updating ranking points");
+        }
     }
 
     private static PvpQueueTicket mapTicket(ResultSet rs) throws SQLException {
