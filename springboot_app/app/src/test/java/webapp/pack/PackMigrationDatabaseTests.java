@@ -52,12 +52,166 @@ class PackMigrationDatabaseTests {
     }
 
     @Test
-    void installsCurrentSchemaWithNullablePackRarityAndCounterOnlyUserProgress() {
-        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(11);
+    void installsShopSeedsAndDoesNotRerun() {
+        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(14);
         assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
-                .query(String.class).list()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "13", "14");
+                .query(String.class).list())
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "12", "13", "14", "15", "16");
+        assertThat(jdbc.sql("SELECT count(*) FROM cards").query(Integer.class).single()).isEqualTo(90);
+        assertShopSeeds();
+        assertThat(target("16").migrate().migrationsExecuted).isZero();
+        assertShopSeeds();
+    }
+
+    @Test
+    void upgradesV14WithCollidingLabelsAndSequenceGapsWithoutTouchingPlayerData() {
+        target("14").migrate();
+        String before = snapshot();
+        jdbc.sql("SELECT setval(pg_get_serial_sequence('packs', 'id'), 500)").query(Long.class).single();
+        jdbc.sql("SELECT setval(pg_get_serial_sequence('slot_pull_type', 'id'), 700)").query(Long.class).single();
+        // A complete same-label profile must not be reused or modified by the seed.
+        try {
+            transaction(() -> {
+                int type = jdbc.sql("INSERT INTO slot_pull_type (description) VALUES ('SLOT_BASE') RETURNING id")
+                        .query(Integer.class).single();
+                jdbc.sql("INSERT INTO type_pull_rate SELECT :type, id, 100 FROM rarities WHERE code = 'COMMON'")
+                        .param("type", type).update();
+                return type;
+            });
+        } catch (Exception error) { throw new RuntimeException(error); }
+        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(snapshot()).isEqualTo(before);
+        assertShopSeeds();
+        assertThat(jdbc.sql("SELECT min(id) FROM packs").query(Integer.class).single()).isGreaterThan(500);
+        assertThat(jdbc.sql("SELECT min(id_slot_pull_type) FROM pack_slots").query(Integer.class).single())
+                .isGreaterThan(700);
+    }
+
+    @Test
+    void rollsBackTheEntireShopSeedWhenTheArtworkConfigurationIsMissing() {
+        target("14").migrate();
+        jdbc.sql("DELETE FROM artwork_pull_rates").update();
+        String before = snapshot();
+        assertThatThrownBy(() -> target("16").migrate())
+                .hasMessageContaining("Shop seed requires the approved");
+        for (String table : new String[]{"packs", "pack_slots", "slot_pull_type", "type_pull_rate"}) {
+            assertThat(jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single()).isZero();
+        }
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void freezesAProfileReferencedOnlyByMercyAndEnforcesItsForeignKey() {
+        target("16").migrate();
+        int pity = jdbc.sql("SELECT mercy_slot_pull_type FROM packs WHERE pack_name = 'Frattura Instabile'")
+                .query(Integer.class).single();
+        assertThat(jdbc.sql("SELECT count(*) FROM pack_slots WHERE id_slot_pull_type = :id")
+                .param("id", pity).query(Integer.class).single()).isZero();
+        assertThatThrownBy(() -> jdbc.sql("UPDATE type_pull_rate SET probability = 94 WHERE id_slot_pull_type = :id AND probability = 95")
+                .param("id", pity).update()).hasMessageContaining("Referenced slot pull types are immutable");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE packs SET mercy_slot_pull_type = 2147483647 WHERE pack_name = 'Frattura Instabile'")
+                .update()).hasMessageContaining("packs_mercy_slot_pull_type_fk");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE packs SET mercy_threshold = NULL WHERE pack_name = 'Frattura Instabile'")
+                .update()).hasMessageContaining("packs_mercy_slot_configuration_check");
+    }
+
+    @Test
+    void rejectsAnIncompleteFactionPoolWithoutLeavingAPartialShop() {
+        target("14").migrate();
+        jdbc.sql("UPDATE cards SET id_rarity = (SELECT id FROM rarities WHERE code = 'RARE') "
+                + "WHERE id_faction = (SELECT id FROM factions WHERE code = 'SAP') "
+                + "AND id_rarity = (SELECT id FROM rarities WHERE code = 'EPIC')").update();
+        assertThatThrownBy(() -> target("16").migrate()).hasMessageContaining("Shop pack B_SAP requires complete rarity pools");
+        assertThat(jdbc.sql("SELECT count(*) FROM packs").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM slot_pull_type").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void purchasableShopDefinitionsValidateAndPreviewsMatchTheCatalog() {
+        target("16").migrate();
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var packs = new PackRepository(jdbc, json);
+        var cards = new webapp.card.CardCatalogRepository(jdbc);
+        var validation = new PackConfigurationValidationService(new PackDrawRepository(jdbc));
+        assertThat(packs.findAll(false)).hasSize(9);
+        for (var pack : packs.findAll(true)) {
+            var definition = pack.definition();
+            assertThat(definition.description().examplePull()).hasSize(5);
+            definition.description().examplePull().values().forEach(preview ->
+                    assertThat(preview).isEqualTo(json.valueToTree(cards.findById(preview.path("id").asInt()).orElseThrow())));
+            if (definition.acquirable()) {
+                assertThatCode(() -> validation.validateForWrite(definition)).doesNotThrowAnyException();
+            }
+        }
+    }
+
+    private void assertShopSeeds() {
+        assertThat(jdbc.sql("SELECT pack_name FROM packs WHERE is_acquirable ORDER BY pack_name")
+                .query(String.class).list()).containsExactly("Archivio Stagionale", "Deposito di Fazione - ALN",
+                        "Deposito di Fazione - CLT", "Deposito di Fazione - CYB", "Deposito di Fazione - RAD",
+                        "Deposito di Fazione - SAP", "Frattura Instabile", "Pacchetto Calibrato", "Recupero di Superficie");
+        assertThat(jdbc.sql("SELECT count(*) FROM packs WHERE NOT is_acquirable").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT pack_name || ':' || pack_price FROM packs ORDER BY pack_name")
+                .query(String.class).list()).containsExactly("Archivio Stagionale:120", "Deposito di Fazione - ALN:120",
+                        "Deposito di Fazione - CLT:120", "Deposito di Fazione - CYB:120", "Deposito di Fazione - RAD:120",
+                        "Deposito di Fazione - SAP:120", "Frattura Instabile:180", "Pacchetto Calibrato:180",
+                        "Recupero di Superficie:100");
+        assertThat(jdbc.sql("SELECT count(*) FROM pack_slots GROUP BY id_pack ORDER BY id_pack")
+                .query(Integer.class).list()).containsExactly(5, 5, 5, 5, 5, 5, 5, 5, 5);
+        assertThat(jdbc.sql("SELECT allowed_expansions::text FROM packs WHERE pack_name = 'Archivio Stagionale'")
+                .query(String.class).single()).isEqualTo("[\"CR03\"]");
+        assertThat(jdbc.sql("SELECT jsonb_array_length(allowed_expansions) FROM packs WHERE pack_name = 'Recupero di Superficie'")
+                .query(Integer.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT count(*) FROM packs WHERE mercy_threshold IS NOT NULL OR mercy_rarity IS NOT NULL")
+                .query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("""
+                SELECT p.mercy_threshold || ':' || r.code || ':' || t.description FROM packs p
+                JOIN rarities r ON r.id = p.mercy_rarity
+                JOIN slot_pull_type t ON t.id = p.mercy_slot_pull_type WHERE p.pack_name = 'Frattura Instabile'
+                """).query(String.class).single()).isEqualTo("10:EPIC:SLOT_PITY_EPICA");
+        assertThat(jdbc.sql("SELECT count(*) FROM user_mercy").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM inventory_packs").query(Integer.class).single()).isZero();
+        for (String name : new String[]{"Recupero di Superficie", "Deposito di Fazione - CYB", "Deposito di Fazione - ALN",
+                "Deposito di Fazione - RAD", "Deposito di Fazione - SAP", "Deposito di Fazione - CLT"}) {
+            assertRate(name, 1, "COMMON", "78.5");
+            assertRate(name, 1, "RARE", "20");
+            assertRate(name, 1, "EPIC", "1.5");
+            assertRate(name, 1, "LEGENDARY", "0");
+            assertRate(name, 5, "COMMON", "0");
+            assertRate(name, 5, "RARE", "93");
+            assertRate(name, 5, "EPIC", "6");
+            assertRate(name, 5, "LEGENDARY", "1");
+            assertExpectedCount(name, "COMMON", "3.14");
+            assertExpectedCount(name, "RARE", "1.73");
+            assertExpectedCount(name, "EPIC", "0.12");
+            assertExpectedCount(name, "LEGENDARY", "0.01");
+        }
+        assertRate("Archivio Stagionale", 5, "EPIC", "1.5");
+        assertRate("Pacchetto Calibrato", 4, "RARE", "93");
+        assertRate("Pacchetto Calibrato", 5, "LEGENDARY", "1");
+        assertRate("Frattura Instabile", 5, "COMMON", "76");
+        assertRate("Frattura Instabile", 5, "RARE", "18");
+        assertRate("Frattura Instabile", 5, "EPIC", "4");
+        assertRate("Frattura Instabile", 5, "LEGENDARY", "2");
+        assertThat(jdbc.sql("""
+                SELECT r.code || ':' || rate.probability FROM slot_pull_type t
+                JOIN type_pull_rate rate ON rate.id_slot_pull_type = t.id
+                JOIN rarities r ON r.id = rate.id_rarity WHERE t.description = 'SLOT_PITY_EPICA' ORDER BY r.order_index
+                """).query(String.class).list())
+                .containsExactly("COMMON:0.0000", "RARE:0.0000", "EPIC:95.0000", "LEGENDARY:5.0000");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM type_pull_rate GROUP BY id_slot_pull_type HAVING sum(probability) <> 100
+                """).query(Integer.class).list()).isEmpty();
+    }
+
+    @Test
+    void installsCurrentSchemaWithNullablePackRarityAndCounterOnlyUserProgress() {
+        assertThat(target("15").migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
+                .query(String.class).list())
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "12", "13", "14", "15");
         assertEmptyPackageTables();
-        assertThat(target("14").migrate().migrationsExecuted).isZero();
+        assertThat(target("15").migrate().migrationsExecuted).isZero();
         assertThat(jdbc.sql("SELECT is_nullable FROM information_schema.columns WHERE table_schema = :schema "
                 + "AND table_name = 'packs' AND column_name = 'mercy_rarity'")
                 .param("schema", schema).query(String.class).single()).isEqualTo("YES");
@@ -97,9 +251,9 @@ class PackMigrationDatabaseTests {
 
     @Test
     void installsOnEmptyDatabaseWithoutPackageSeedAndDoesNotRerun() {
-        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(11);
+        assertThat(target("15").migrate().migrationsExecuted).isEqualTo(13);
         assertEmptyPackageTables();
-        assertThat(target("14").migrate().migrationsExecuted).isZero();
+        assertThat(target("15").migrate().migrationsExecuted).isZero();
         assertThat(jdbc.sql("SELECT data_type FROM information_schema.columns WHERE table_schema = :schema "
                 + "AND table_name = 'packs' AND column_name = 'pack_description'")
                 .param("schema", schema).query(String.class).single()).isEqualTo("jsonb");
@@ -122,7 +276,7 @@ class PackMigrationDatabaseTests {
                 SELECT id, :friendId, id, 'accepted', now() FROM users WHERE id <> :friendId
                 """).param("friendId", friendId).update();
         String before = snapshot();
-        assertThat(target("13").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(target("13").migrate().migrationsExecuted).isEqualTo(2);
         assertThat(snapshot()).isEqualTo(before);
         assertEmptyPackageTables();
         assertThat(target("14").migrate().migrationsExecuted).isEqualTo(1);
@@ -363,6 +517,28 @@ class PackMigrationDatabaseTests {
                     .param("rare", new java.math.BigDecimal(rare)).update();
             return id;
         });
+    }
+
+    private void assertRate(String packName, int slotPosition, String rarityCode, String expected) {
+        assertThat(jdbc.sql("""
+                SELECT rate.probability FROM packs p
+                JOIN pack_slots slot ON slot.id_pack = p.id AND slot.slot_position = :position
+                JOIN type_pull_rate rate ON rate.id_slot_pull_type = slot.id_slot_pull_type
+                JOIN rarities rarity ON rarity.id = rate.id_rarity
+                WHERE p.pack_name = :name AND rarity.code = :rarity
+                """).param("position", slotPosition).param("name", packName).param("rarity", rarityCode)
+                .query(java.math.BigDecimal.class).single()).isEqualByComparingTo(expected);
+    }
+
+    private void assertExpectedCount(String packName, String rarityCode, String expected) {
+        assertThat(jdbc.sql("""
+                SELECT sum(rate.probability) / 100 FROM packs p
+                JOIN pack_slots slot ON slot.id_pack = p.id
+                JOIN type_pull_rate rate ON rate.id_slot_pull_type = slot.id_slot_pull_type
+                JOIN rarities rarity ON rarity.id = rate.id_rarity
+                WHERE p.pack_name = :name AND rarity.code = :rarity
+                """).param("name", packName).param("rarity", rarityCode)
+                .query(java.math.BigDecimal.class).single()).isEqualByComparingTo(expected);
     }
 
     private <T> T transaction(java.util.function.Supplier<T> action) throws Exception {

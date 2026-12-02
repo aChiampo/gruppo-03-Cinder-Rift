@@ -23,6 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Owns account creation and deletion, password recovery, and browser session transactions. */
@@ -140,7 +141,7 @@ class AuthenticationService {
      * @param caller the authenticated principal, rechecked under the database locks
      * @param userId the target account ID
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteAccount(UserProfile caller, int userId) {
         if (userId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID must be positive");
@@ -164,6 +165,8 @@ class AuthenticationService {
         accounts.revokeAllRefreshTokens(userId, now);
         accounts.deletePasswordResetTokens(userId);
         accounts.deleteFriendships(userId);
+        accounts.deleteOpenTrades(caller.id(), userId, locked);
+        accounts.deleteBattleRewards(userId);
         accounts.markDeleted(userId);
     }
 

@@ -18,7 +18,7 @@ public class DeckRepository {
     }
 
     public boolean lockActiveUser(int userId) {
-        return jdbc.sql("SELECT id FROM users WHERE id = :userId AND NOT is_deleted FOR UPDATE")
+        return jdbc.sql("SELECT id FROM users WHERE id = :userId AND NOT is_deleted FOR UPDATE NOWAIT")
                 .param("userId", userId)
                 .query(Integer.class)
                 .optional()
@@ -31,7 +31,7 @@ public class DeckRepository {
                 FROM decks d
                 JOIN users u ON u.id = d.id_user AND NOT u.is_deleted
                 WHERE d.id = :deckId AND d.id_user = :userId
-                FOR UPDATE OF d
+                FOR UPDATE OF d NOWAIT
                 """)
                 .param("userId", userId)
                 .param("deckId", deckId)

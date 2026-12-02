@@ -15,6 +15,6 @@ FROM users u
 CROSS JOIN cards c
 JOIN expansions e ON e.id = c.id_expansion
 JOIN cards_arts a ON a.id_card = c.id AND a.art_code = 'STANDARD'
-WHERE u.email = 'test@email.com' AND e.code = 'CR01';
+WHERE u.email = 'test@email.com' AND e.code IN ('CR01');
 
 -- Sessions and password-reset tokens are created by the authentication flows.

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
+import webapp.locking.TransactionLocks;
 import org.springframework.transaction.annotation.Transactional;
 import webapp.pack.OpenPacksResponse.MercyView;
 import webapp.pack.OpenPacksResponse.OpenedPackView;
@@ -13,14 +14,16 @@ import webapp.pack.OpenPacksResponse.OpenedPackView;
 /** Commits the entire batch before its result is returned to the controller. */
 @Service
 public class PackOpeningService {
+    private final TransactionLocks locks;
     private final PackOpeningRepository inventory;
     private final PackRepository packs;
     private final PackConfigurationValidationService validation;
     private final PackDrawingService drawing;
 
     public PackOpeningService(PackOpeningRepository inventory, PackRepository packs,
-            PackConfigurationValidationService validation, PackDrawingService drawing) {
+            PackConfigurationValidationService validation, PackDrawingService drawing, TransactionLocks locks) {
         this.inventory = inventory;
+        this.locks = locks;
         this.packs = packs;
         this.validation = validation;
         this.drawing = drawing;
@@ -31,20 +34,25 @@ public class PackOpeningService {
 
     @Transactional(readOnly = true)
     public List<OwnedPackView> ownedPacks(int userId) {
+        locks.catalogUse();
         inventory.inventory(userId);
         return packs.findOwned(userId);
     }
 
     @Transactional
     public OpenPacksResponse open(int userId, OpenPacksRequest request) {
-        // The NOWAIT ownership attempt must precede all potentially waiting locks.
+        locks.catalogUse();
+        // Preserve the F03 ownership-specific NOWAIT conflict; every later acquisition is nonblocking.
         var owned = inventory.lockOwned(userId, request.packId()).orElseGet(() -> {
             inventory.inventory(userId);
             if (!inventory.packExists(request.packId())) throw notFound();
             throw insufficient(request, 0);
         });
-        if (!inventory.lockPack(request.packId())) throw notFound();
+        locks.users(java.util.List.of(userId));
         inventory.lockActiveUser(userId);
+        if (!inventory.lockPack(request.packId())) throw notFound();
+        locks.inventories(java.util.List.of(userId));
+        locks.collections(java.util.List.of(userId));
         if (owned.quantity() < request.quantity()) throw insufficient(request, owned.quantity());
         var pack = packs.findById(request.packId()).orElseThrow(PackOpeningService::notFound);
         var config = validation.prepare(pack.definition());

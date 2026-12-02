@@ -7,18 +7,21 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import webapp.locking.TransactionLocks;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Coordinates ownership-locked deck operations and validation before writes. */
 @Service
 public class DeckService {
+    private final TransactionLocks locks;
     private final DeckRepository decks;
     private final CardCatalogRepository catalog;
     private final DeckValidator validator;
 
-    public DeckService(DeckRepository decks, CardCatalogRepository catalog, DeckValidator validator) {
+    public DeckService(DeckRepository decks, CardCatalogRepository catalog, DeckValidator validator, TransactionLocks locks) {
         this.decks = decks;
+        this.locks = locks;
         this.catalog = catalog;
         this.validator = validator;
     }
@@ -49,6 +52,7 @@ public class DeckService {
 
     @Transactional(readOnly = true)
     public List<DeckView> listDeckViews(int authenticatedUserId) {
+        locks.catalogUse();
         return decks.findOwnedDecks(authenticatedUserId).stream()
                 .map(deck -> view(authenticatedUserId, deck))
                 .toList();
@@ -56,6 +60,7 @@ public class DeckService {
 
     @Transactional(readOnly = true)
     public DeckView getDeckView(int authenticatedUserId, int deckId) {
+        locks.catalogUse();
         DeckRecord deck = decks.findOwnedDeck(authenticatedUserId, deckId)
                 .orElseThrow(() -> notFound("Deck not found"));
         return view(authenticatedUserId, deck);
@@ -225,6 +230,8 @@ public class DeckService {
     }
 
     private void lockUser(int userId) {
+        locks.catalogUse();
+        locks.users(java.util.List.of(userId));
         if (!decks.lockActiveUser(userId)) {
             throw notFound("User not found");
         }

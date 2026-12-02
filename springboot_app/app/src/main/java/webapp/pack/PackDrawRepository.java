@@ -20,14 +20,14 @@ public class PackDrawRepository {
     public PackDrawRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     public Optional<ArtworkPullRates> artwork(int id) {
-        return jdbc.sql("SELECT * FROM artwork_pull_rates WHERE id = :id FOR SHARE")
+        return jdbc.sql("SELECT * FROM artwork_pull_rates WHERE id = :id FOR SHARE NOWAIT")
                 .param("id", id).query((r, n) -> new ArtworkPullRates(id, r.getBigDecimal("standard"),
                         r.getBigDecimal("extended_art"), r.getBigDecimal("full_art"),
                         r.getBigDecimal("alternate_art"))).optional();
     }
 
     public Optional<CardReference> rarity(int id) {
-        return jdbc.sql("SELECT id, code, name FROM rarities WHERE id = :id AND NOT is_deleted FOR SHARE")
+        return jdbc.sql("SELECT id, code, name FROM rarities WHERE id = :id AND NOT is_deleted FOR SHARE NOWAIT")
                 .param("id", id).query((r, n) -> new CardReference(r.getInt("id"),
                         r.getString("code"), r.getString("name"))).optional();
     }
@@ -38,7 +38,7 @@ public class PackDrawRepository {
                 SELECT t.id, p.id_rarity, r.code, p.probability
                 FROM slot_pull_type t JOIN type_pull_rate p ON p.id_slot_pull_type = t.id
                 JOIN rarities r ON r.id = p.id_rarity AND NOT r.is_deleted
-                WHERE t.id IN (:ids) ORDER BY t.id, p.id_rarity FOR SHARE OF t, p, r
+                WHERE t.id IN (:ids) ORDER BY t.id, p.id_rarity FOR SHARE OF t, p, r NOWAIT
                 """).param("ids", ids).query((r, n) -> Map.entry(r.getInt("id"),
                         new SlotPullType.RarityPullRate(r.getInt("id_rarity"), r.getString("code"),
                                 r.getBigDecimal("probability"))))
@@ -58,7 +58,7 @@ public class PackDrawRepository {
                 JOIN rarities r ON r.id = c.id_rarity AND NOT r.is_deleted
                 WHERE NOT c.is_deleted AND f.code IN (:factions) AND t.code IN (:types)
                     AND e.code IN (:expansions) AND r.code IN (:rarities)
-                ORDER BY c.id FOR SHARE OF c, f, t, e, r
+                ORDER BY c.id FOR SHARE OF c, f, t, e, r NOWAIT
                 """).param("factions", pack.allowedFactions()).param("types", pack.allowedTypes())
                 .param("expansions", pack.allowedExpansions()).param("rarities", pack.allowedRarities())
                 .query((r, n) -> new DrawCard(r.getInt("id"), r.getString("name"),
@@ -68,7 +68,7 @@ public class PackDrawRepository {
         var artworks = new HashMap<Integer, List<CardArtwork>>();
         jdbc.sql("""
                 SELECT id_card, id_art, art_code, url_card_art FROM cards_arts
-                WHERE id_card IN (:ids) ORDER BY id_card, id_art FOR SHARE
+                WHERE id_card IN (:ids) ORDER BY id_card, id_art FOR SHARE NOWAIT
                 """).param("ids", cards.stream().map(DrawCard::id).toList())
                 .query((r, n) -> Map.entry(r.getInt("id_card"), new CardArtwork(r.getInt("id_art"),
                         r.getString("art_code"), r.getString("url_card_art")))).list()

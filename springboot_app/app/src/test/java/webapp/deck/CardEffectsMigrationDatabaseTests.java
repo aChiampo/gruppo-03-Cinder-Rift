@@ -57,11 +57,11 @@ class CardEffectsMigrationDatabaseTests {
     }
 
     @Test
-    void freshInstallationSeedsSevenBindingsForFiveEquipmentCards() {
+    void freshInstallationSeedsThirteenBindingsForTenEquipmentCards() {
         assertThat(migration("8").migrate().migrationsExecuted).isEqualTo(8);
         assertThat(count("effects")).isEqualTo(3);
-        assertThat(count("card_effects")).isEqualTo(7);
-        assertThat(jdbc.sql("SELECT count(DISTINCT card_id) FROM card_effects").query(Integer.class).single()).isEqualTo(5);
+        assertThat(count("card_effects")).isEqualTo(13);
+        assertThat(jdbc.sql("SELECT count(DISTINCT card_id) FROM card_effects").query(Integer.class).single()).isEqualTo(10);
         assertSeededEffect(cardId("Pulse Blade"), "ATTACK_BONUS", 1, 1);
         assertSeededEffect(cardId("Recovery Armor"), "STARTING_DEFENSE_MODIFIER", 2, 1);
         assertSeededEffect(cardId("Breach Capacitor"), "FIRST_EXCHANGE_ATTACK_BONUS", 2, 1);
@@ -85,12 +85,12 @@ class CardEffectsMigrationDatabaseTests {
         assertThat(migration("7").migrate().migrationsExecuted).isEqualTo(1);
         jdbc.sql("INSERT INTO effects (code, description) VALUES ('CUSTOM_TEST', 'Existing effect')").update();
         assertThat(migration("8").migrate().migrationsExecuted).isEqualTo(1);
-        assertThat(count("cards")).isEqualTo(31);
-        assertThat(count("collections")).isEqualTo(30);
+        assertThat(count("cards")).isEqualTo(91);
+        assertThat(count("collections")).isEqualTo(90);
         assertThat(cardId("Sentinel K-17")).isEqualTo(sentinel);
         assertThat(jdbc.sql("SELECT id FROM effects WHERE code = 'ATTACK_BONUS'").query(Integer.class).single()).isGreaterThan(1);
         assertSeededEffect(cardId("Pulse Blade"), "ATTACK_BONUS", 1, 1);
-        assertThat(count("card_effects")).isEqualTo(7);
+        assertThat(count("card_effects")).isEqualTo(13);
         assertThat(jdbc.sql("SELECT count(*) FROM card_effects WHERE card_id = :id")
                 .param("id", unrelated).query(Integer.class).single()).isZero();
     }
@@ -127,11 +127,11 @@ class CardEffectsMigrationDatabaseTests {
                 INSERT INTO card_effects (card_id, effect_id, parameters, execution_order)
                 VALUES (:cardId, (SELECT id FROM effects WHERE code = 'ATTACK_BONUS'), '{"amount":3}', 1)
                 """).param("cardId", cardId).update();
-        assertThat(count("card_effects")).isEqualTo(8);
+        assertThat(count("card_effects")).isEqualTo(14);
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM effects WHERE code = 'ATTACK_BONUS'").update())
                 .hasMessageContaining("card_effects_effect_id_fkey");
         jdbc.sql("DELETE FROM cards WHERE id = :cardId").param("cardId", cardId).update();
-        assertThat(count("card_effects")).isEqualTo(7);
+        assertThat(count("card_effects")).isEqualTo(13);
     }
 
     private int cardId(String name) {

@@ -48,7 +48,7 @@ public class CardManagementRepository {
                 SELECT id
                 FROM cards
                 WHERE id = :cardId AND NOT is_deleted
-                FOR UPDATE
+                FOR UPDATE NOWAIT
                 """)
                 .param("cardId", cardId)
                 .query(Integer.class)

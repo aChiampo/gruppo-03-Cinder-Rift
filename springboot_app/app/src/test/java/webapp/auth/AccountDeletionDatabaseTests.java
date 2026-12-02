@@ -28,12 +28,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -108,9 +106,7 @@ class AccountDeletionDatabaseTests {
                         });
             }
         };
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__create_f01_schema.sql"),
-                new ClassPathResource("db/migration/V2__seed_f01_roles.sql"),
-                new ClassPathResource("db/migration/V11__create_friendships.sql")).execute(isolated);
+        org.flywaydb.core.Flyway.configure().dataSource(isolated).defaultSchema(schema).schemas(schema).load().migrate();
         jdbc = JdbcClient.create(isolated);
         accounts = spy(new AccountRepository(jdbc));
         context = new AnnotationConfigWebApplicationContext();
@@ -274,6 +270,11 @@ class AccountDeletionDatabaseTests {
     @Test
     void failureAfterRevocationsAndRecoveryCleanupRollsBackAllChanges() throws Exception {
         seedRecoveryToken(player.user().id());
+        int battleId = seedBattle(player.user().id());
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'PVE', 'COBALT_SHARDS', 35)
+                """).param("battle", battleId).param("user", player.user().id()).update();
         jdbc.sql("""
                 INSERT INTO friendships (user_a_id, user_b_id, requested_by, status)
                 VALUES (:a, :b, :a, 'pending')
@@ -285,8 +286,39 @@ class AccountDeletionDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM friendships").query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM password_reset_tokens WHERE id_user = :id")
                 .param("id", player.user().id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :id")
+                .param("id", player.user().id()).query(Integer.class).single()).isEqualTo(1);
         mvc.perform(get("/api/auth/user/me").header(HttpHeaders.AUTHORIZATION, bearer(player)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void softDeletionRemovesOnlyTheTargetUsersRewardLedgerRows() {
+        int playerBattle = seedBattle(player.user().id());
+        int adminBattle = seedBattle(admin.user().id());
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'PVE', 'COBALT_SHARDS', 35)
+                """).param("battle", playerBattle).param("user", player.user().id()).update();
+        jdbc.sql("""
+                INSERT INTO battle_rewards (battle_history_id, user_id, policy_code, resource_type, amount)
+                VALUES (:battle, :user, 'RANKED_PVP', 'COBALT_SHARDS', 10)
+                """).param("battle", adminBattle).param("user", admin.user().id()).update();
+
+        authentication.deleteAccount(admin.user(), player.user().id());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :user")
+                .param("user", player.user().id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE user_id = :user")
+                .param("user", admin.user().id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM battle_history").query(Integer.class).single()).isEqualTo(2);
+    }
+
+    private int seedBattle(int userId) {
+        return jdbc.sql("""
+                INSERT INTO battle_history (mode, player_a_id, outcome, deck_a_snapshot)
+                VALUES ('PVE', :user, 'VICTORY', '{}'::jsonb) RETURNING id
+                """).param("user", userId).query(Integer.class).single();
     }
 
     @Test
@@ -338,7 +370,7 @@ class AccountDeletionDatabaseTests {
     }
 
     @Test
-    void deletionWaitsForEarlierLoginAndRevokesItsNewSession() throws Exception {
+    void deletionRejectsAnEarlierLoginWithoutRevokingItsSession() throws Exception {
         var issuing = new CountDownLatch(1);
         var finishLogin = new CountDownLatch(1);
         var deleting = new CountDownLatch(1);
@@ -357,11 +389,11 @@ class AccountDeletionDatabaseTests {
                 assertThat(issuing.await(10, TimeUnit.SECONDS)).isTrue();
                 var deletion = executor.submit(() -> authentication.deleteAccount(admin.user(), player.user().id()));
                 assertThat(deleting.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> deletion.get(3, TimeUnit.SECONDS)).hasCauseInstanceOf(webapp.locking.LockUnavailable.class);
                 finishLogin.countDown();
                 var session = login.get(10, TimeUnit.SECONDS);
-                deletion.get(10, TimeUnit.SECONDS);
                 mvc.perform(get("/api/auth/user/me").header(HttpHeaders.AUTHORIZATION, bearer(session)))
-                        .andExpect(status().isUnauthorized());
+                        .andExpect(status().isOk());
             } finally {
                 finishLogin.countDown();
             }
@@ -396,6 +428,8 @@ class AccountDeletionDatabaseTests {
         try {
             authentication.deleteAccount(caller, target);
             return true;
+        } catch (webapp.locking.LockUnavailable exception) {
+            return false;
         } catch (ResponseStatusException exception) {
             assertThat(exception.getStatusCode().value()).isEqualTo(401);
             return false;

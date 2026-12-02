@@ -1,8 +1,10 @@
 # Accesso utenti
 
+Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 è integrato nella stessa transazione; [verifiche correnti](../report/2026-11-30-cleanup-account-scambi.md). [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
 Implementazione: backend disponibile nel branch `feature/f01-accesso-utenti`; integrazione FrontEnd da avviare. Responsabile: DA DEFINIRE.
-Ultimo aggiornamento significativo: **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 resta da implementare. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
+Ultimo aggiornamento significativo: **2026-11-30**, implementato il confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti e rollback senza retry se l’insieme cambia. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 e del ledger premi F07/F08 è integrato dal 2026-11-30. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-autenticazione-e-autorizzazione).
 
 ## Riepilogo API
@@ -313,28 +315,28 @@ Gli errori MVC usano `application/problem+json` con i campi standard `type`, `ti
 
 ## Cancellazione account
 
-Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-11-22** il servizio elimina anche tutte le amicizie del destinatario nella stessa transazione. Il cleanup degli scambi F06 resta da implementare: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
+Le operazioni seguenti descrivono il comportamento F01 implementato. Dal **2026-11-22** il servizio elimina anche tutte le amicizie e le righe `battle_rewards` del destinatario nella stessa transazione. Il cleanup degli scambi F06 è integrato dal 2026-11-30: [integrazione F13/F06](#integrazione-prevista-con-f13-e-f06).
 
 `DELETE /api/auth/users/{userId}` non ha body e richiede `Authorization: Bearer <accessToken>`, cookie `__Host-cinder-csrf` e header `X-XSRF-TOKEN`. L’ID deve essere un intero positivo nel dominio Java `int`.
 
 - `USER` può cancellare soltanto il proprio account. Un altro ID restituisce `403` prima della ricerca del destinatario, anche se inesistente.
 - `ADMIN` può cancellare qualsiasi account, inclusi altri amministratori o account con ruolo non ammesso all’accesso. Un ID inesistente restituisce `404`; ripetere la cancellazione di un destinatario già cancellato restituisce `204`.
-- Il servizio blocca chiamante e destinatario in ordine crescente di ID, ricontrolla ruolo e stato del chiamante, poi revoca tutte le sessioni del destinatario, elimina tutti i suoi token di recupero e imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
-- Le righe utente, inventario, collezione e mazzi sono conservate; non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
+- Il servizio scopre le controparti degli scambi aperti, blocca tutti gli utenti necessari in ordine crescente di ID dopo il guard catalogo e ricontrolla ruolo e stato del chiamante. Revoca le sessioni, elimina token di recupero, amicizie e premi del destinatario, rilascia hold ed elimina trattative e annunci aperti coinvolti, poi imposta `users.is_deleted = true` nella stessa transazione. Un errore annulla tutte le scritture. Login, rinnovo e recupero condividono il lock utente.
+- Le righe utente, inventario, collezione, mazzi e storico battaglie sono conservate; il ledger `battle_rewards` del destinatario viene eliminato esplicitamente perché `is_deleted` non attiva le FK. Non è una cancellazione fisica o anonimizzazione. I vincoli di unicità su email e nickname restano attivi. I token del destinatario non autenticano più le richieste successive.
 - Il successo restituisce `204` senza body. Se il destinatario è il chiamante, scade anche `__Host-cinder-refresh`; il client elimina il JWT in memoria e torna all’accesso. Cancellare un altro account non cambia il cookie del chiamante.
-- ID malformato o non positivo: `400`; Bearer assente o non valido, con CSRF valido: `401`; CSRF mancante/non valido o permesso insufficiente: `403`. Il filtro CSRF precede l’autorizzazione e può quindi restituire `403` anche senza Bearer.
+- ID malformato o non positivo: `400`; Bearer assente o non valido, con CSRF valido: `401`; CSRF mancante/non valido o permesso insufficiente: `403`. Il filtro CSRF precede l’autorizzazione e può quindi restituire `403` anche senza Bearer. Contesa dei lock o insieme dei partecipanti cambiato: `503 TEMPORARILY_UNAVAILABLE`, con rollback e senza retry.
 
 [Controller](../../springboot_app/app/src/main/java/webapp/auth/AuthController.java) · [Servizio](../../springboot_app/app/src/main/java/webapp/auth/AuthenticationService.java) · [Test PostgreSQL](../../springboot_app/app/src/test/java/webapp/auth/AccountDeletionDatabaseTests.java).
 
 ### Integrazione prevista con F13 e F06
 
-Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il solo cleanup amicizie F13; scambi F06 ancora da implementare.
+Decisioni dell’utente del **2026-11-18**, integrate il **2026-11-22** per il cleanup amicizie F13 e il **2026-11-30** per il cleanup F06 atomico e il ledger premi F07/F08.
 
 - La cancellazione logica deve eliminare tutte le richieste `pending` e le amicizie `accepted` che coinvolgono il destinatario, da entrambi i lati della coppia, secondo [F13](amicizie.md#cancellazione-degli-account-e-notifiche). Impostare `is_deleted` non attiva le cascate delle FK.
-- Gli scambi aperti pubblici e privati devono essere ripuliti, con rilascio degli hold di entrambi i partecipanti; gli scambi completati e il loro storico si conservano. Se il destinatario è il rispondente a un annuncio pubblico altrui ancora valido, il cleanup segue il rifiuto: originale ripubblicato con offerte e scadenza iniziali, senza hold. Se è già scaduto, nessuna ripubblicazione. Casi e responsabilità sono definiti in [F06](scambi-mercato.md#amicizie-e-cancellazione-degli-account).
+- Decisione dell’utente del **2026-11-30**: al soft delete si eliminano tutti gli annunci aperti coinvolti, pubblici e privati, anche quelli altrui cui il destinatario partecipa come rispondente. Si rilasciano gli hold di entrambi e si rimuovono le trattative prima degli annunci. Nessuna ripubblicazione al cleanup account: la scelta sostituisce il precedente rifiuto/ripubblicazione del 2026-11-18. Storico completato e trasferimenti conclusi restano conservati senza scadenza o job di cancellazione. [Contratto F06](scambi-mercato.md#amicizie-e-cancellazione-degli-account).
 - La matrice F01 di cancellazione account resta quella sopra: il permesso di `ADMIN` di cancellare un account non attribuisce il permesso F13 di intervenire direttamente sulle amicizie altrui. In F13 `USER` e `ADMIN` operano soltanto sulle proprie relazioni.
 
-Dal **2026-11-22** il cleanup F13 usa il lock del destinatario acquisito da F01, nella stessa transazione di revoca sessioni, rimozione token di recupero e soft delete. Le scritture F13 bloccano entrambi gli utenti in ordine crescente e ricontrollano `is_deleted` dopo i lock. Un errore provoca rollback di tutte le modifiche; ripetere il cleanup non introduce effetti aggiuntivi. [Evidenze e limiti F01/F13](../report/2026-11-22-implementazione-amicizie.md). Coordinamento con tutti i partecipanti F06 e cleanup degli scambi restano **DA DEFINIRE**; `204` non ne attesta l'implementazione. Restano invariati i codici e l'idempotenza della cancellazione account: gli errori `400`/`422` e `409`/`404` concordati per F13 non vengono applicati retroattivamente a F01.
+Dal **2026-11-22** il cleanup F13 usa il lock del destinatario acquisito da F01, nella stessa transazione di revoca sessioni, rimozione token di recupero e soft delete. Le scritture F13 bloccano entrambi gli utenti in ordine crescente e ricontrollano `is_deleted` dopo i lock. Un errore provoca rollback di tutte le modifiche; ripetere il cleanup non introduce effetti aggiuntivi. [Evidenze e limiti F01/F13](../report/2026-11-22-implementazione-amicizie.md). Decisione dell’utente del **2026-11-30**, implementata: cleanup scambi F06, cleanup amicizie, revoca sessioni, rimozione token di recupero e soft delete condividono una sola transazione. Prima dei lock si scoprono le controparti; chiamante, destinatario e controparti si bloccano in ordine crescente dopo il guard catalogo condiviso. Una rilettura controlla l’insieme: se l’insieme cambia si esegue rollback e si restituisce `503 TEMPORARILY_UNAVAILABLE`, senza retry automatici. Un errore annulla tutti gli effetti; lo storico completato resta conservato. Su scelta dell’utente del 2026-11-30 F06 non introduce retry, deduplicazione o workflow di recovery. La configurazione minima prevede guard catalogo e lock righe non attendenti, senza nuove opzioni di timeout, secondo il [contratto F06](scambi-mercato.md#guard-comuni-e-ordine-dei-lock). `204` attesta il commit comune; `503` non produce effetti parziali e non avvia retry. L’idempotenza della cancellazione è conservata. [Prove attuali di rollback e concorrenza](../report/2026-11-30-cleanup-account-scambi.md). Gli errori `400`/`422` e `409`/`404` concordati per F13 non vengono applicati retroattivamente a F01.
 
 ## Ciclo di vita, dati e concorrenza
 
@@ -460,7 +462,7 @@ Nella verifica del perimetro dei ruoli del **2026-11-11**, `mvnw.cmd verify` ha 
 ## Da definire
 
 - Invio delle email di recupero e notifica con template Thymeleaf: [dipendenza rinviata](invio-mail.md). Interfaccia e verifica integrata del recupero restano fuori dall’attività corrente.
-- Integrare e verificare la pulizia F13/F06 alla cancellazione account, definendo transazione, lock, concorrenza e recupero secondo la sezione dedicata.
+- Cleanup scambi F06 integrato e verificato nella transazione F01/F13 il 2026-11-30; estendere separatamente la copertura completa delle mutazioni F06 e coordinare le migrazioni dei colleghi. Nessun retry o recovery aggiunto.
 - Matrice dei permessi per le funzionalità ancora aperte; F13 conferma permessi identici di `USER` e `ADMIN` sulle sole proprie relazioni.
 
 ## Collegamenti

@@ -1,9 +1,11 @@
 # Battaglie PvE nel backend applicativo
 
+Aggiornamento infrastrutturale del **2026-11-30**: preparazione snapshot con guard catalogo `(1806, 0)` condiviso e lock utenti/mazzo non attendenti; conflitti restituiscono `503 TEMPORARILY_UNAVAILABLE` prima della chiamata al motore. Conservati isolamento `REPEATABLE READ`, guard battaglia F07 e deadline esistenti; le carte prenotate restano giocabili. [Implementazione e prove](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
+
 ID funzionalità: F07; dipendenze F01, F05 e F08.
 Specifica: flusso PvE, strategia **L2 + T2**, transazione di snapshot e budget 8/9/10 secondi confermati dall'utente.
-Implementazione applicativa: disponibile nei sorgenti correnti e chiamata da React, con visualizzatore del risultato della sessione. Responsabile: **DA DEFINIRE**.
-Ultimo aggiornamento significativo: **2026-11-27**, allineamento al seed V5 definitivo e alla rimozione di V9/V10. L’implementazione L2 + T2, snapshot `REPEATABLE READ`, budget 8/9/10 secondi e regole F05 condivise risale al 2026-11-20. Endpoint e payload applicativi e interni restano invariati.
+Implementazione applicativa: disponibile nei sorgenti correnti e chiamata da React; esito PvE, Scaglie e storico F08 persistiti dal backend. Responsabile: **DA DEFINIRE**.
+Ultimo aggiornamento significativo: **2026-11-30**, integrazione della persistenza PvE e dei premi nella transazione successiva alla chiamata motore. L’implementazione L2 + T2, snapshot `REPEATABLE READ`, budget 8/9/10 secondi e regole F05 condivise risale al 2026-11-20. Questa pagina resta dedicata al PvE; il contratto PvP è in [F07](sfide-simulazione.md).
 Fonti: decisioni dell'utente nella conversazione del 2026-11-19/20; [PR #36](https://github.com/aChiampo/gruppo-03-Cinder-Rift/pull/36), revisione `7018b4f2a1f0e1bb33d5d0afc586e4170079451d`.
 Verifica applicativa: test locali di orchestrazione con PostgreSQL e doppio HTTP del motore superati; verifiche finali della porzione corrente riportate sotto, distinte dalle evidenze precedenti.
 
@@ -13,7 +15,7 @@ Descrivere l'orchestrazione di una battaglia PvE nel flusso `frontend → spring
 
 Questa pagina approfondisce la porzione applicativa di [F07 — Sfide e simulazione](sfide-simulazione.md). Il documento [API delle battaglie per il FrontEnd](app-battaglie-api.md) è l'unico riferimento canonico di endpoint, header, payload e risposte HTTP di questa porzione. Qui sono definiti flusso server, concorrenza, dipendenze e decisioni aperte, senza duplicare i payload.
 
-La cronologia locale include la PR #36 con `786707a`, il merge `ec6a5dc` e l'orchestrazione applicativa di `73ad701`. I sorgenti correnti includono orchestrazione in `springboot_app/app`, deadline cooperative nel motore, validatore condiviso F05 e dati iniziali già corretti da V5. V3 definisce lo schema completo delle carte; V8 collega gli effetti tramite i `cards.id` generati, risolti per nome ed espansione CR01, senza codici carta o ID numerici prefissati. V9/V10 sono rimosse. [Verifica della riscrittura](../../springboot_app/app/README.md#verifica-della-riscrittura-del-2026-11-27). React invia il mazzo e mostra il risultato secondo il [comportamento FrontEnd](../FrontEnd/sfide-simulazione.md); non persiste il report.
+La cronologia locale include la PR #36 con `786707a`, il merge `ec6a5dc` e l'orchestrazione applicativa di `73ad701`. I sorgenti correnti includono orchestrazione in `springboot_app/app`, deadline cooperative nel motore, validatore condiviso F05 e dati iniziali già corretti da V5. V3 definisce lo schema completo delle carte; V8 collega gli effetti tramite i `cards.id` generati, risolti per nome ed espansione CR01, senza codici carta o ID numerici prefissati. V9/V10 sono rimosse. [Verifica storica pre-V12](../../springboot_app/app/README.md#verifica-storica-pre-v12-della-riscrittura-del-2026-11-27). React invia il mazzo e mostra il risultato secondo il [comportamento FrontEnd](../FrontEnd/sfide-simulazione.md); il backend persiste il report e l'accredito, mentre il client mantiene l'ultimo risultato nella sessione.
 
 ## API interna del motore implementata
 
@@ -133,8 +135,8 @@ L'endpoint resta dimostrativo: non implementa autenticazione, persistenza dei ri
 | Snapshot | Transazione applicativa breve `REPEATABLE READ`, con lock utente e mazzo; validazione e snapshot condividono la stessa vista committata. La transazione termina prima della chiamata remota. |
 | Accesso interno al motore | Confine di rete Docker, senza credenziali aggiuntive tra applicazione e motore; autenticazione e autorizzazione degli utenti nell'applicazione. Il binding locale di debug resta disponibile. |
 | Timeout | Budget cumulativo dall'ingresso nell'applicazione: deadline del motore a **8 secondi**, obiettivo di risposta applicativa entro **9 secondi**, abort frontend a **10 secondi**. |
-| Persistenza PvE | **DA DEFINIRE**. |
-| Ricompense e progressione della campagna | **DA DEFINIRE**. |
+| Persistenza del report PvE e premio Scaglie | Implementati; dettagli nel [contratto F08](storico-partite.md) e nel [nucleo premi F07](sfide-simulazione.md#nucleo-premi-f07). |
+| Progressione della campagna | **DA DEFINIRE**. |
 | Scoperta degli stage | **DA DEFINIRE**. |
 
 L'autenticazione e la proprietà sono obbligatorie per ogni chiamante. Non si introduce una delega all'uso dei mazzi altrui o una gerarchia implicita tra `ADMIN` e `USER`. Il flag `is_challengeable` riguarda la disponibilità al matchmaking: non certifica da solo la validità e non diventa un prerequisito PvE.
@@ -147,8 +149,9 @@ L'autenticazione e la proprietà sono obbligatorie per ogni chiamante. Non si in
 4. Rivalidare le copie secondo [F05](gestione-mazzi.md) e costruire lo snapshot nella stessa transazione breve `REPEATABLE READ`. I dati rappresentano la vista committata all'inizio della preparazione, senza letture miste fra validazione e statistiche. Le modifiche successive non cambiano lo snapshot già preparato. Questo approccio F07, scelto dall'utente, non implementa il guard catalogo del [protocollo comune proposto](Database/database-schema-v1.1.md#protocollo-transazionale-comune). I lock utente e mazzo coordinano i flussi F05 esistenti; futuri scrittori F06/F10 devono essere integrati esplicitamente.
 5. Costruire i metadati del partecipante usando il profilo server; espandere le copie nel formato interno corrente, includendo ID numerici, statistiche e modificatori degli equipaggiamenti provenienti dai dati server.
 6. Chiamare l'API interna con una deadline cooperativa T2 e un budget temporale compatibile con i 10 secondi complessivi. Non inoltrare il Bearer dell'utente: il confine di accesso scelto è la rete Docker, senza credenziali aggiuntive tra i servizi; il motore non autentica i metadati del partecipante.
-7. Validare la risposta, eliminare i contenuti tutorial e costruire la risposta pubblica. Gli errori interni vanno tradotti nel contratto API; uno snapshot interno malformato non deve essere presentato come errore imputabile al mazzo dell’utente.
-8. Terminare la richiesta e rilasciare il guard posseduto anche dopo timeout, errore o chiusura osservata del trasporto. Al timeout applicativo si interrompe l'attesa e si scarta il risultato tardivo. Non si ritenta automaticamente il POST; non si attende una riconciliazione del motore.
+7. Validare la risposta ed eliminare i contenuti tutorial; gli errori interni vanno tradotti nel contratto API e uno snapshot malformato non va presentato come errore imputabile al mazzo. Dopo un esito valido, aprire una transazione breve per salvare `battle_history` in modalità `PVE`, ledger e accredito.
+8. Restituire il risultato con `shardsAwarded` solo dopo il commit. Se la chiamata al motore fallisce o scade la deadline, non salvare storico né premio.
+9. Terminare la richiesta e rilasciare il guard posseduto anche dopo timeout, errore o chiusura osservata del trasporto. Al timeout applicativo si interrompe l'attesa e si scarta il risultato tardivo. Non si ritenta automaticamente il POST; non si attende una riconciliazione del motore.
 
 La scelta di lock non autorizza a mantenere automaticamente aperta una transazione sui dati utente per l'intera chiamata remota. Validazione, preparazione dei dati e guard di esecuzione sono responsabilità distinte.
 
@@ -158,11 +161,11 @@ Nella revisione consultata, `PveBattleService` costruisce il log completo antepo
 
 L'adattatore applicativo deve verificare il blocco iniziale corrispondente ai suggerimenti ricevuti, rimuoverlo e omettere il campo tutorial. Il resto del log conserva ordine, stringhe, spazi e ritorni a capo. Non filtrare per parola chiave e non eliminare globalmente messaggi uguali: l'operazione riguarda il prefisso definito dal contratto interno. Un'incoerenza del formato interno richiede gestione come errore di contratto, senza inoltrare suggerimenti per errore. Il titolo dello stage è metadato e rimane invariato, anche se contiene la parola «Tutorial».
 
-L'esito strutturato già presente nella PR è autorevole rispetto al testo del log. Non si deduce il vincitore confrontando nomi o analizzando frasi. Non vengono introdotti ID di battaglia, eventi strutturati, premi o stato della campagna nella risposta.
+L'esito strutturato già presente nella PR è autorevole rispetto al testo del log. Non si deduce il vincitore confrontando nomi o analizzando frasi. La risposta applicativa aggiunge `shardsAwarded`; non vengono introdotti ID di battaglia, eventi strutturati o stato della campagna.
 
 ## Concorrenza, durata del lock e richieste ripetute
 
-Il guard è riferito all'utente, non alla sessione, al mazzo o allo stage: due schede o due sessioni dello stesso utente concorrono per lo stesso accesso. Gli altri utenti restano indipendenti. Dopo il termine e il rilascio del guard, un nuovo invio avvia una nuova simulazione; non si definisce una deduplicazione permanente delle richieste concluse.
+Il guard è riferito all'utente, non alla sessione, al mazzo o allo stage: due schede o due sessioni dello stesso utente concorrono per lo stesso accesso. Gli altri utenti restano indipendenti. Dopo il termine e il rilascio del guard, un nuovo invio avvia una nuova simulazione e genera un nuovo storico/premio se completata; non si definisce una deduplicazione permanente né si richiedono chiavi di idempotenza al client.
 
 L'acquisizione deve essere atomica. Un controllo «libero» seguito da un'assegnazione separata non protegge dalla concorrenza. Solo il proprietario corrente può rilasciare o rinnovare il guard. La disabilitazione del pulsante nel frontend non sostituisce questa protezione server.
 
@@ -241,11 +244,11 @@ I futuri endpoint interni di stato/cancellazione, il protocollo contro gli avvii
 
 ## Persistenza, ricompense e campagna
 
-[F08](storico-partite.md) e la [specifica del database](Database/database-schema-v1.1.md#storico-battaglie) documentano già `BATTLE_HISTORY`: due partecipanti con FK obbligatorie a utenti, vincitore nullable, fotografie dei mazzi, data e variazione di classifica. Le migrazioni applicative V1–V6 non creano lo storico.
+[F08](storico-partite.md) e la [specifica del database](Database/database-schema-v1.1.md#storico-battaglie) documentano `BATTLE_HISTORY`: per PvE `player_a_id` è l'utente, mentre `player_b_id` e lo snapshot B sono null; il vincitore è valorizzato solo per la vittoria. V12 crea la tabella e V15 il ledger premi.
 
-Non è corretto dichiarare assente ogni documentazione della tabella, ma quella esistente non definisce il bot PvE né la conservazione del log testuale della PR. Rappresentazione dell'avversario, record PvE, formato del log salvato, conservazione e migrazione restano **DA DEFINIRE**. Non inventare un utente bot o una nuova tabella di storico in questa fase.
+Il servizio invoca il motore fuori transazione. Solo dopo un esito valido apre una transazione breve che salva modalità `PVE`, snapshot del mazzo, log, ledger e credito Scaglie; il completamento HTTP restituisce `shardsAwarded` dopo il commit. Non è richiesta una chiave di idempotenza al client: ogni nuova battaglia completata produce una nuova riga e un nuovo premio. Un errore del motore o una deadline esaurita non crea storico né credito. La risposta PvE non definisce un ID pubblico della battaglia.
 
-Ricompense e progressione della campagna restano **DA DEFINIRE**, senza applicazione implicita delle regole di ranking PvP. Anche la scoperta degli stage rimane **DA DEFINIRE**. Un eventuale registro operativo L3/T3 non decide automaticamente questi aspetti di dominio.
+Gli importi e i casi premiati sono definiti nel [contratto F07](sfide-simulazione.md#nucleo-premi-f07). Progressione della campagna e scoperta degli stage restano **DA DEFINIRE**. Un eventuale registro operativo L3/T3 non decide automaticamente questi aspetti di dominio.
 
 ## Criteri di accettazione da verificare
 
@@ -261,6 +264,7 @@ Ricompense e progressione della campagna restano **DA DEFINIRE**, senza applicaz
 | F07-APP-08 | Deadline HTTP raggiunta o browser disconnesso. | Risposta/errore di trasporto coerenti con il contratto; comportamento del guard conforme all'opzione selezionata. |
 | F07-APP-09 | Crash, perdita della sessione DB, lease scaduta o risposta del motore persa. | Garanzie e recupero verificati secondo L/T selezionati; nessuna pulizia da parte di un vecchio proprietario. |
 | F07-APP-10 | Risposta inattesa del motore o cataloghi non allineati. | Errore di integrazione, senza attribuire il difetto al chiamante. |
+| F07-APP-11 | Risultato PvE valido, poi errore di persistenza/credito; richiesta PvE completata nuovamente dopo il rilascio del guard. | Storico, ledger e credito fanno commit o rollback insieme; ogni richiesta completata produce una riga e un premio distinti. |
 
 Per gli scenari di crash e perdita di sessione DB valgono i limiti L2 + T2 accettati dall'utente. Non sono stati iniettati guasti del processo o della rete; le verifiche correnti distinguono questi limiti dal timeout HTTP effettivamente provato.
 
@@ -269,9 +273,10 @@ Per gli scenari di crash e perdita di sessione DB valgono i limiti L2 + T2 accet
 - **IMPLEMENTATA:** combinazione L2 + T2, su decisione dell'utente del 2026-11-20; guard PostgreSQL, deadline cooperativa e budget cumulativo 8/9/10 secondi.
 - **CONFERMATO:** rilascio alla conclusione HTTP anche in esito incerto, senza registro operativo o recupero forte; possibile sovrapposizione remota dopo guasti accettata.
 - **IMPLEMENTATA:** consistenza di validazione e snapshot tramite transazione breve applicativa `REPEATABLE READ`; coordinamento del futuro protocollo condiviso F06/F10 ancora da integrare.
-- **CONFERMATO:** autenticazione e autorizzazione degli utenti nell'applicazione; confine di accesso applicazione-motore affidato alla rete Docker, senza ulteriori credenziali interne; binding locale di debug mantenuto.
-- **DA DEFINIRE:** persistenza PvE, ricompense, progressione della campagna e scoperta degli stage.
-- Dipendenze note: client e adattatore visuale React presenti, con dipendenza dal formato testuale del log; persistenza F08 e funzionalità complete PvP escluse dalla porzione corrente.
+- **PRESENTE NEL CODICE, LIMITE DI SICUREZZA:** autenticazione e autorizzazione degli utenti nell'applicazione. Il motore è raggiunto sulla rete Docker, ma non riceve credenziali di servizio né autentica le chiamate; il binding locale di debug è mantenuto. Il token interno app→motore non è implementato; la rete non sostituisce l'autenticazione del servizio. Il dettaglio del flusso PvP è in [F07](sfide-simulazione.md#architettura-e-responsabilità).
+- **IMPLEMENTATA:** persistenza PvE, accredito Scaglie e risposta post-commit; verifica corrente con test database riportata in [F07/F08](sfide-simulazione.md) e nel [riepilogo del progetto](../README.md).
+- **DA DEFINIRE:** progressione della campagna e scoperta degli stage.
+- Dipendenze note: client e adattatore visuale React presenti per PvE, con dipendenza dal formato testuale del log. La consultazione React dello storico F08 resta esclusa; storico e PvP Ranked/Amichevoli sono documentati nei rispettivi [contratti F07/F08](sfide-simulazione.md).
 
 La revisione della PR dichiara 25 test JUnit superati il 2026-11-19. È un'evidenza riportata dall'autore, non una nuova esecuzione di questa attività né una verifica dell'integrazione applicativa.
 

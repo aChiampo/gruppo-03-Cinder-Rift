@@ -3,7 +3,6 @@ package webapp.card;
 import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,7 +20,6 @@ import jakarta.validation.constraints.Positive;
 /** Administrative endpoints for card catalog management. */
 @RestController
 @RequestMapping("/api/admin/cards")
-@Validated
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Card administration", description = "Admin-only card catalog management")
 public class CardManagementController {

@@ -50,7 +50,7 @@ public class PackOpeningRepository {
     void lockActiveUser(int userId) {
         var active = jdbc.sql("""
                 SELECT u.id FROM users u JOIN roles r ON r.id = u.id_role
-                WHERE u.id = :id AND NOT u.is_deleted AND r.code = 'USER' FOR SHARE OF u
+                WHERE u.id = :id AND NOT u.is_deleted AND r.code = 'USER' FOR UPDATE OF u NOWAIT
                 """).param("id", userId).query(Integer.class).optional();
         if (active.isEmpty()) throw new PackOpeningFailure(403, "FORBIDDEN", "The account cannot open packs.");
     }

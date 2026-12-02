@@ -47,6 +47,8 @@ class PackDeletionDatabaseTests {
         connection.setSchema(schema);
         var isolated = new SingleConnectionDataSource(connection, true);
         jdbc = JdbcClient.create(isolated);
+        // This disposable schema exercises deletion independently of the seeded shop.
+        jdbc.sql("DELETE FROM packs").update();
         packId = jdbc.sql("""
                 INSERT INTO packs (id_artwork_pull_rates, pack_name, pack_description, pack_price,
                     allowed_factions, allowed_types, allowed_expansions, allowed_rarities)
@@ -65,7 +67,7 @@ class PackDeletionDatabaseTests {
                 () -> new DataSourceTransactionManager(isolated));
         transactions.registerBean(PackService.class, () -> new PackService(
                 new PackRepository(jdbc, json), new CardCatalogRepository(jdbc), json,
-                new PackConfigurationValidationService(new PackDrawRepository(jdbc))));
+                new PackConfigurationValidationService(new PackDrawRepository(jdbc)), new webapp.locking.TransactionLocks(jdbc)));
         transactions.refresh();
         packs = transactions.getBean(PackService.class);
     }

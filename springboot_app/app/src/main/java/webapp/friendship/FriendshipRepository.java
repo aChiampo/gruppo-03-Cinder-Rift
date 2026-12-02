@@ -18,6 +18,9 @@ class FriendshipRepository {
     FriendshipRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     List<Person> lockUsers(int actor, int other) {
+        var locks = new webapp.locking.TransactionLocks(jdbc);
+        locks.catalogUse();
+        locks.users(java.util.List.of(actor, other));
         return jdbc.sql("""
                 SELECT id, nickname, url_user_icon, is_deleted FROM users
                 WHERE id IN (:actor, :other) ORDER BY id FOR UPDATE

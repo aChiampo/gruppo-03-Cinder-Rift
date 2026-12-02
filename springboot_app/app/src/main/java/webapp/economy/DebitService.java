@@ -3,28 +3,34 @@ package webapp.economy;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import webapp.locking.TransactionLocks;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Shared ordinary spending: debits and the feature's credits must commit or roll back together. */
 @Service
 public class DebitService {
+    private final TransactionLocks locks;
     private final JdbcClient jdbc;
     private final ReservationReader reservations;
 
-    public DebitService(JdbcClient jdbc, ReservationReader reservations) {
+    public DebitService(JdbcClient jdbc, ReservationReader reservations, TransactionLocks locks) {
         this.jdbc = jdbc;
+        this.locks = locks;
         this.reservations = reservations;
     }
 
     /**
      * Spends only unreserved Scaglie, including a zero-cost operation.
      * Callers authorize the feature; multi-user operations must first lock all users in ID order.
-     * F06 settlement must consume its own holds in the same transaction before using ordinary spending.
+     * F06 settlement requires a separate operation and must never call ordinary spending.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public DebitResult debitScaglie(int userId, long amount) {
         if (amount < 0) throw new IllegalArgumentException("A debit cannot be negative");
+        locks.catalogUse();
+        locks.users(java.util.List.of(userId));
+        locks.inventories(java.util.List.of(userId));
         var active = jdbc.sql("SELECT id FROM users WHERE id = :user AND NOT is_deleted FOR UPDATE NOWAIT")
                 .param("user", userId).query(Integer.class).optional();
         if (active.isEmpty()) throw new EconomyFailure(403, "FORBIDDEN", "The account cannot spend resources.");
