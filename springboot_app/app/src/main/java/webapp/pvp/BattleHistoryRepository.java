@@ -22,7 +22,7 @@ public class BattleHistoryRepository {
             deck_a_snapshot::text AS deck_a_snapshot,
             deck_b_snapshot::text AS deck_b_snapshot,
             battle_log::text AS battle_log,
-            ranking_delta, created_at,
+            ranking_delta, player_a_ranking_delta, player_b_ranking_delta, created_at,
             (SELECT jsonb_agg(jsonb_build_object(
                 'userId', br.user_id,
                 'policyCode', br.policy_code,
@@ -50,9 +50,10 @@ public class BattleHistoryRepository {
         String sql = """
                 INSERT INTO battle_history (
                     mode, player_a_id, player_b_id, winner_id, outcome,
-                    deck_a_snapshot, deck_b_snapshot, battle_log, ranking_delta
+                    deck_a_snapshot, deck_b_snapshot, battle_log, ranking_delta,
+                    player_a_ranking_delta, player_b_ranking_delta
                 )
-                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?)
                 RETURNING """ + " " + SELECT_COLUMNS;
 
         return jdbc.queryForObject(
@@ -66,7 +67,9 @@ public class BattleHistoryRepository {
                 deckAJson,
                 deckBJson,
                 battleLogJson,
-                entry.rankingDelta());
+                entry.rankingDelta(),
+                entry.playerARankingDelta(),
+                entry.playerBRankingDelta());
     }
 
     /** Returns one persisted battle history record by id, if present. */
@@ -104,6 +107,9 @@ public class BattleHistoryRepository {
         JsonNode deckBSnapshot = parseJson(rs.getString("deck_b_snapshot"));
         List<String> battleLog = parseLog(rs.getString("battle_log"));
         int rankingDelta = rs.getInt("ranking_delta");
+        boolean isRanked = "RANKED".equalsIgnoreCase(mode);
+        Integer playerARankingDelta = isRanked ? rs.getInt("player_a_ranking_delta") : null;
+        Integer playerBRankingDelta = isRanked ? rs.getInt("player_b_ranking_delta") : null;
         OffsetDateTime createdAt = rs.getObject("created_at", OffsetDateTime.class);
         List<BattleRewardView> rewards = parseRewards(rs.getString("rewards"));
         return new BattleHistoryEntry(
@@ -118,7 +124,9 @@ public class BattleHistoryRepository {
                 battleLog,
                 rankingDelta,
                 createdAt.toInstant(),
-                rewards);
+                rewards,
+                playerARankingDelta,
+                playerBRankingDelta);
     }
 
     private JsonNode parseJson(String raw) {

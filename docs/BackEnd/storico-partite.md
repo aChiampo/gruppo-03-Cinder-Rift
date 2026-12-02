@@ -1,8 +1,8 @@
 # Storico delle partite
 
 ID: F08 · Perimetro: confermato; specifica tecnica backend approfondita, presentazione frontend da completare.
-Implementazione: persistenza e lettura Ranked/Friendly/PvE implementate in `springboot_app/app`; Ranked e PvE collegano il ledger premi. Interfaccia storico non integrata. Responsabile: DA DEFINIRE (Software Developer).
-Ultimo aggiornamento significativo: **2026-11-30**, integrazione premi Ranked/PvE e storico PvE.
+Implementazione: persistenza e lettura Ranked/Friendly/PvE implementate in `springboot_app/app`; Ranked aggiorna i punti ranking (V19) e Ranked/PvE collegano il ledger premi. Interfaccia storico ed endpoint leaderboard non implementati. Responsabile: DA DEFINIRE (Software Developer).
+Ultimo aggiornamento significativo: **2026-12-02**, estensione V19 con `player_a_ranking_delta` e `player_b_ranking_delta` su `battle_history` e `CHECK (ranking_points >= 0)` su `users`.
 
 ## Persistenza V12
 
@@ -12,7 +12,7 @@ Ultimo aggiornamento significativo: **2026-11-30**, integrazione premi Ranked/Pv
 - `pvp_matchmaking_queue`: ticket, utente, mazzo, snapshot JSONB, stato, riferimento facoltativo allo storico e timestamp. Gli stati ammessi dal vincolo sono `WAITING`, `MATCHING`, `MATCHED`, `CANCELLED`. Un indice univoco parziale consente un solo ticket attivo per utente tra `WAITING` e `MATCHING`. Utente e mazzo sono rimossi a cancellazione fisica; il riferimento allo storico diventa nullo.
 - `pvp_challenges`: challenger, opponent, mazzo e snapshot del challenger, mazzo nullable dell'opponent, stato, riferimento facoltativo allo storico e timestamp di creazione/risposta. Il vincolo esclude l'auto-sfida; gli stati ammessi sono `PENDING`, `COMPLETED`, `DECLINED`, `CANCELLED`. Gli utenti e il mazzo challenger hanno FK `ON DELETE CASCADE`; il mazzo opponent e il riferimento allo storico usano `ON DELETE SET NULL`. Indici per partecipante, stato e data supportano le letture.
 
-Le sfide completate, i match Ranked e le simulazioni PvE completate persistono il report; `ranking_delta` è `0`. Per PvE `player_a_id` è l'utente, mentre `player_b_id` e `deck_b_snapshot` sono null; `winner_id` è valorizzato solo per `VICTORY`. Snapshot e log conservano il risultato senza dipendere dalla successiva composizione dei mazzi o dal log di sessione del client.
+Le sfide completate, i match Ranked e le simulazioni PvE completate persistono il report; `ranking_delta` resta `0`. La migrazione `V19__add_ranked_points_constraints_and_history_deltas.sql` aggiunge `users_ranking_points_check` (`CHECK (ranking_points >= 0)`) su `users` e le colonne `player_a_ranking_delta` e `player_b_ranking_delta` (`integer NOT NULL DEFAULT 0`) su `battle_history`, valorizzate con i delta effettivi per le sole partite `RANKED` (`+350` vittoria, `-100` sconfitta con pavimento `0`, `0` pareggio). Per PvE `player_a_id` è l'utente, mentre `player_b_id` e `deck_b_snapshot` sono null; `winner_id` è valorizzato solo per `VICTORY`. Snapshot e log conservano il risultato senza dipendere dalla successiva composizione dei mazzi o dal log di sessione del client.
 
 La cancellazione account applicativa è un soft delete: conserva la riga utente, quindi le FK della V12 non eliminano automaticamente righe PvP. Il cleanup F01/F13 elimina amicizie, non sfide o storico. Le azioni `CASCADE`/`SET NULL` descritte sopra si applicano a una cancellazione fisica, non all'endpoint di cancellazione logica.
 
@@ -41,7 +41,8 @@ Non sono implementati parametri di pagina, dimensione o offset. L'ordinamento è
 | `outcome` | Esito prodotto dal motore |
 | `deckASnapshot`, `deckBSnapshot` | Snapshot JSON dei mazzi; il secondo può essere `null` |
 | `battleLog` | Array di righe di log |
-| `rankingDelta` | Intero, `0` nell'implementazione attuale |
+| `rankingDelta` | Intero, `0` (mantenuto per retrocompatibilità) |
+| `playerARankingDelta`, `playerBRankingDelta` | Facoltativi (`@JsonInclude(NON_NULL)`); interi con i delta effettivi di `users.ranking_points` presenti solo per `RANKED`, omessi per `FRIENDLY` e `PVE` |
 | `createdAt` | Data/ora di creazione |
 | `rewards` | Facoltativo; array di `{userId, policyCode, resourceType, amount}` per ogni premio assegnato. Assente per Friendly. |
 
@@ -49,7 +50,7 @@ Il servizio non applica paginazione. La risposta HTTP di successo è `200`; l'au
 
 ## Limiti e punti aperti
 
-- Non sono implementate classifiche Elo o variazioni di `rankingDelta`; i report conservano `0`. Il ledger contiene al momento i premi Scaglie Ranked/PvE, senza storico delle altre risorse o altre logiche premio.
+- Non è implementato alcun endpoint leaderboard; `rankingDelta` resta `0` per retrocompatibilità, mentre `playerARankingDelta` e `playerBRankingDelta` espongono le variazioni effettive dei punti ranking per `RANKED`. Il ledger `battle_rewards` contiene solo i premi `COBALT_SHARDS` Ranked/PvE (non i punti ranking).
 - La schermata React F08 e le chiamate client allo storico non sono implementate.
 - Retention, esportazione e ulteriori filtri non sono definiti.
 - Il dettaglio delle regole e del report di combattimento resta coordinato con [F07](sfide-simulazione.md) e con la [proposta Digital](../Digital/regolamento-base.md#14-resoconto-della-partita).

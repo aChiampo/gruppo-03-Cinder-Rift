@@ -32,6 +32,8 @@ import webapp.reward.BattleRewardStatus;
 public class PvpQueueService {
     private static final Logger LOG = LoggerFactory.getLogger(PvpQueueService.class);
     private static final String RANKED_MODE = "RANKED";
+    private static final int RANKED_WIN_DELTA = 350;
+    private static final int RANKED_LOSS_DELTA = -100;
 
     private final PostgresBattleGuard guards;
     private final BattleSnapshotService snapshots;
@@ -145,21 +147,42 @@ public class PvpQueueService {
             throw BattleFailure.integration();
         }
         if (!RANKED_MODE.equals(engineResponse.mode())) throw BattleFailure.integration();
-        Integer winnerId = parseWinnerId(engineResponse.winnerUserId(), opponent.userId(), playerBUserId);
+        int playerAUserId = opponent.userId();
+        if (playerAUserId == playerBUserId) throw BattleFailure.integration();
+        Integer winnerId = parseWinnerId(engineResponse.winnerUserId(), playerAUserId, playerBUserId);
         BattleRewardContext rewardContext = rankedRewardContext(
-                engineResponse.outcome(), opponent.userId(), playerBUserId, winnerId);
-        NewBattleHistoryEntry historyCommand = new NewBattleHistoryEntry(
-                RANKED_MODE,
-                opponent.userId(),
-                playerBUserId,
-                winnerId,
-                engineResponse.outcome(),
-                json.valueToTree(opponent.deck()),
-                json.valueToTree(playerBDeck),
-                engineResponse.battleLog(),
-                0);
+                engineResponse.outcome(), playerAUserId, playerBUserId, winnerId);
+        BattleRewardOutcome playerAOutcome = rewardContext.participants().get(0).outcome();
+        BattleRewardOutcome playerBOutcome = rewardContext.participants().get(1).outcome();
+        var deckASnapshot = json.valueToTree(opponent.deck());
+        var deckBSnapshot = json.valueToTree(playerBDeck);
+
         TransactionTemplate tx = shortTransaction(null);
         return tx.execute(status -> {
+            Map<Integer, Integer> currentPoints = repository.lockUsersRankingPoints(playerAUserId, playerBUserId);
+            RankingUpdate playerAUpdate = computeRankingUpdate(currentPoints.get(playerAUserId), playerAOutcome);
+            RankingUpdate playerBUpdate = computeRankingUpdate(currentPoints.get(playerBUserId), playerBOutcome);
+
+            // Persist updates in ascending user ID order, matching the row lock order.
+            int firstId = Math.min(playerAUserId, playerBUserId);
+            int secondId = Math.max(playerAUserId, playerBUserId);
+            repository.updateRankingPoints(firstId,
+                    firstId == playerAUserId ? playerAUpdate.newPoints() : playerBUpdate.newPoints());
+            repository.updateRankingPoints(secondId,
+                    secondId == playerAUserId ? playerAUpdate.newPoints() : playerBUpdate.newPoints());
+
+            NewBattleHistoryEntry historyCommand = new NewBattleHistoryEntry(
+                    RANKED_MODE,
+                    playerAUserId,
+                    playerBUserId,
+                    winnerId,
+                    engineResponse.outcome(),
+                    deckASnapshot,
+                    deckBSnapshot,
+                    engineResponse.battleLog(),
+                    0,
+                    playerAUpdate.actualDelta(),
+                    playerBUpdate.actualDelta());
             BattleHistoryEntry saved = battleHistory.recordBattle(historyCommand);
             var grants = battleRewards.award(saved.id(), rewardContext);
             int updated = repository.markMatched(opponent.ticketId(), selfTicketId, saved.id());
@@ -168,6 +191,18 @@ public class PvpQueueService {
             }
             return saved.withRewards(grants);
         });
+    }
+
+    private static RankingUpdate computeRankingUpdate(int currentPoints, BattleRewardOutcome outcome) {
+        int newPoints = switch (outcome) {
+            case WIN -> Math.addExact(currentPoints, RANKED_WIN_DELTA);
+            case LOSS -> Math.max(0, currentPoints + RANKED_LOSS_DELTA);
+            case DRAW -> currentPoints;
+        };
+        return new RankingUpdate(newPoints, newPoints - currentPoints);
+    }
+
+    private record RankingUpdate(int newPoints, int actualDelta) {
     }
 
     private static BattleRewardContext rankedRewardContext(

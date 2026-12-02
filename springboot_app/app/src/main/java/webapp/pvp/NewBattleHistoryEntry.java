@@ -13,8 +13,24 @@ public record NewBattleHistoryEntry(
         JsonNode deckASnapshot,
         JsonNode deckBSnapshot,
         List<String> battleLog,
-        int rankingDelta) {
+        int rankingDelta,
+        int playerARankingDelta,
+        int playerBRankingDelta) {
     public NewBattleHistoryEntry {
         battleLog = battleLog == null ? List.of() : List.copyOf(battleLog);
+    }
+
+    public NewBattleHistoryEntry(
+            String mode,
+            int playerAId,
+            Integer playerBId,
+            Integer winnerId,
+            String outcome,
+            JsonNode deckASnapshot,
+            JsonNode deckBSnapshot,
+            List<String> battleLog,
+            int rankingDelta) {
+        this(mode, playerAId, playerBId, winnerId, outcome, deckASnapshot, deckBSnapshot,
+                battleLog, rankingDelta, 0, 0);
     }
 }

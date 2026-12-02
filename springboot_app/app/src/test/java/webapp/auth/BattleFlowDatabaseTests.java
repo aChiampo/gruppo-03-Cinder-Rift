@@ -195,6 +195,12 @@ class BattleFlowDatabaseTests {
                 """).param("user", owner.user().id()).query(Integer.class).single();
         assertThat(jdbc.sql("SELECT ranking_delta FROM battle_history WHERE id = :id")
                 .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT player_a_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT player_b_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :id")
                 .param("id", historyId).query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
@@ -203,6 +209,9 @@ class BattleFlowDatabaseTests {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(history.get(0).get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
+        assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+        assertThat(history.get(0).has("playerARankingDelta")).isFalse();
+        assertThat(history.get(0).has("playerBRankingDelta")).isFalse();
         try (var next = guards.acquire(owner.user().id(), BattleBudget.start(Clock.systemUTC()))) { assertThat(next).isNotNull(); }
     }
 
@@ -232,6 +241,8 @@ class BattleFlowDatabaseTests {
         assertThat(result.get("shardsAwarded").intValue()).isEqualTo(expectedAmount);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
                 .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(expectedAmount);
+        assertThat(jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT outcome FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
                 .param("user", owner.user().id()).query(String.class).single()).isEqualTo(outcome);
         Integer winnerId = jdbc.sql("""
