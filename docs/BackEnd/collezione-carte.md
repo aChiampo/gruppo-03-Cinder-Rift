@@ -2,7 +2,9 @@
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: **2026-11-30**. Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici script SQL in ordine, confrontati i dati delle 60 nuove carte con i JSON sorgente e verificati 90 asset WebP, collezione dimostrativa di 90 carte, 13 associazioni effetto e i pool dei due pacchetti. Verificata anche un’installazione con nomi preesistenti e salti nelle sequenze. Flyway, test Java, API e PostgreSQL 18 non eseguiti. Schema: [database v1.1](Database/database-schema-v1.1.md).
+Ultimo aggiornamento significativo: **2026-11-30**, la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+
+Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici script SQL in ordine, confrontati i dati delle 60 nuove carte con i JSON sorgente e verificati 90 asset WebP, collezione dimostrativa di 90 carte, 13 associazioni effetto e i pool dei due pacchetti. Verificata anche un’installazione con nomi preesistenti e salti nelle sequenze. Flyway, test Java, API e PostgreSQL 18 non eseguiti. Schema: [database v1.1](Database/database-schema-v1.1.md).
 
 ## Obiettivo e decisioni note
 
@@ -116,7 +118,7 @@ Esempio illustrativo:
 }
 ```
 
-`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
+`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. Su decisione dell’utente del **2026-11-30**, l’aggiornamento di tale contatore compete alla collezione ed è assunto disponibile come dipendenza F06; la funzione manca nel codice corrente e non è implementata da questa attività. Il futuro scrittore usa il medesimo lock esclusivo utente e rifiuta riduzioni sotto gli hold vivi; questa nota non introduce endpoint di scrittura o nuove regole di incremento. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
 
 ## Errori e persistenza
 
@@ -174,7 +176,7 @@ Aggiornamento del **2026-11-27**. [V3](../../springboot_app/app/src/main/resourc
 
 I 30 file in [public/img/cards](../../cinder-rift/public/img/cards/) contengono soltanto l'illustrazione centrale ritagliata dagli originali forniti nella cartella locale `Carte/`, con nomi stampati verificati contro il seed V5. Sono WebP lossless, senza ridimensionamento o rigenerazione dell'illustrazione; cornici, pannelli del titolo, statistiche e testi sono esclusi. Il retro comune non rappresenta una carta e non entra nella migrazione. Gli originali restano esterni al repository; `source_image` ne conserva il nome originale.
 
-La catena riscritta V1–V8, V11 e V13–V14 è destinata a un database nuovo; non aggiorna automaticamente una vecchia cronologia Flyway. Gli URL sono relativi all’origine del frontend: Vite e Nginx servono gli asset da `/img/cards/`. Ricostruire e distribuire anche il frontend con i file; il backend non serve queste immagini. La ricreazione del database applicativo resta un’operazione separata. Le verifiche datate sotto precedono questa riscrittura.
+La catena combinata V1–V8, V11–V15 e V18 è destinata a un database nuovo; non aggiorna automaticamente una vecchia cronologia Flyway. V12 aggiunge soltanto le tabelle PvP/storico e non modifica il catalogo o gli asset F04; V13/V14 aggiungono lo schema F03, V15 il ledger premi e V18 lo schema F06. Gli URL sono relativi all’origine del frontend: Vite e Nginx servono gli asset da `/img/cards/`. Ricostruire e distribuire anche il frontend con i file; il backend non serve queste immagini. La ricreazione del database applicativo resta un’operazione separata. Le verifiche datate sotto precedono questa riscrittura.
 
 Verifica locale del **2026-11-22**, copia di lavoro di `test-connessione`: il test `RoundConfigurationMigrationDatabaseTests` passa con JDK 21.0.11 e PostgreSQL 18.6 in un container temporaneo dedicato. Flyway applica V1–V10 su schema vuoto e non applica ulteriori migrazioni al secondo avvio. Comando dalla cartella backend, con le variabili di prova documentate: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=RoundConfigurationMigrationDatabaseTests" test`.
 
@@ -186,8 +188,9 @@ Controlli SQL separati, nello stesso database isolato, verificano tutte le 30 as
 - `CARDS_ARTS` ha PK `(id_card, art_code)`, `id_art` auto-incrementale univoco e unicità `(id_card, id_art)`. La FK composta della collezione garantisce che l'arte appartenga alla carta; l'URL dell'arte rimane nullable.
 - `owned_replica` è obbligatorio e maggiore di zero; `tradable_replica` è obbligatorio e compreso fra zero e il possesso. Una tripla assente significa zero solo dopo una lettura riuscita. Il trasferimento dell'ultima copia elimina la riga.
 - Le copie scambiabili disponibili sono `tradable_replica` meno la somma degli hold non scaduti della stessa tripla. Prenotare non modifica i due contatori. Prima di eliminare una riga occorre consumare o rilasciare gli hold attivi; non esiste una FK degli hold alla riga volatile di possesso.
-- I mazzi scelgono esplicitamente `id_card_art`. Possesso per variante, effetti dei trasferimenti sui mazzi e disponibilità per il gioco richiedono validazione backend; le prenotazioni economiche non decidono da sole la giocabilità.
-- Il modello completo prevede il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune). Nel modello completo, la cancellazione logica di carte o espansioni invalida prima le trattative e rilascia entrambi i lati, poi converte le copie e ripulisce collezione e mazzi; tassi e frammenti restano da definire. Il CRUD F10 corrente rifiuta invece la modifica o cancellazione di carte presenti in collezioni o mazzi; non implementa ancora questi flussi futuri.
+- Al completamento F06, per ogni variante il cedente perde la quantità ceduta da entrambi i contatori; il ricevente aumenta soltanto `owned_replica`, con `tradable_replica` invariato o inizializzato a zero. Entrate e uscite della stessa variante non compensano il consumo di scambiabilità. [Regola canonica F06](scambi-mercato.md#copie-trasferite-al-completamento), documentata e non implementata.
+- I mazzi scelgono esplicitamente `id_card_art`. Possesso per variante, effetti dei trasferimenti sui mazzi e disponibilità per il gioco richiedono validazione backend; le copie prenotate restano giocabili su decisione dell’utente del 2026-11-30, senza sottrarre gli hold dal possesso.
+- Il [protocollo transazionale comune](Database/database-schema-v1.1.md#protocollo-transazionale-comune) usa il guard catalogo advisory di transazione approvato e implementato il 2026-11-30 nei servizi esistenti. [Lock e validazioni disponibili](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30). La [prima versione F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata) estende il rifiuto delle cancellazioni/sostituzioni arti ai riferimenti aperti non scaduti; resta il rifiuto corrente per carte in collezioni o mazzi. Conversione forzata e pulizia automatica dei mazzi rinviate; integrazione F06 soltanto documentata.
 
 ## Da definire
 

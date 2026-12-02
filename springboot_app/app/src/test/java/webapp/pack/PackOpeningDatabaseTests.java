@@ -352,21 +352,53 @@ class PackOpeningDatabaseTests {
         verifyNoInteractions(random);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"artwork", "card", "art", "rarity", "type"})
+    void catalogRowContentionRejectsOpeningBeforeDrawing(String resource) throws Exception {
+        String sql = switch (resource) {
+            case "artwork" -> "SELECT id FROM artwork_pull_rates WHERE id = (SELECT id_artwork_pull_rates FROM packs WHERE id = " + packId + ") FOR UPDATE";
+            case "card" -> "SELECT id FROM cards WHERE id = " + common + " FOR UPDATE";
+            case "art" -> "SELECT id_art FROM cards_arts WHERE id_card = " + common + " FOR UPDATE";
+            case "rarity" -> "SELECT id FROM rarities WHERE id = (SELECT id_rarity FROM cards WHERE id = " + common + ") FOR UPDATE";
+            default -> "SELECT id FROM slot_pull_type WHERE id IN (SELECT id_slot_pull_type FROM pack_slots WHERE id_pack = " + packId + ") FOR UPDATE";
+        };
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.createStatement()) { statement.executeQuery(sql).close(); }
+            assertTimeoutPreemptively(Duration.ofSeconds(3), () -> openRequest(user, request(1))
+                    .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("TEMPORARILY_UNAVAILABLE")));
+            verifyNoInteractions(random);
+            assertThat(quantity(packId)).isEqualTo(5);
+            assertThat(owned(common)).isZero();
+            connection.rollback();
+        }
+        openRequest(user, request(1)).andExpect(status().isOk());
+    }
+
     @Test
-    void concurrentDifferentPackTypesAddToTheSameVariantWithoutLosingCopies() throws Exception {
+    void differentPackTypesRejectAConflictingUserWriterWithoutLosingCopies() throws Exception {
         int other = product();
         own(user, other, 2);
-        var start = new CountDownLatch(1);
+        var written = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        doAnswer(i -> {
+            i.callRealMethod();
+            written.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Opening was not released");
+            return null;
+        }).when(ownership).saveMercy(anyInt(), anyInt(), anyInt());
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var first = executor.submit(() -> { start.await(); return opening.open(user.id(), new OpenPacksRequest(packId, 1)); });
-            var second = executor.submit(() -> { start.await(); return opening.open(user.id(), new OpenPacksRequest(other, 1)); });
-            start.countDown();
-            assertThat(first.get(10, TimeUnit.SECONDS).quantityOpened()).isEqualTo(1);
-            assertThat(second.get(10, TimeUnit.SECONDS).quantityOpened()).isEqualTo(1);
+            var first = executor.submit(() -> openRequest(user, request(1)));
+            try {
+                assertThat(written.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> opening.open(user.id(), new OpenPacksRequest(other, 1)))
+                        .isInstanceOf(webapp.locking.LockUnavailable.class);
+            } finally { release.countDown(); }
+            first.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
         }
-        assertThat(owned(common)).isEqualTo(4);
+        assertThat(owned(common)).isEqualTo(2);
         assertThat(quantity(packId)).isEqualTo(4);
-        assertThat(quantity(other)).isEqualTo(1);
+        assertThat(quantity(other)).isEqualTo(2);
     }
 
     @ParameterizedTest
@@ -407,46 +439,37 @@ class PackOpeningDatabaseTests {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void administrativePutOrDeleteWaitsForOpeningCommitAndUsesItsRemainingOwnership(boolean delete) throws Exception {
+    void administrativePutOrDeleteRejectsAnActiveOpeningWithoutPartialWrites(boolean delete) throws Exception {
         JsonNode definition = json.valueToTree(packs.get(packId).definition());
         var written = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        var adminStarted = new CountDownLatch(1);
-        var openingPid = new AtomicInteger();
-        var adminPid = new AtomicInteger();
         doAnswer(i -> {
             i.callRealMethod();
-            openingPid.set(jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single());
             written.countDown();
             if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Opening was not released");
             return null;
         }).when(ownership).saveMercy(anyInt(), anyInt(), anyInt());
-        doAnswer(i -> {
-            adminPid.set(jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single());
-            adminStarted.countDown();
-            return i.callRealMethod();
-        }).when(definitions).lock(packId);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var opened = executor.submit(() -> openRequest(user, request(1)));
             try {
                 assertThat(written.await(5, TimeUnit.SECONDS)).isTrue();
                 var adminRequest = executor.submit(() -> administrativeChange(definition, delete));
-                assertThat(adminStarted.await(5, TimeUnit.SECONDS)).isTrue();
-                awaitBlockedBy(adminPid.get(), openingPid.get());
+                adminRequest.get(3, TimeUnit.SECONDS).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("TEMPORARILY_UNAVAILABLE"));
                 // Uncommitted consumption and cards are invisible to other connections.
                 assertThat(quantity(packId)).isEqualTo(5);
                 assertThat(owned(common)).isZero();
                 release.countDown();
                 opened.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
-                adminRequest.get(10, TimeUnit.SECONDS).andExpect(status().is(delete ? 204 : 200));
+
             } finally {
                 release.countDown();
             }
         }
         assertThat(owned(common)).isEqualTo(2);
-        assertThat(counter()).isNull();
-        assertThat(quantity(packId)).isEqualTo(delete ? 0 : 4);
-        assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(delete ? 1200 : 0);
+        assertThat(counter()).isNotNull();
+        assertThat(quantity(packId)).isEqualTo(4);
+        assertThat(opening.inventory(user.id()).cobaltShards()).isZero();
     }
 
     @Test
@@ -454,20 +477,16 @@ class PackOpeningDatabaseTests {
         int art = standard(common);
         jdbc.sql("INSERT INTO collections VALUES (:user, :card, :art, 4, 1)")
                 .param("user", user.id()).param("card", common).param("art", art).update();
-        var granting = new CountDownLatch(1);
-        var openingPid = new AtomicInteger();
-        doAnswer(i -> {
-            openingPid.set(jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single());
-            granting.countDown();
-            return i.callRealMethod();
-        }).when(ownership).grant(anyInt(), anyInt(), anyInt(), anyInt());
         try (var connection = dataSource.getConnection(); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             connection.setAutoCommit(false);
             try {
-                int writerPid;
-                try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT pg_backend_pid()")) {
-                    rows.next();
-                    writerPid = rows.getInt(1);
+                // Simulate the assumed collection writer: catalog use, then the same exclusive user lock.
+                try (var statement = connection.createStatement()) {
+                    try (var rows = statement.executeQuery("SELECT pg_try_advisory_xact_lock_shared(1806, 0)")) {
+                        assertThat(rows.next()).isTrue();
+                        assertThat(rows.getBoolean(1)).isTrue();
+                    }
+                    statement.executeQuery("SELECT id FROM users WHERE id = " + user.id() + " FOR UPDATE").close();
                 }
                 try (var statement = connection.prepareStatement("UPDATE collections SET owned_replica = owned_replica + 3, tradable_replica = 2 WHERE id_user = ? AND id_card = ?")) {
                     statement.setInt(1, user.id());
@@ -475,11 +494,12 @@ class PackOpeningDatabaseTests {
                     assertThat(statement.executeUpdate()).isEqualTo(1);
                 }
                 var opened = executor.submit(() -> openRequest(user, request(1)));
-                assertThat(granting.await(5, TimeUnit.SECONDS)).isTrue();
-                awaitBlockedBy(openingPid.get(), writerPid);
+                opened.get(3, TimeUnit.SECONDS).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("TEMPORARILY_UNAVAILABLE"));
+                verifyNoInteractions(random);
                 assertThat(quantity(packId)).isEqualTo(5);
                 connection.commit();
-                opened.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
+                openRequest(user, request(1)).andExpect(status().isOk());
             } finally {
                 connection.rollback();
             }
@@ -687,16 +707,6 @@ class PackOpeningDatabaseTests {
     private ResultActions administrativeChange(JsonNode definition, boolean delete) throws Exception {
         return delete ? mvc.perform(delete("/api/admin/packs/{id}", packId).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
                 : adminWrite(definition, true);
-    }
-
-    private void awaitBlockedBy(int waitingPid, int blockerPid) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (System.nanoTime() < deadline) {
-            if (jdbc.sql("SELECT :blocker = ANY(pg_blocking_pids(:waiting))")
-                    .param("blocker", blockerPid).param("waiting", waitingPid).query(Boolean.class).single()) return;
-            Thread.sleep(10);
-        }
-        fail("Expected PostgreSQL backend %s to block on %s", waitingPid, blockerPid);
     }
 
     private record Session(int id, String token) { String bearer() { return "Bearer " + token; } }

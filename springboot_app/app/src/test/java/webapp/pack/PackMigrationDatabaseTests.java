@@ -53,10 +53,10 @@ class PackMigrationDatabaseTests {
 
     @Test
     void installsShopSeedsAndDoesNotRerun() {
-        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(12);
+        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(14);
         assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
                 .query(String.class).list())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "13", "14", "16");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "12", "13", "14", "15", "16");
         assertThat(jdbc.sql("SELECT count(*) FROM cards").query(Integer.class).single()).isEqualTo(90);
         assertShopSeeds();
         assertThat(target("16").migrate().migrationsExecuted).isZero();
@@ -79,7 +79,7 @@ class PackMigrationDatabaseTests {
                 return type;
             });
         } catch (Exception error) { throw new RuntimeException(error); }
-        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(target("16").migrate().migrationsExecuted).isEqualTo(2);
         assertThat(snapshot()).isEqualTo(before);
         assertShopSeeds();
         assertThat(jdbc.sql("SELECT min(id) FROM packs").query(Integer.class).single()).isGreaterThan(500);
@@ -205,6 +205,23 @@ class PackMigrationDatabaseTests {
     }
 
     @Test
+    void installsCurrentSchemaWithNullablePackRarityAndCounterOnlyUserProgress() {
+        assertThat(target("15").migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
+                .query(String.class).list())
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "11", "12", "13", "14", "15");
+        assertEmptyPackageTables();
+        assertThat(target("15").migrate().migrationsExecuted).isZero();
+        assertThat(jdbc.sql("SELECT is_nullable FROM information_schema.columns WHERE table_schema = :schema "
+                + "AND table_name = 'packs' AND column_name = 'mercy_rarity'")
+                .param("schema", schema).query(String.class).single()).isEqualTo("YES");
+        assertThat(jdbc.sql("SELECT column_name FROM information_schema.columns WHERE table_schema = :schema "
+                + "AND table_name = 'user_mercy' ORDER BY ordinal_position")
+                .param("schema", schema).query(String.class).list())
+                .containsExactly("id_user", "id_pack", "mercy_counter");
+    }
+
+    @Test
     void preservesPackRarityCountersAndOwnershipThroughV14() {
         target("13").migrate();
         int packId = createPack();
@@ -234,9 +251,9 @@ class PackMigrationDatabaseTests {
 
     @Test
     void installsOnEmptyDatabaseWithoutPackageSeedAndDoesNotRerun() {
-        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(11);
+        assertThat(target("15").migrate().migrationsExecuted).isEqualTo(13);
         assertEmptyPackageTables();
-        assertThat(target("14").migrate().migrationsExecuted).isZero();
+        assertThat(target("15").migrate().migrationsExecuted).isZero();
         assertThat(jdbc.sql("SELECT data_type FROM information_schema.columns WHERE table_schema = :schema "
                 + "AND table_name = 'packs' AND column_name = 'pack_description'")
                 .param("schema", schema).query(String.class).single()).isEqualTo("jsonb");
@@ -259,7 +276,7 @@ class PackMigrationDatabaseTests {
                 SELECT id, :friendId, id, 'accepted', now() FROM users WHERE id <> :friendId
                 """).param("friendId", friendId).update();
         String before = snapshot();
-        assertThat(target("13").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(target("13").migrate().migrationsExecuted).isEqualTo(2);
         assertThat(snapshot()).isEqualTo(before);
         assertEmptyPackageTables();
         assertThat(target("14").migrate().migrationsExecuted).isEqualTo(1);

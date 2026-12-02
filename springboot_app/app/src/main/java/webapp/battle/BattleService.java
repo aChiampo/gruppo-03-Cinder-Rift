@@ -11,8 +11,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.async.DeferredResult;
+import tools.jackson.databind.json.JsonMapper;
 import webapp.auth.UserProfile;
+import webapp.pvp.BattleHistoryEntry;
+import webapp.pvp.BattleHistoryService;
+import webapp.pvp.NewBattleHistoryEntry;
+import webapp.reward.BattleRewardContext;
+import webapp.reward.BattleRewardMode;
+import webapp.reward.BattleRewardOutcome;
+import webapp.reward.BattleRewardParticipant;
+import webapp.reward.BattleRewardService;
+import webapp.reward.BattleRewardStatus;
 
 /** Bounds preparation and the remote call together, and cleans up the HTTP-owned guard. */
 @Service
@@ -21,14 +34,29 @@ public class BattleService {
     private final PostgresBattleGuard guards;
     private final BattleSnapshotService snapshots;
     private final BattleEngineClient engine;
+    private final BattleHistoryService battleHistory;
+    private final BattleRewardService battleRewards;
+    private final PlatformTransactionManager transactions;
+    private final JsonMapper json;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("battle-deadline").factory());
 
-    public BattleService(PostgresBattleGuard guards, BattleSnapshotService snapshots, BattleEngineClient engine) {
+    public BattleService(
+            PostgresBattleGuard guards,
+            BattleSnapshotService snapshots,
+            BattleEngineClient engine,
+            BattleHistoryService battleHistory,
+            BattleRewardService battleRewards,
+            PlatformTransactionManager transactions,
+            JsonMapper json) {
         this.guards = guards;
         this.snapshots = snapshots;
         this.engine = engine;
+        this.battleHistory = battleHistory;
+        this.battleRewards = battleRewards;
+        this.transactions = transactions;
+        this.json = json;
     }
 
     public DeferredResult<Object> execute(UserProfile user, int deckId, String stageId, String path, BattleBudget budget) {
@@ -48,9 +76,16 @@ public class BattleService {
                 if (!execution.attach(guard)) return;
                 EngineBattleRequest payload = snapshots.prepare(user, deckId, budget);
                 budget.remaining();
-                BattleResponse response = engine.execute(stageId, payload, budget);
+                BattleResponse engineResponse = engine.execute(stageId, payload, budget);
+                budget.remaining();
+                BattleResponse response = persistCompletedBattle(user, payload, engineResponse, budget);
                 budget.remaining();
                 result.setResult(response);
+            } catch (webapp.locking.LockUnavailable unavailable) {
+                var problem = org.springframework.http.ProblemDetail.forStatusAndDetail(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage());
+                problem.setProperty("code", "TEMPORARILY_UNAVAILABLE");
+                problem.setInstance(java.net.URI.create(path));
+                result.setResult(org.springframework.http.ResponseEntity.status(503).body(problem));
             } catch (BattleFailure expected) {
                 result.setResult(expected.response(path));
             } catch (Exception unexpected) {
@@ -64,6 +99,43 @@ public class BattleService {
             }
         });
         return result;
+    }
+
+    private BattleResponse persistCompletedBattle(
+            UserProfile user, EngineBattleRequest payload, BattleResponse response, BattleBudget budget) {
+        BattleRewardOutcome outcome = switch (response.outcome()) {
+            case "VICTORY" -> BattleRewardOutcome.WIN;
+            case "DEFEAT" -> BattleRewardOutcome.LOSS;
+            case "DRAW" -> BattleRewardOutcome.DRAW;
+            default -> throw BattleFailure.integration();
+        };
+        NewBattleHistoryEntry historyCommand = new NewBattleHistoryEntry(
+                "PVE",
+                user.id(),
+                null,
+                outcome == BattleRewardOutcome.WIN ? user.id() : null,
+                response.outcome(),
+                json.valueToTree(payload.deck()),
+                null,
+                response.battleLog(),
+                0);
+        BattleRewardContext rewardContext = new BattleRewardContext(
+                BattleRewardMode.PVE,
+                BattleRewardStatus.COMPLETED,
+                java.util.List.of(new BattleRewardParticipant(user.id(), outcome)));
+
+        TransactionTemplate tx = new TransactionTemplate(transactions);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        tx.setTimeout((int) Math.max(1, budget.remaining().toSeconds()));
+        return tx.execute(status -> {
+            BattleHistoryEntry saved = battleHistory.recordBattle(historyCommand);
+            var rewards = battleRewards.award(saved.id(), rewardContext);
+            if (rewards.size() != 1) {
+                throw new IllegalStateException("A completed PvE battle must award exactly one user");
+            }
+            return response.withShardsAwarded(rewards.getFirst().amount());
+        });
     }
 
     @PreDestroy

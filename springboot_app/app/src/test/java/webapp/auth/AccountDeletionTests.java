@@ -75,6 +75,8 @@ class AccountDeletionTests {
         verify(accounts).revokeAllRefreshTokens(eq(1), any());
         verify(accounts).deletePasswordResetTokens(1);
         verify(accounts).deleteFriendships(1);
+        verify(accounts).deleteOpenTrades(eq(1), eq(1), any());
+        verify(accounts).deleteBattleRewards(1);
         verify(accounts).markDeleted(1);
     }
 
@@ -90,6 +92,8 @@ class AccountDeletionTests {
         verify(accounts).revokeAllRefreshTokens(eq(2), any());
         verify(accounts).deletePasswordResetTokens(2);
         verify(accounts).deleteFriendships(2);
+        verify(accounts).deleteOpenTrades(eq(1), eq(2), any());
+        verify(accounts).deleteBattleRewards(2);
         verify(accounts).markDeleted(2);
     }
 

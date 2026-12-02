@@ -1,13 +1,13 @@
 # Economia delle risorse e dei pacchetti
 
-Decisione dell’utente del **2026-11-27**: gli hold monetari F06 riservano Scaglie e non sono spendibili nell’acquisto. Aggiornamento del **2026-12-01**: i prodotti richiesti sostituiscono i due pacchetti standard precedenti; dettagli e limiti del seed nel [contratto F03](../BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02). Nessuna nuova regola di assegnazione o conversione delle risorse.
+Decisioni dell’utente del **2026-11-30**: le battaglie Ranked PvP e PvE assegnano Scaglie secondo gli esiti definiti sotto; Friendly, battaglie fallite e annullate non danno premi. Gli hold monetari F06 continuano a riservare Scaglie e non sono spendibili nell’acquisto, decisione del **2026-11-27**. [Acquisto F03 implementato](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) con addebito e pacchetti chiusi atomici, senza cronologia acquisti o deduplicazione. Dal **2026-12-02** V16 inizializza nove prodotti acquistabili con i prezzi confermati e mercy pesato; dettagli e limiti nel [contratto F03](../BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02). Restano da definire le regole di conversione delle risorse.
 
 Aggiornamento F03 del **2026-11-26**, su decisione dell’utente: la cancellazione amministrativa di un pacchetto rimborsa le quantità ancora possedute in Scaglie (`cobalt_shards`) al `pack_price` corrente. Il prezzo originario non è registrato. Disabilitare l’acquisizione conserva il possesso; PUT e DELETE eliminano i progressi mercy relativi. [Contratto e limiti](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Restano configurabili distribuzioni per rarità e disponibilità dei futuri pacchetti; i seed commerciali correnti sono definiti sopra.
 
 ID: D03 · Perimetro: confermato; specifica sintetica.
-Implementazione: non iniziata. Responsabile: DA DEFINIRE (Digital Strategist).
+Implementazione: configurazione commerciale V16 e mercy pesato disponibili; premi Ranked/PvE collegati al ledger e all’inventario, Friendly escluso. Proiezioni e conversione doppioni non realizzate. Responsabile: DA DEFINIRE (Digital Strategist).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-12-02**, pool di fazione completi, nove prodotti acquistabili e mercy pesato implementato. Le altre decisioni elencate sotto restano invariate. Verifiche dei materiali Digital: non eseguite.
+Ultimo aggiornamento significativo: **2026-12-02**, pool di fazione completi, nove prodotti acquistabili e mercy pesato implementato. Confermati il **2026-11-30** la scambiabilità delle copie trasferite F06 e i premi battaglia; hold Scaglie e acquisto senza cronologia o deduplicazione confermati il **2026-11-27**. Rimborso amministrativo e accredito al solo possesso restano invariati. Verifiche dei materiali Digital: non eseguite.
 
 ## Obiettivo e decisioni note
 
@@ -28,7 +28,20 @@ Terminologia confermata dall'utente il **2026-11-09**:
 
 Le tre risorse sono concetti distinti: non vanno considerate sinonimi di un unico saldo. La definizione non stabilisce importi, tassi di conversione, risorse ammesse nei prezzi o trasferibilità fra utenti. Il recupero dai doppioni non definisce automaticamente il trattamento delle carte cancellate dal catalogo.
 
-La [specifica dell'inventario](../BackEnd/Database/database-schema-v1.1.md#inventario-e-pacchetti) associa Scaglie a `cobalt_shards`, Nuclei Rift a `rift_cores` e Rotami a `scraps`: tre saldi interi obbligatori, inizializzati a zero. Canali di acquisto della riserva premium, regole di assegnazione delle Scaglie e condizioni/quantità di recupero dei Rotami restano **DA DEFINIRE**. Prezzi del negozio e importi monetari degli scambi usano Scaglie; le quantità generiche dei premi richiedono ancora una corrispondenza esplicita con le risorse.
+La [specifica dell'inventario](../BackEnd/Database/database-schema-v1.1.md#inventario-e-pacchetti) associa Scaglie a `cobalt_shards`, Nuclei Rift a `rift_cores` e Rotami a `scraps`: tre saldi interi obbligatori, inizializzati a zero. La regola di assegnazione Scaglie per le battaglie è definita qui; acquisto della riserva premium e condizioni/quantità di recupero dei Rotami restano **DA DEFINIRE**. Prezzi del negozio e importi monetari degli scambi usano Scaglie.
+
+### Premi delle battaglie
+
+| Modalità ed esito | Premio |
+| --- | ---: |
+| `RANKED_PVP` — vittoria | 35 Scaglie a ciascun vincitore |
+| `RANKED_PVP` — sconfitta | 10 Scaglie a ciascun perdente |
+| `RANKED_PVP` — pareggio | 10 Scaglie a ciascun partecipante |
+| `PVE` — vittoria | 35 Scaglie all’utente |
+| `PVE` — sconfitta o pareggio | 10 Scaglie all’utente |
+| `FRIENDLY`, battaglia fallita o annullata | Nessun premio |
+
+Non si escludono gli account `ADMIN`. Il credito incrementa `cobalt_shards` senza ridurre gli hold F06. `battle_rewards` registra i premi Ranked e PvE nella stessa transazione dell'esito persistito e dell'accredito; Friendly, errori e timeout non premiano. [Contratto tecnico e stato dell’integrazione](../BackEnd/sfide-simulazione.md#nucleo-premi-f07).
 
 ## Configurazione del negozio — 2026-12-01
 
@@ -66,6 +79,10 @@ Le percentuali valgono per una singola estrazione del tipo di artwork; non fissa
 
 Decisione dell’utente del **2026-11-26**: le carte estratte incrementano solo il possesso, senza aumentare le copie scambiabili. Per una variante già posseduta il contatore scambiabile resta invariato; per una variante nuova parte da zero. La regola vale anche per doppioni e non introduce conversioni in Rotami o nuove regole per rendere scambiabili le copie. [Contratto tecnico F03](../BackEnd/acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP), implementato nel backend il 2026-11-27.
 
+## Copie trasferite negli scambi
+
+Decisione dell’utente del **2026-11-30**: le copie ricevute aumentano solo il possesso, senza aumentare la scambiabilità; per una nuova variante ricevuta il contatore scambiabile parte da zero. Le copie cedute riducono sia il possesso sia la scambiabilità del cedente della quantità trasferita. La regola vale per entrambe le parti e per la precisa variante carta/arte; ricevere la stessa variante non ripristina la scambiabilità consumata dalle uscite. [Contratto e criteri F06](../BackEnd/scambi-mercato.md#copie-trasferite-al-completamento). Regola implementata nel regolamento dedicato F06 del 2026-11-30, con sola verifica sintattica Java e senza test applicativi. Su ulteriore decisione dell’utente del **2026-11-30**, la collezione modifica il numero di copie scambiabili ed è assunta come dipendenza disponibile per F06; la funzione manca nel codice corrente e non viene implementata da questa attività. Le copie prenotate restano giocabili.
+
 ## Garanzia mercy all'apertura
 
 Il sistema mercy segue le aperture riuscite del pacchetto corrispondente. Per ogni utente e pacchetto abilitato il contatore parte dalla soglia configurata e scende verso zero; l'apertura che raggiunge zero garantisce una carta della rarità minima richiesta o superiore. Ogni pesca qualificante, anche naturale prima dello zero, ripristina la soglia. I progressi di pacchetti diversi restano separati.
@@ -74,7 +91,7 @@ Con soglia dieci e rarità minima epica, la decima apertura senza una precedente
 
 ## Da definire
 
-- Modalità di assegnazione delle Scaglie, acquisto dei Nuclei Rift e recupero dei Rotami dai doppioni.
+- Acquisto dei Nuclei Rift e recupero dei Rotami dai doppioni.
 - Acquisti F03 in Scaglie confermati; conversioni e trasferibilità restano da definire. Nessuna equivalenza fra risorse.
 - Prezzi e distribuzioni dei prodotti richiesti definiti sopra; pool e pity sono implementati; bilanciamento e ipotesi economiche restano da completare. Nessun limite commerciale di possesso; i limiti tecnici seguono F03.
 - Costi e sostenibilità coerenti con gli obiettivi della traccia.

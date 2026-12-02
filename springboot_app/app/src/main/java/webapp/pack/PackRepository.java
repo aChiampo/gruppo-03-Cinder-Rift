@@ -56,7 +56,7 @@ public class PackRepository {
     }
 
     public boolean lock(int id) {
-        return jdbc.sql("SELECT id FROM packs WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT id FROM packs WHERE id = :id FOR UPDATE NOWAIT")
                 .param("id", id).query(Integer.class).optional().isPresent();
     }
 
@@ -96,12 +96,17 @@ public class PackRepository {
         }
     }
 
+    public List<Integer> owners(int id) {
+        return jdbc.sql("SELECT i.id_user FROM inventory i JOIN inventory_packs ip ON ip.id_inventory = i.id WHERE ip.id_pack = :id ORDER BY i.id_user")
+                .param("id", id).query(Integer.class).list();
+    }
+
     public void refundAndRemoveOwnership(int id) {
         // Lock balances in ID order, including when different packs share an owner.
         jdbc.sql("""
                 SELECT i.id FROM inventory i
                 JOIN inventory_packs ip ON ip.id_inventory = i.id
-                WHERE ip.id_pack = :id ORDER BY i.id FOR UPDATE OF i
+                WHERE ip.id_pack = :id ORDER BY i.id FOR UPDATE OF i NOWAIT
                 """).param("id", id).query(Integer.class).list();
         jdbc.sql("""
                 UPDATE inventory i
@@ -140,7 +145,7 @@ public class PackRepository {
     }
 
     public boolean lockValidSlotPullType(int id) {
-        if (jdbc.sql("SELECT id FROM slot_pull_type WHERE id = :id FOR SHARE")
+        if (jdbc.sql("SELECT id FROM slot_pull_type WHERE id = :id FOR SHARE NOWAIT")
                 .param("id", id).query(Integer.class).optional().isEmpty()) return false;
         return jdbc.sql("""
                 SELECT COALESCE(sum(r.probability), 0) = 100.0000

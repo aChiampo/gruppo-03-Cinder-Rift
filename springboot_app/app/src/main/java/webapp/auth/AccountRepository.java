@@ -7,9 +7,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import webapp.locking.TransactionLocks;
+import webapp.trade.TradeAccountCleanup;
 
 /** Uses v1.1 database defaults and constraints for account, inventory, and session persistence. */
 @Repository
@@ -55,18 +59,33 @@ class AccountRepository {
                 .optional();
     }
 
-    /** Locks caller and target in a stable order, including accounts already soft-deleted. */
+    /** Locks caller, target and all open-trade counterparts once, in a stable order. */
     List<AccountState> lockAccountsForDeletion(int callerId, int targetId) {
+        var locks = new TransactionLocks(jdbc);
+        locks.catalogUse();
+        var participants = discoverDeletionParticipants(callerId, targetId);
+        locks.users(participants);
         return jdbc.sql("""
                 SELECT u.id, r.code AS role, u.is_deleted
                 FROM users u JOIN roles r ON r.id = u.id_role
-                WHERE u.id IN (:callerId, :targetId)
-                ORDER BY u.id FOR UPDATE OF u
+                WHERE u.id IN (:participants)
+                ORDER BY u.id
                 """)
-                .param("callerId", callerId).param("targetId", targetId)
+                .param("participants", participants)
                 .query((row, rowNumber) -> new AccountState(
                         row.getInt("id"), row.getString("role"), row.getBoolean("is_deleted")))
                 .list();
+    }
+
+    /** Optimistic discovery is deliberately separate from locking and must be rechecked. */
+    Set<Integer> discoverDeletionParticipants(int callerId, int targetId) {
+        return new TradeAccountCleanup(jdbc).discoverParticipants(callerId, targetId);
+    }
+
+    /** Runs after authorization, retaining the exact discovered set for the post-lock recheck. */
+    void deleteOpenTrades(int callerId, int targetId, List<AccountState> locked) {
+        new TradeAccountCleanup(jdbc).deleteOpen(callerId, targetId,
+                locked.stream().map(AccountState::id).collect(Collectors.toSet()));
     }
 
     /** Preserves the account and its foreign-key references while disabling authentication. */
@@ -82,6 +101,12 @@ class AccountRepository {
     void deleteFriendships(int userId) {
         jdbc.sql("DELETE FROM friendships WHERE user_a_id = :id OR user_b_id = :id")
                 .param("id", userId).update();
+    }
+
+    /** Removes reward ledger entries because account deletion is a soft delete. */
+    void deleteBattleRewards(int userId) {
+        jdbc.sql("DELETE FROM battle_rewards WHERE user_id = :userId")
+                .param("userId", userId).update();
     }
 
     /** Removes every recovery secret for an account being deleted. */
