@@ -64,6 +64,7 @@ WHERE r.code IN ('COMMON','RARE','EPIC','LEGENDARY') AND NOT r.is_deleted;
 CREATE TEMPORARY TABLE shop_pack_seeds (
     code varchar PRIMARY KEY,
     pack_name varchar NOT NULL,
+    image_url varchar NOT NULL,
     description varchar NOT NULL,
     price integer NOT NULL,
     faction_code varchar,
@@ -73,23 +74,24 @@ CREATE TEMPORARY TABLE shop_pack_seeds (
 ) ON COMMIT DROP;
 
 INSERT INTO shop_pack_seeds
-    (code, pack_name, description, price, guaranteed_count, slot_codes) VALUES
-    ('A', 'Recupero di Superficie', 'Cinque carte da tutte le serie disponibili; almeno una rara o superiore.',
+    (code, pack_name, image_url, description, price, guaranteed_count, slot_codes) VALUES
+    ('A', 'Recupero di Superficie', '/img/packs/recupero_superficie.webp', 'Cinque carte da tutte le serie disponibili; almeno una rara o superiore.',
         100, 1, ARRAY['SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_RARA_PLUS']),
-    ('D', 'Pacchetto Calibrato', 'Cinque carte da tutte le serie disponibili; almeno due rare o superiori.',
+    ('D', 'Pacchetto Calibrato', '/img/packs/pacchetto_calibrato.webp', 'Cinque carte da tutte le serie disponibili; almeno due rare o superiori.',
         180, 2, ARRAY['SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_RARA_PLUS','SLOT_RARA_PLUS']),
-    ('E', 'Frattura Instabile', 'Cinque carte ad alta varianza, senza rara garantita. Dopo nove aperture senza epica o superiore, lo slot finale garantisce 95% epica e 5% leggendaria.',
+    ('E', 'Frattura Instabile', '/img/packs/frattura_instabile.webp', 'Cinque carte ad alta varianza, senza rara garantita. Dopo nove aperture senza epica o superiore, lo slot finale garantisce 95% epica e 5% leggendaria.',
         180, 0, ARRAY['SLOT_INSTABILE','SLOT_INSTABILE','SLOT_INSTABILE','SLOT_INSTABILE','SLOT_INSTABILE']);
 
 INSERT INTO shop_pack_seeds
-    (code, pack_name, description, price, expansion_code, guaranteed_count, slot_codes) VALUES
-    ('C', 'Archivio Stagionale', 'Cinque carte della serie CR03, senza garanzia di rara o superiore.',
+    (code, pack_name, image_url, description, price, expansion_code, guaranteed_count, slot_codes) VALUES
+    ('C', 'Archivio Stagionale', '/img/packs/archivio_stagionale-cr03.webp', 'Cinque carte della serie CR03, senza garanzia di rara o superiore.',
         120, 'CR03', 0, ARRAY['SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_BASE']);
 
 -- NEUTRAL identifies equipment, rather than a playable faction.
 INSERT INTO shop_pack_seeds
-    (code, pack_name, description, price, faction_code, guaranteed_count, slot_codes)
+    (code, pack_name, image_url, description, price, faction_code, guaranteed_count, slot_codes)
 SELECT 'B_' || f.code, 'Deposito di Fazione - ' || f.code,
+    '/img/packs/deposito_fazione_' || f.code || '.webp',
     'Cinque carte della fazione ' || f.code || '; almeno una rara o superiore. Disponibile solo con un pool completo.',
     120, f.code, 1, ARRAY['SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_BASE','SLOT_RARA_PLUS']
 FROM factions f WHERE f.code IN ('CYB','RAD','SAP','CLT','ALN') AND NOT f.is_deleted;
@@ -180,7 +182,7 @@ BEGIN
             'granted_number', seed.guaranteed_count,
             'granted_rarity', CASE WHEN seed.guaranteed_count > 0 THEN 'RARE' ELSE 'COMMON' END,
             'best_pull_rarity', CASE WHEN seed.code = 'C' THEN 'EPIC' ELSE 'LEGENDARY' END,
-            'example_pull', previews), seed.price, ready, NULL,
+            'example_pull', previews), seed.price, ready, seed.image_url,
             CASE WHEN seed.faction_code IS NOT NULL THEN jsonb_build_array(seed.faction_code)
                 ELSE (SELECT jsonb_agg(code ORDER BY code) FROM factions WHERE NOT is_deleted) END,
             (SELECT jsonb_agg(code ORDER BY code) FROM card_types WHERE NOT is_deleted),
