@@ -1,20 +1,25 @@
 package webapp.auth;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
 import javax.sql.DataSource;
-import org.junit.jupiter.api.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -22,22 +27,33 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.context.WebApplicationContext;
+
+import com.sun.net.httpserver.HttpServer;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import webapp.battle.*;
-import webapp.deck.*;
-import org.springframework.transaction.PlatformTransactionManager;
-import static org.assertj.core.api.Assertions.*;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import webapp.battle.BattleBudget;
+import webapp.battle.BattleBudgetFilter;
+import webapp.battle.BattleFailure;
+import webapp.battle.BattleSnapshotService;
+import webapp.battle.PostgresBattleGuard;
+import webapp.deck.CardCatalogRepository;
+import webapp.deck.CardDefinition;
+import webapp.deck.DeckRepository;
+import webapp.deck.DeckValidator;
 
 /** Real F01 JWTs, F05 data, PostgreSQL guards and transactions, and an observable HTTP engine double. */
 @SpringBootTest(properties = {"app.security.session-token-cleanup-cron=-",
@@ -195,6 +211,12 @@ class BattleFlowDatabaseTests {
                 """).param("user", owner.user().id()).query(Integer.class).single();
         assertThat(jdbc.sql("SELECT ranking_delta FROM battle_history WHERE id = :id")
                 .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT player_a_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT player_b_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", historyId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :id")
                 .param("id", historyId).query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
@@ -203,6 +225,9 @@ class BattleFlowDatabaseTests {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(history.get(0).get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
+        assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+        assertThat(history.get(0).has("playerARankingDelta")).isFalse();
+        assertThat(history.get(0).has("playerBRankingDelta")).isFalse();
         try (var next = guards.acquire(owner.user().id(), BattleBudget.start(Clock.systemUTC()))) { assertThat(next).isNotNull(); }
     }
 
@@ -231,7 +256,9 @@ class BattleFlowDatabaseTests {
         assertThat(result.get("outcome").stringValue()).isEqualTo(outcome);
         assertThat(result.get("shardsAwarded").intValue()).isEqualTo(expectedAmount);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(500 + expectedAmount);
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(expectedAmount);
+        assertThat(jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT outcome FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
                 .param("user", owner.user().id()).query(String.class).single()).isEqualTo(outcome);
         Integer winnerId = jdbc.sql("""
