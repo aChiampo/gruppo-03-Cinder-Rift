@@ -59,6 +59,8 @@ class TradeAccountDeletionDatabaseTests {
         card = variant[0]; art = variant[1];
         for (var session : List.of(a, b, c)) {
             int user = session.user().id();
+            // This fixture defines its own tradable collection.
+            jdbc.sql("DELETE FROM collections WHERE id_user = :id").param("id", user).update();
             jdbc.sql("UPDATE inventory SET cobalt_shards = 1000 WHERE id_user = :id").param("id", user).update();
             jdbc.sql("""
                     INSERT INTO collections (id_user, id_card, id_card_art, owned_replica, tradable_replica)

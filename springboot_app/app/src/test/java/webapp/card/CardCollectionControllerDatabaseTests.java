@@ -458,6 +458,9 @@ class CardCollectionControllerDatabaseTests {
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode response = objectMapper.readTree(result.getResponse().getContentAsString());
+        // Collection assertions use explicitly configured ownership rather than the starter grant.
+        jdbc.sql("DELETE FROM collections WHERE id_user = :id")
+                .param("id", response.path("user").path("id").asInt()).update();
         return new TestSession(response.path("accessToken").asText(), response.path("user").path("id").asInt());
     }
 

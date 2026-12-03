@@ -248,8 +248,8 @@ class PvpChallengeDatabaseTests {
         assertThat(battle.has("rewards")).isFalse();
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :battle")
                 .param("battle", battleId).query(Long.class).single()).isZero();
-        assertThat(cobaltShards(alice.userId())).isZero();
-        assertThat(cobaltShards(bob.userId())).isZero();
+        assertThat(cobaltShards(alice.userId())).isEqualTo(500);
+        assertThat(cobaltShards(bob.userId())).isEqualTo(500);
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));

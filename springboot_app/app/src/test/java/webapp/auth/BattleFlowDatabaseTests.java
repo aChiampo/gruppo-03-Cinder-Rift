@@ -198,7 +198,7 @@ class BattleFlowDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :id")
                 .param("id", historyId).query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(35);
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(535);
         JsonNode history = JSON.readTree(mvc.perform(get("/api/battles/history?mode=PVE")
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -220,7 +220,7 @@ class BattleFlowDatabaseTests {
                 WHERE h.mode = 'PVE' AND h.player_a_id = :user
                 """).param("user", owner.user().id()).query(Long.class).single()).isEqualTo(2);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(70);
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(570);
     }
 
     @ParameterizedTest
@@ -231,7 +231,7 @@ class BattleFlowDatabaseTests {
         assertThat(result.get("outcome").stringValue()).isEqualTo(outcome);
         assertThat(result.get("shardsAwarded").intValue()).isEqualTo(expectedAmount);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(expectedAmount);
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(500 + expectedAmount);
         assertThat(jdbc.sql("SELECT outcome FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
                 .param("user", owner.user().id()).query(String.class).single()).isEqualTo(outcome);
         Integer winnerId = jdbc.sql("""
@@ -339,7 +339,7 @@ class BattleFlowDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
                 .param("user", owner.user().id()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isZero();
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(500);
         assertThat(CALLS.get()).isEqualTo(1);
     }
 
@@ -373,7 +373,7 @@ class BattleFlowDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")
                 .param("user", owner.user().id()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isZero();
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(500);
     }
 
     @ParameterizedTest
@@ -462,6 +462,7 @@ class BattleFlowDatabaseTests {
             jdbc.sql("""
                     INSERT INTO collections(id_user,id_card,id_card_art,owned_replica,tradable_replica)
                     VALUES (:user,:card,:art,1,1)
+                    ON CONFLICT (id_user, id_card, id_card_art) DO NOTHING
                     """).param("user", owner.user().id()).param("card", row[0]).param("art", row[1]).update();
             jdbc.sql("INSERT INTO decks_cards(id_deck,id_card,id_card_art,destination) VALUES (:deck,:card,:art,:dest)")
                     .param("deck", deckId).param("card", row[0]).param("art", row[1]).param("dest", destination).update();

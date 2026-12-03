@@ -122,7 +122,7 @@ class PackPurchaseDatabaseTests {
                 .andExpect(jsonPath("$.unitPrice").value(200)).andExpect(jsonPath("$.cobaltShards").value(200));
         assertThat(quantity()).isEqualTo(3);
         assertThat(opening.inventory(user.id())).isEqualTo(new InventoryView(200, 7, 9));
-        assertThat(jdbc.sql("SELECT count(*) FROM collections WHERE id_user = :user").param("user", user.id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM collections WHERE id_user = :user").param("user", user.id()).query(Integer.class).single()).isEqualTo(20);
         assertThat(jdbc.sql("SELECT mercy_counter FROM user_mercy WHERE id_user = :user AND id_pack = :pack")
                 .param("user", user.id()).param("pack", packId).query(Integer.class).single()).isEqualTo(3);
         assertThat(opening.ownedPacks(other.id())).isEmpty();

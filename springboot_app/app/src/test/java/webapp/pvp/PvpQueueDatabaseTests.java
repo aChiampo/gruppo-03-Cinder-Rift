@@ -128,8 +128,8 @@ class PvpQueueDatabaseTests {
         assertThat(battleB.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
         assertThat(battleB.get("rewards").get(1).get("userId").intValue()).isEqualTo(playerB.userId());
         assertThat(battleB.get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));
@@ -192,7 +192,7 @@ class PvpQueueDatabaseTests {
 
             JsonNode battle = JSON.readTree(matched.getResponse().getContentAsString()).get("battle");
             assertThat(battle.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
-            assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
+            assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
             assertThat(jdbc.sql("""
                     SELECT token_amount FROM trade_token_reservations
                     WHERE negotiation_id = :negotiation AND id_user = :user
@@ -303,8 +303,8 @@ class PvpQueueDatabaseTests {
                 WHERE player_a_id IN (:playerA, :playerB) OR player_b_id IN (:playerA, :playerB)
                 """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
                 .query(Long.class).single()).isZero();
-        assertThat(cobaltShards(playerA.userId())).isZero();
-        assertThat(cobaltShards(playerB.userId())).isZero();
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(500);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(500);
 
         MvcResult pollA = mvc.perform(get("/api/pvp/queue/" + ticketA)
                         .header("Authorization", bearer(playerA)))
@@ -333,8 +333,8 @@ class PvpQueueDatabaseTests {
         assertThat(retryBody.get("battle").get("winnerId").isNull()).isTrue();
         assertThat(retryBody.get("battle").get("rewards").get(0).get("amount").intValue()).isEqualTo(10);
         assertThat(retryBody.get("battle").get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(10);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(510);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
     }
 
     @Test

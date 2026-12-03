@@ -100,6 +100,7 @@ class PackOpeningDatabaseTests {
             jdbc.sql("DELETE FROM expansions WHERE id = :id").param("id", expansion).update();
         }
         if (!users.isEmpty()) {
+            jdbc.sql("DELETE FROM collections WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM refresh_tokens WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM inventory WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
@@ -429,7 +430,7 @@ class PackOpeningDatabaseTests {
         }
         if (delete) {
             assertThat(quantity(packId)).isZero();
-            assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(1500);
+            assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(2000);
             openRequest(user, request(1)).andExpect(status().isNotFound());
         } else {
             openRequest(user, request(1)).andExpect(status().isOk());
@@ -469,7 +470,7 @@ class PackOpeningDatabaseTests {
         assertThat(owned(common)).isEqualTo(2);
         assertThat(counter()).isNotNull();
         assertThat(quantity(packId)).isEqualTo(4);
-        assertThat(opening.inventory(user.id()).cobaltShards()).isZero();
+        assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(500);
     }
 
     @Test
