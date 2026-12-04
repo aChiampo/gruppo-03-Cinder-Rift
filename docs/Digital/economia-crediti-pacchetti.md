@@ -1,5 +1,7 @@
 # Economia delle risorse e dei pacchetti
 
+Dotazione iniziale F01/F04/D03 del **2026-12-02**, su richiesta e chiarimento dell'utente: ogni nuovo giocatore riceve **500 Scaglie**, una copia di ciascuno dei **cinque equipaggiamenti CR01** e **15 creature comuni distinte con costo energia 1**, selezionate casualmente da tutte le espansioni e non eliminate. Artwork Standard e copie inizialmente non scambiabili, coerenti con gli accrediti dei pacchetti. Nessun accredito retroattivo. [Contratto e atomicità F01](../BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04d03--2026-12-02).
+
 Decisioni dell’utente del **2026-11-30**: le battaglie Ranked PvP e PvE assegnano Scaglie secondo gli esiti definiti sotto; Friendly, battaglie fallite e annullate non danno premi. Gli hold monetari F06 continuano a riservare Scaglie e non sono spendibili nell’acquisto, decisione del **2026-11-27**. [Acquisto F03 implementato](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http) con addebito e pacchetti chiusi atomici, senza cronologia acquisti o deduplicazione. Dal **2026-12-02** V16 inizializza nove prodotti acquistabili con i prezzi confermati e mercy pesato; dettagli e limiti nel [contratto F03](../BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02). Restano da definire le regole di conversione delle risorse.
 
 Aggiornamento F03 del **2026-11-26**, su decisione dell’utente: la cancellazione amministrativa di un pacchetto rimborsa le quantità ancora possedute in Scaglie (`cobalt_shards`) al `pack_price` corrente. Il prezzo originario non è registrato. Disabilitare l’acquisizione conserva il possesso; PUT e DELETE eliminano i progressi mercy relativi. [Contratto e limiti](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Restano configurabili distribuzioni per rarità e disponibilità dei futuri pacchetti; i seed commerciali correnti sono definiti sopra.
@@ -28,7 +30,7 @@ Terminologia confermata dall'utente il **2026-11-09**:
 
 Le tre risorse sono concetti distinti: non vanno considerate sinonimi di un unico saldo. La definizione non stabilisce importi, tassi di conversione, risorse ammesse nei prezzi o trasferibilità fra utenti. Il recupero dai doppioni non definisce automaticamente il trattamento delle carte cancellate dal catalogo.
 
-La [specifica dell'inventario](../BackEnd/Database/database-schema-v1.1.md#inventario-e-pacchetti) associa Scaglie a `cobalt_shards`, Nuclei Rift a `rift_cores` e Rotami a `scraps`: tre saldi interi obbligatori, inizializzati a zero. La regola di assegnazione Scaglie per le battaglie è definita qui; acquisto della riserva premium e condizioni/quantità di recupero dei Rotami restano **DA DEFINIRE**. Prezzi del negozio e importi monetari degli scambi usano Scaglie.
+La [specifica dell'inventario](../BackEnd/Database/database-schema-v1.1.md#inventario-e-pacchetti) associa Scaglie a `cobalt_shards`, Nuclei Rift a `rift_cores` e Rotami a `scraps`: tre saldi interi obbligatori con default database zero. La registrazione assegna esplicitamente 500 Scaglie; Nuclei Rift e Rotami restano a zero. La regola di assegnazione Scaglie per le battaglie è definita qui; acquisto della riserva premium e condizioni/quantità di recupero dei Rotami restano **DA DEFINIRE**. Prezzi del negozio e importi monetari degli scambi usano Scaglie.
 
 ### Premi delle battaglie
 

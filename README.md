@@ -72,7 +72,7 @@ Verifica documentale del **2026-11-23** sulla copia locale `test-connessione`, b
 
 Aggiornamento F13/F01 del **2026-11-22**: il soft delete elimina richieste e amicizie nella stessa transazione. Dal 2026-11-30 il [cleanup F06](docs/BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06) condivide questa transazione. Rimuovere una sola amicizia non introduce operazioni sugli scambi.
 
-Le modalità di assegnazione dei crediti in fase 1 restano **DA DEFINIRE**; i pagamenti reali sono esclusi dallo sviluppo previsto dalla traccia.
+La registrazione assegna la [dotazione iniziale F01/F04/D03](docs/BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04d03--2026-12-02): 500 Scaglie, cinque equipaggiamenti CR01 e 15 creature comuni distinte con energia 1. I premi battaglia sono descritti sopra; ulteriori modalità di assegnazione restano **DA DEFINIRE**. I pagamenti reali sono esclusi dallo sviluppo previsto dalla traccia.
 
 ### Terminologia commerciale
 

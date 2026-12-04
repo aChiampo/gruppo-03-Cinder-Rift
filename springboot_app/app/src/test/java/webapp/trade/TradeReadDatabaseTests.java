@@ -53,6 +53,9 @@ class TradeReadDatabaseTests {
     void setUp() throws Exception {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         a = register(); b = register(); admin = register();
+        // Trade fixtures define ownership explicitly, independently of registration grants.
+        jdbc.sql("DELETE FROM collections WHERE id_user IN (:ids)")
+                .param("ids", java.util.List.of(a.id, b.id, admin.id)).update();
         jdbc.sql("UPDATE users SET id_role = (SELECT id FROM roles WHERE code = 'ADMIN') WHERE id = :id").param("id", admin.id).update();
         var variant = jdbc.sql("SELECT id_card, id_art FROM cards_arts ORDER BY id_card, id_art LIMIT 1").query((r, i) -> new int[]{r.getInt(1), r.getInt(2)}).single();
         card = variant[0]; art = variant[1];

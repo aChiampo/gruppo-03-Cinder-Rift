@@ -164,7 +164,7 @@ class PackControllerDatabaseTests {
         assertThat(jdbc.sql("SELECT count(*) FROM inventory_packs").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM user_mercy").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("SELECT cobalt_shards + rift_cores + scraps FROM inventory WHERE id_user = :id")
-                .param("id", user.id()).query(Integer.class).single()).isZero();
+                .param("id", user.id()).query(Integer.class).single()).isEqualTo(500);
         assertThat(packs.get(id).definition().packSlots()).containsExactly(payload.path("pack_slots").get(0).asInt());
     }
 
@@ -502,7 +502,7 @@ class PackControllerDatabaseTests {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.pack_name").value("Updated owned pack"));
         assertThat(ownedQuantity(user, id)).isEqualTo(2);
-        assertThat(balance(user)).isZero();
+        assertThat(balance(user)).isEqualTo(500);
         assertThat(mercyRows(id)).isZero();
         mvc.perform(get("/api/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, user.bearer()))
                 .andExpect(status().isNotFound());
@@ -529,7 +529,7 @@ class PackControllerDatabaseTests {
         mvc.perform(delete("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
                 .andExpect(status().isNoContent());
         assertThat(balance(user)).isEqualTo(1420);
-        assertThat(balance(admin)).isEqualTo(900);
+        assertThat(balance(admin)).isEqualTo(1400);
         assertThat(jdbc.sql("SELECT rift_cores + scraps FROM inventory WHERE id_user = :id")
                 .param("id", user.id()).query(Integer.class).single()).isEqualTo(24);
         assertThat(jdbc.sql("SELECT count(*) FROM inventory_packs WHERE id_pack = :id")
@@ -543,7 +543,7 @@ class PackControllerDatabaseTests {
         mvc.perform(delete("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
                 .andExpect(status().isNotFound());
         assertThat(balance(user)).isEqualTo(1420);
-        assertThat(balance(admin)).isEqualTo(900);
+        assertThat(balance(admin)).isEqualTo(1400);
     }
 
     @Test
@@ -558,7 +558,7 @@ class PackControllerDatabaseTests {
         mvc.perform(delete("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
                 .andExpect(status().isNoContent());
         assertThat(mercyRows(id)).isZero();
-        assertThat(balance(user)).isZero();
+        assertThat(balance(user)).isEqualTo(500);
     }
 
     @Test
@@ -573,7 +573,7 @@ class PackControllerDatabaseTests {
         assertThat(packs.get(id).definition().name()).isEqualTo("Package fixture");
         assertThat(ownedQuantity(user, id)).isEqualTo(2);
         assertThat(mercyRows(id)).isEqualTo(1);
-        assertThat(balance(user)).isZero();
+        assertThat(balance(user)).isEqualTo(500);
     }
 
     @Test
@@ -583,7 +583,7 @@ class PackControllerDatabaseTests {
         own(user, id, 3);
         mvc.perform(delete("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
                 .andExpect(status().isNoContent());
-        assertThat(balance(user)).isZero();
+        assertThat(balance(user)).isEqualTo(500);
     }
 
     private void own(Session owner, int packId, int quantity) {
