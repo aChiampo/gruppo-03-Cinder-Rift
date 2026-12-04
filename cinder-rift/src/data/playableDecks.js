@@ -122,13 +122,15 @@ export const getMyDecks = () => {
     ...customDecks.filter((deck) => !presetIds.has(deck.id)),
   ]
 }
-export const getMyDeck = (id) => getMyDecks().find((d) => d.id === id) ?? presetDecks[0]
-
 /** Serializza/ricostruisce un mazzo (per salvarlo dentro la sfida). */
-export const packDeck = (d) => ({ rounds: Object.fromEntries(Object.entries(d.rounds).map(([r, cs]) => [r, cs.map((c) => c.id)])), equipment: d.equipment.map((c) => c.id) })
+export const packDeck = (d) => ({
+  rounds: Object.fromEntries(Object.entries(d.rounds).map(([r, cards]) => [r, cards.map((card) => ({ ...card }))])),
+  equipment: d.equipment.map((card) => ({ ...card })),
+})
+const unpackCard = (card) => (typeof card === 'string' ? cardById(card) : card)
 export const unpackDeck = (p) => ({
-  rounds: Object.fromEntries(Object.entries(p.rounds).map(([r, ids]) => [r, ids.map(cardById).filter(Boolean)])),
-  equipment: p.equipment.map(cardById).filter(Boolean),
+  rounds: Object.fromEntries(Object.entries(p.rounds).map(([r, cards]) => [r, cards.map(unpackCard).filter(Boolean)])),
+  equipment: p.equipment.map(unpackCard).filter(Boolean),
 })
 
 // ---- Giocatori che si possono sfidare (nome profilo univoco) ----

@@ -11,7 +11,7 @@ import { playerByName } from '../data/playableDecks.js'
  * Sezione GIOCA: sfide ricevute / inviate / storico, nuova sfida, dettaglio, resoconto.
  * `initial` = { open: idSfida } | { view: 'new' } permette alla Home di aprire direttamente una vista.
  */
-export default function GameScreen({ user, activeDeckId, initial, go, toast }) {
+export default function GameScreen({ user, initial, go, toast }) {
   const { challenges } = useChallenges()
   const [view, setView] = useState(() => {
     if (initial?.view === 'new') return { name: 'new' }
@@ -31,13 +31,13 @@ export default function GameScreen({ user, activeDeckId, initial, go, toast }) {
   const list = () => setView({ name: 'list' })
   const current = view.id != null ? challenges.find((c) => c.id === view.id) : null
 
-  const accept = (c, deckId) => {
-    const closed = store.acceptChallenge(c.id, deckId)
+  const accept = (c, deck) => {
+    const closed = store.acceptChallenge(c.id, deck)
     if (closed) setView({ name: 'report', id: closed.id })
   }
   const decline = (c) => { store.declineChallenge(c.id); toast(`Hai rifiutato la sfida di ${c.opponent.name}.`); list() }
-  const send = ({ name, mode, deckId }) => {
-    store.sendChallenge({ name, mode, deckId }) // lancia un errore se il nome non esiste o c'è già una sfida in attesa
+  const send = ({ name, mode, deck }) => {
+    store.sendChallenge({ name, mode, deck }) // lancia un errore se il nome non esiste o c'è già una sfida in attesa
     toast(`Sfida inviata a ${playerByName(name).name}: in attesa di risposta.`)
     list()
   }
@@ -56,7 +56,6 @@ export default function GameScreen({ user, activeDeckId, initial, go, toast }) {
       )}
       {view.name === 'new' && (
         <NewChallenge
-          activeDeckId={activeDeckId}
           onSend={send}
           onBack={list}
         />
@@ -65,7 +64,6 @@ export default function GameScreen({ user, activeDeckId, initial, go, toast }) {
         <ChallengeDetail
           challenge={current}
           user={user}
-          activeDeckId={activeDeckId}
           onAccept={accept}
           onDecline={decline}
           onBack={list}

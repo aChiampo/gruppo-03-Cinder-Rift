@@ -1,0 +1,127 @@
+.friendship-form {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.friendship-form label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.friendship-form > div {
+  display: flex;
+  gap: 8px;
+}
+.friendship-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: #151925;
+  color: var(--text);
+  font: inherit;
+}
+.friendship-form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+  white-space: nowrap;
+}
+.friendship-form button:disabled,
+.friendship-icon-button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+.friendship-message {
+  margin: 0 0 10px;
+  color: var(--cyan);
+  font-size: 13px;
+}
+.friendship-message.error {
+  color: #ff8a96;
+}
+.friendship-groups {
+  display: grid;
+  gap: 15px;
+}
+.friendship-groups h3 {
+  margin-bottom: 7px;
+  color: var(--cyan);
+  font-size: 13px;
+  letter-spacing: .5px;
+}
+.friendship-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.friendship-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: #2b344c;
+}
+.friendship-row .avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.friendship-row strong,
+.friendship-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friendship-row strong {
+  font-size: 14px;
+}
+.friendship-row small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.friendship-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.friendship-icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  color: var(--cyan);
+}
+.friendship-icon-button:hover {
+  border-color: var(--cyan);
+  background: #165DD933;
+}
+.friendship-icon-button.danger {
+  color: #ff8a96;
+}
+.friendship-icon-button.danger:hover {
+  border-color: #ff8a96;
+  background: #ff5a6422;
+}
+.friendship-row .friendship-date {
+  max-width: 76px;
+}
+@media (max-width: 1200px) {
+  .friendship-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .friendship-groups {
+    grid-template-columns: 1fr;
+  }
+}

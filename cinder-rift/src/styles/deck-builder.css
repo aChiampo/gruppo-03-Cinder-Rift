@@ -487,6 +487,11 @@
 .deck-save-error { margin: 0; color: var(--bad); font-size: 0.85rem; }
 .deck-summary__verify:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; }
 
+.deck-automatic-status { margin-top: 12px; padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 8px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-align: center; }
+.deck-automatic-status.valid { color: var(--deck-success); border-color: var(--deck-success); background: rgba(68, 195, 244, 0.08); }
+.deck-automatic-status.invalid { color: #ff8a96; border-color: var(--deck-danger); background: rgba(240, 68, 85, 0.08); }
+.deck-automatic-status.pending { color: var(--deck-warning); border-color: var(--deck-warning); background: rgba(255, 200, 87, 0.08); }
+
 .deck-validation {
   background: var(--deck-surface);
   border: 1px solid var(--line-soft);

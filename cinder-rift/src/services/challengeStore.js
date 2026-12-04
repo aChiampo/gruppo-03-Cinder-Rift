@@ -6,8 +6,8 @@
 //               status: 'pending'|'completed'|'declined'|'cancelled', createdAt, respondAt?, resolvedAt?,
 //               seed, myDeckId, myDeck, oppDeck, result? }
 // Il resoconto completo non si salva: si ricalcola da myDeck/oppDeck con resolveMatch() (deterministico).
-import { resolveMatch, outcomeOf, rewardsFor } from '../models/battle.js'
-import { getMyDeck, packDeck, unpackDeck, opponentDeckFor, playerByName, players } from '../data/playableDecks.js'
+import { resolveMatch, outcomeOf, rewardsFor, isPlayable } from '../models/battle.js'
+import { packDeck, unpackDeck, opponentDeckFor, playerByName, players } from '../data/playableDecks.js'
 
 const KEY = 'cinder-rift.sfide.v1'
 const HOUR = 3600 * 1000
@@ -72,11 +72,12 @@ function play(draft, challenge, myDeckObj) {
 }
 
 /** Accetta una sfida ricevuta con il mazzo scelto e la gioca subito. */
-export function acceptChallenge(id, deckId) {
+export function acceptChallenge(id, deck) {
   const c = getChallenge(id)
   if (!c || c.status !== 'pending' || c.direction !== 'received') return null
+  if (!deck || !Number.isInteger(deck.id) || !isPlayable(deck)) throw new Error('Seleziona un mazzo reale e sfidabile.')
   const draft = { ...state }
-  const closed = play(draft, c, getMyDeck(deckId))
+  const closed = play(draft, c, deck)
   commit(draft)
   return closed
 }
@@ -88,16 +89,17 @@ export function declineChallenge(id) {
 }
 
 /** Invia una sfida a un giocatore (cercato per nome profilo). L'avversario risponde dopo qualche secondo. */
-export function sendChallenge({ name, mode, deckId }) {
+export function sendChallenge({ name, mode, deck }) {
   const p = playerByName(name)
   if (!p) throw new Error('Nessun giocatore con questo nome profilo.')
+  if (!deck || !Number.isInteger(deck.id) || !isPlayable(deck)) throw new Error('Seleziona un mazzo reale e sfidabile.')
   if (state.challenges.some((c) => c.direction === 'sent' && c.status === 'pending' && c.opponent.name === p.name))
     throw new Error(`Hai già una sfida in attesa con ${p.name}.`)
   const id = state.seq
   const challenge = {
     id, direction: 'sent', mode, opponent: { name: p.name, avatar: p.avatar, faction: p.faction }, status: 'pending',
     createdAt: Date.now(), respondAt: Date.now() + 5000 + Math.floor(Math.random() * 7000),
-    seed: Math.floor(Math.random() * 1e6), myDeckId: deckId, accepts: Math.random() < 0.8,
+    seed: Math.floor(Math.random() * 1e6), myDeckId: deck.id, myDeckName: deck.name, myDeck: packDeck(deck), accepts: Math.random() < 0.8,
   }
   commit({ ...state, seq: id + 1, challenges: [challenge, ...state.challenges] })
   return challenge
@@ -111,7 +113,12 @@ export function processDue(now = Date.now()) {
   const events = []
   for (const c of due) {
     if (c.accepts) {
-      const closed = play(draft, c, getMyDeck(c.myDeckId))
+      if (!c.myDeck) {
+        draft.challenges = draft.challenges.map((x) => (x.id === c.id ? { ...x, status: 'cancelled', resolvedAt: now } : x))
+        events.push({ id: c.id, type: 'unavailable', name: c.opponent.name })
+        continue
+      }
+      const closed = play(draft, c, unpackDeck(c.myDeck))
       events.push({ id: c.id, type: 'accepted', name: c.opponent.name, outcome: closed.result.outcome })
     } else {
       draft.challenges = draft.challenges.map((x) => (x.id === c.id ? { ...x, status: 'declined', resolvedAt: now } : x))

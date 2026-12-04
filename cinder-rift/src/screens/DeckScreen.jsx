@@ -176,9 +176,10 @@ export default function DeckScreen({ initial, toast = () => {} }) {
       loadedId.current = id
       setDeckId(id)
     }
-    apply(await saveDeck(id, entries, challengeable, tokenRef.current))
+    const saved = await saveDeck(id, entries, challengeable, tokenRef.current)
+    apply(saved)
     decks.retry()
-    toast('Mazzo salvato.')
+    toast(saved.isChallengeable ? 'Mazzo salvato e verificato: SFIDABILE.' : 'Mazzo salvato: NON SFIDABILE.')
   })
   const remove = () => run(async () => {
     if (!window.confirm(`Eliminare il Mazzo #${deckId}? L’operazione non si può annullare.`)) return
@@ -191,6 +192,7 @@ export default function DeckScreen({ initial, toast = () => {} }) {
 
   const editingDisabled = busy || loading
   const myDecks = decks.data ?? []
+  const savedChallengeable = myDecks.find((deck) => deck.id === deckId)?.isChallengeable
 
   return (
     <div className="deck-builder-page">
@@ -240,7 +242,7 @@ export default function DeckScreen({ initial, toast = () => {} }) {
               <span>I tuoi mazzi</span>
               <select value={deckId ?? ''} onChange={(e) => selectDeck(e.target.value)} disabled={busy || decks.status === 'loading'}>
                 <option value="">Nuovo mazzo (non salvato)</option>
-                {myDecks.map((d) => <option key={d.id} value={d.id}>Mazzo #{d.id} · {d.cardCount} carte{d.isChallengeable ? ' · sfidabile' : ''}</option>)}
+                {myDecks.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.cardCount} carte{d.isChallengeable ? ' · SFIDABILE' : ' · NON SFIDABILE'}</option>)}
               </select>
             </label>
             <button type="button" className="deck-switcher__new" onClick={startNew} disabled={busy}><Plus size={15} /> Nuovo</button>
@@ -277,10 +279,13 @@ export default function DeckScreen({ initial, toast = () => {} }) {
           <DeckSummary
             validation={summary}
             onVerify={save}
-            verifyLabel={busy ? 'SALVATAGGIO…' : 'Salva e verifica'}
+            verifyLabel={busy ? 'SALVATAGGIO E VERIFICA…' : 'Salva e verifica'}
             verifyDisabled={busy || loading || (deckId !== null && !dirty)}
           />
           <DeckValidation validation={serverResult} />
+          <div className={`deck-automatic-status ${dirty ? 'pending' : savedChallengeable ? 'valid' : 'invalid'}`} role="status">
+            {dirty ? 'STATO: DA VERIFICARE' : savedChallengeable ? 'STATO: SFIDABILE' : 'STATO: NON SFIDABILE'}
+          </div>
           <label className="deck-challengeable">
             <input type="checkbox" checked={challengeable} disabled={editingDisabled} onChange={(e) => { setChallengeable(e.target.checked); setDirty(true) }} />
             <span>Rendi il mazzo sfidabile (richiede un mazzo completo)</span>
