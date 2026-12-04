@@ -47,7 +47,9 @@ export default function App() {
         toast(
           e.type === "accepted"
             ? `${e.name} ha accettato la sfida: ${OUTCOME_TXT[e.outcome]}! Vedi lo Storico.`
-            : `${e.name} ha rifiutato la tua sfida.`,
+            : e.type === "unavailable"
+              ? `La sfida con ${e.name} è stata annullata: seleziona un mazzo sfidabile e inviala di nuovo.`
+              : `${e.name} ha rifiutato la tua sfida.`,
         ),
       );
     }, 1000);
@@ -107,7 +109,6 @@ export default function App() {
         <GameScreen
           key={JSON.stringify(pageParams)}
           user={user}
-          activeDeckId={activeDeck}
           initial={pageParams}
           go={go}
           toast={toast}

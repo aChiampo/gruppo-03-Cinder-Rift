@@ -53,7 +53,7 @@ class BattleRewardsMigrationDatabaseTests {
     @Test
     void createsUniqueLedgerAndCascadesRowsOnUserAndBattleRemoval() {
         var flyway = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(15);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(16);
 
         int existingUser = jdbc.sql("SELECT min(id) FROM users").query(Integer.class).single();
         int deletedAsPlayerA = createUser(existingUser);

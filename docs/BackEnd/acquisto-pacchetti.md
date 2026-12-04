@@ -24,6 +24,8 @@ Le distribuzioni sono definite in [D03](../Digital/economia-crediti-pacchetti.md
 
 I filtri JSONB fotografano i codici non cancellati al momento della migrazione: nuovi set richiedono un aggiornamento esplicito. NEUTRAL identifica gli equipaggiamenti, ammessi nei pool generali e stagionali e non nei cinque prodotti mirati. `granted_number` vale 1 per A/B, 2 per D e 0 per C/E; con zero il campo obbligatorio `granted_rarity` usa COMMON. `best_pull_rarity` è EPIC per C e LEGENDARY per gli altri. Le garanzie derivano dagli slot e da mercy.
 
+Aggiornamento asset del **2026-12-03**, su richiesta dell'utente: V16 valorizza `pack_image_url` per tutti i nove prodotti con URL della stessa origine `/img/packs/<nome-file>.webp`. Le immagini sono in `cinder-rift/public/img/packs/`, convertite dai PNG in WebP lossless senza ridimensionamento. I cinque Depositi usano il file corrispondente al codice fazione; Archivio Stagionale usa `archivio_stagionale-cr03.webp`. Distribuire gli asset insieme al seed aggiornato; restano i vincoli di compatibilità V16 descritti sotto.
+
 ### Mercy pesato implementato
 
 V16 aggiunge `packs.mercy_slot_pull_type`, FK nullable a `slot_pull_type`. Frattura Instabile configura soglia 10, rarità minima EPIC e il profilo `SLOT_PITY_EPICA` (95% EPIC / 5% LEGENDARY). Gli altri prodotti non abilitano mercy. Il profilo pity compare in `slot_pull_types` anche se non è usato da uno slot ordinario; il codice lo risolve tramite FK, senza cercare una descrizione o assumere ID fissi.

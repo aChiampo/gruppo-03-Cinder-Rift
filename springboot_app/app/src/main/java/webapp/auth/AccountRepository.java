@@ -5,6 +5,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -169,15 +171,48 @@ class AccountRepository {
     }
 
     /**
-     * Creates the player's inventory using the balance defaults defined by v1.1.
+     * Grants the starting balance and Standard cards in the registration transaction.
      *
      * @param userId the account being created in the same transaction
      */
     void createInventory(int userId) {
-        jdbc.sql("INSERT INTO inventory (id_user) VALUES (:userId)")
+        new TransactionLocks(jdbc).catalogUse();
+        jdbc.sql("INSERT INTO inventory (id_user, cobalt_shards) VALUES (:userId, 500)")
                 .param("userId", userId)
                 .update();
+
+        var equipment = starterCards("t.code = 'EQUIPMENT' AND e.code = 'CR01'");
+        var creatures = new ArrayList<>(starterCards("t.code = 'CREATURE' AND r.code = 'COMMON' AND c.energy_cost = 1"));
+        if (equipment.size() != 5 || creatures.size() < 15) {
+            throw new IllegalStateException("The starting card pools are incomplete");
+        }
+
+        Collections.shuffle(creatures);
+        var cards = new ArrayList<>(equipment);
+        cards.addAll(creatures.subList(0, 15));
+        cards.forEach(card -> jdbc.sql("""
+                INSERT INTO collections (id_user, id_card, id_card_art, owned_replica, tradable_replica)
+                VALUES (:userId, :cardId, :artId, 1, 0)
+                """)
+                .param("userId", userId).param("cardId", card.id()).param("artId", card.artId())
+                .update());
     }
+
+    private List<StarterCard> starterCards(String criteria) {
+        return jdbc.sql("""
+                SELECT c.id, a.id_art FROM cards c
+                JOIN card_types t ON t.id = c.id_type AND NOT t.is_deleted
+                JOIN rarities r ON r.id = c.id_rarity AND NOT r.is_deleted
+                JOIN expansions e ON e.id = c.id_expansion AND NOT e.is_deleted
+                JOIN factions f ON f.id = c.id_faction AND NOT f.is_deleted
+                JOIN cards_arts a ON a.id_card = c.id AND a.art_code = 'STANDARD'
+                WHERE NOT c.is_deleted AND
+                """ + criteria + " ORDER BY c.id")
+                .query((row, rowNumber) -> new StarterCard(row.getInt("id"), row.getInt("id_art")))
+                .list();
+    }
+
+    private record StarterCard(int id, int artId) {}
 
     /**
      * Stores the digest of a newly issued refresh token and returns the session reference for the JWT.

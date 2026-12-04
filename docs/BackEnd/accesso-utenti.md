@@ -1,5 +1,13 @@
 # Accesso utenti
 
+## Dotazione iniziale F01/F04/D03 — 2026-12-02
+
+Su richiesta e chiarimento dell'utente, la registrazione ordinaria assegna **500 `cobalt_shards`**, una copia di ciascuno dei **cinque equipaggiamenti CR01** e **15 creature COMMON distinte con `energy_cost = 1`**. La selezione delle creature è casuale e senza ripetizioni, tra tutte le espansioni, incluse quelle non attive. Sono ammesse solo carte e riferimenti non eliminati, con artwork `STANDARD`. Le copie iniziali hanno `tradable_replica = 0`, come gli accrediti da apertura pacchetti; `rift_cores` e `scraps` restano a zero.
+
+Account, inventario, carte e prima sessione condividono la transazione di registrazione e il guard catalogo F06. Se mancano i cinque equipaggiamenti validi o il pool contiene meno di 15 creature distinte, l'intera registrazione fallisce con rollback e `500`. Accesso, rinnovo e conflitti di registrazione non assegnano nuovamente la dotazione. Nessuna migrazione o assegnazione retroattiva agli utenti esistenti; il seed dimostrativo resta separato. Il payload HTTP non cambia. [Regola economica D03](../Digital/economia-crediti-pacchetti.md).
+
+Implementazione in `AccountRepository.createInventory`; i sei test di `StartingResourcesDatabaseTests` sono superati su PostgreSQL 18.6 isolato con Java 21.0.11. Coperti quantità e saldi, artwork, scambiabilità, selezione distinta da tutte le espansioni, esclusione delle carte eliminate, mancata ripetizione del bonus e rollback dei pool incompleti. Regressioni ed esito complessivo delle esecuzioni mirate nell'[indice](../README.md).
+
 Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 è integrato nella stessa transazione; [verifiche correnti](../report/2026-11-30-cleanup-account-scambi.md). [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
 
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
@@ -340,7 +348,7 @@ Dal **2026-11-22** il cleanup F13 usa il lock del destinatario acquisito da F01,
 
 ## Ciclo di vita, dati e concorrenza
 
-- `USERS.id` e `ROLES.id` sono interi generati dal database. La registrazione salva l’account, l’inventario e la prima sessione nello stesso commit. Il database fornisce `ranking_points = 1000`, `is_deleted = false` e `0` per `cobalt_shards`, `rift_cores` e `scraps`.
+- `USERS.id` e `ROLES.id` sono interi generati dal database. La registrazione salva account, inventario, dotazione di carte e prima sessione nello stesso commit. Il database fornisce `ranking_points = 1000`, `is_deleted = false` e saldi predefiniti a zero; la registrazione imposta esplicitamente `cobalt_shards = 500` secondo la dotazione iniziale descritta sopra.
 - Ogni accesso crea una sessione indipendente in `REFRESH_TOKENS`. Il token di rinnovo contiene 32 byte casuali in Base64 URL senza padding. Il database conserva il suo SHA-256 in esadecimale, l’utente, la creazione, la scadenza e l’eventuale revoca.
 - Il JWT è firmato con HS256 e scade dopo 15 minuti per impostazione predefinita. L’emittente (`iss`) è `cinder-rift`; `sub` contiene l’ID utente e `sid` l’ID della riga `REFRESH_TOKENS`, entrambi come stringhe di interi positivi. `iat` ed `exp` indicano emissione e scadenza. Il ruolo proviene dal database, non da un claim del JWT. Il backend verifica firma, emittente, scadenza e associazione tra utente attivo e sessione attiva a ogni richiesta protetta.
 - La sessione dura 14 giorni dalla sua emissione o dall’ultimo rinnovo riuscito. Il rinnovo acquisisce il lock dell’utente, revoca il token precedente e salva quello nuovo nella stessa transazione. Una sola richiesta concorrente con lo stesso token può riuscire. Il JWT precedente perde validità con la rotazione.

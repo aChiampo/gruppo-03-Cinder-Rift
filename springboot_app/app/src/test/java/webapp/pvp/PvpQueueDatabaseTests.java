@@ -1,20 +1,39 @@
 package webapp.pvp;
 
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import webapp.battle.BattleBudget;
@@ -23,19 +42,6 @@ import webapp.battle.BattleFailure;
 import webapp.battle.EnginePvpBattleRequest;
 import webapp.battle.EnginePvpBattleResponse;
 import webapp.economy.ReservationTestStorage;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Database-backed tests for ranked PvP matchmaking queue, polling, cancellation, and history. */
 @SpringBootTest(properties = {
@@ -120,6 +126,8 @@ class PvpQueueDatabaseTests {
         assertThat(battleB.get("winnerId").intValue()).isEqualTo(playerA.userId());
         assertThat(battleB.get("outcome").stringValue()).isEqualTo("PLAYER_A_WIN");
         assertThat(battleB.get("rankingDelta").intValue()).isZero();
+        assertThat(battleB.get("playerARankingDelta").intValue()).isEqualTo(350);
+        assertThat(battleB.get("playerBRankingDelta").intValue()).isEqualTo(-100);
         assertThat(battleB.get("battleLog").size()).isEqualTo(2);
         assertThat(battleB.get("rewards").size()).isEqualTo(2);
         assertThat(battleB.get("rewards").get(0).get("userId").intValue()).isEqualTo(playerA.userId());
@@ -128,8 +136,10 @@ class PvpQueueDatabaseTests {
         assertThat(battleB.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
         assertThat(battleB.get("rewards").get(1).get("userId").intValue()).isEqualTo(playerB.userId());
         assertThat(battleB.get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
+        assertThat(rankingPoints(playerA.userId())).isEqualTo(1350);
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(900);
 
         ArgumentCaptor<EnginePvpBattleRequest> requestCaptor = ArgumentCaptor.forClass(EnginePvpBattleRequest.class);
         verify(engineClient, times(1)).executePvp(requestCaptor.capture(), any(BattleBudget.class));
@@ -149,6 +159,8 @@ class PvpQueueDatabaseTests {
         assertThat(pollABody.get("status").stringValue()).isEqualTo("MATCHED");
         assertThat(pollABody.get("battle").get("id").intValue()).isEqualTo(battleId);
         assertThat(pollABody.get("battle").get("rankingDelta").intValue()).isZero();
+        assertThat(pollABody.get("battle").get("playerARankingDelta").intValue()).isEqualTo(350);
+        assertThat(pollABody.get("battle").get("playerBRankingDelta").intValue()).isEqualTo(-100);
 
         for (TestUser player : List.of(playerA, playerB)) {
             MvcResult historyResult = mvc.perform(get("/api/battles/history?mode=RANKED")
@@ -161,6 +173,8 @@ class PvpQueueDatabaseTests {
             assertThat(history.get(0).get("id").intValue()).isEqualTo(battleId);
             assertThat(history.get(0).get("mode").stringValue()).isEqualTo("RANKED");
             assertThat(history.get(0).get("rankingDelta").intValue()).isZero();
+            assertThat(history.get(0).get("playerARankingDelta").intValue()).isEqualTo(350);
+            assertThat(history.get(0).get("playerBRankingDelta").intValue()).isEqualTo(-100);
             assertThat(history.get(0).get("rewards").size()).isEqualTo(2);
         }
     }
@@ -192,7 +206,7 @@ class PvpQueueDatabaseTests {
 
             JsonNode battle = JSON.readTree(matched.getResponse().getContentAsString()).get("battle");
             assertThat(battle.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
-            assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
+            assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
             assertThat(jdbc.sql("""
                     SELECT token_amount FROM trade_token_reservations
                     WHERE negotiation_id = :negotiation AND id_user = :user
@@ -303,8 +317,10 @@ class PvpQueueDatabaseTests {
                 WHERE player_a_id IN (:playerA, :playerB) OR player_b_id IN (:playerA, :playerB)
                 """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
                 .query(Long.class).single()).isZero();
-        assertThat(cobaltShards(playerA.userId())).isZero();
-        assertThat(cobaltShards(playerB.userId())).isZero();
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(500);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(500);
+        assertThat(rankingPoints(playerA.userId())).isEqualTo(1000);
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(1000);
 
         MvcResult pollA = mvc.perform(get("/api/pvp/queue/" + ticketA)
                         .header("Authorization", bearer(playerA)))
@@ -333,8 +349,134 @@ class PvpQueueDatabaseTests {
         assertThat(retryBody.get("battle").get("winnerId").isNull()).isTrue();
         assertThat(retryBody.get("battle").get("rewards").get(0).get("amount").intValue()).isEqualTo(10);
         assertThat(retryBody.get("battle").get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(10);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(retryBody.get("battle").get("rankingDelta").intValue()).isZero();
+        assertThat(retryBody.get("battle").get("playerARankingDelta").intValue()).isZero();
+        assertThat(retryBody.get("battle").get("playerBRankingDelta").intValue()).isZero();
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(510);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
+        assertThat(rankingPoints(playerA.userId())).isEqualTo(1000);
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(1000);
+    }
+
+    @Test
+    void floorsRankedLossAtZeroRecordsActualDeltasAndEnforcesNonNegativeConstraint() throws Exception {
+        jdbc.sql("UPDATE users SET ranking_points = 40 WHERE id = :id").param("id", playerA.userId()).update();
+        when(engineClient.executePvp(any(EnginePvpBattleRequest.class), any(BattleBudget.class)))
+                .thenReturn(new EnginePvpBattleResponse(
+                        "RANKED",
+                        "PLAYER_B_WIN",
+                        Integer.toString(playerB.userId()),
+                        playerB.nickname(),
+                        List.of("Player B wins")));
+
+        mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckAId + "}"))
+                .andExpect(status().isAccepted());
+        MvcResult firstMatch = mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckBId + "}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode firstBattle = JSON.readTree(firstMatch.getResponse().getContentAsString()).get("battle");
+        int firstBattleId = firstBattle.get("id").intValue();
+        assertThat(firstBattle.get("rankingDelta").intValue()).isZero();
+        assertThat(firstBattle.get("playerARankingDelta").intValue()).isEqualTo(-40);
+        assertThat(firstBattle.get("playerBRankingDelta").intValue()).isEqualTo(350);
+        assertThat(rankingPoints(playerA.userId())).isZero();
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(1350);
+        assertThat(jdbc.sql("SELECT player_a_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", firstBattleId).query(Integer.class).single()).isEqualTo(-40);
+        assertThat(jdbc.sql("SELECT player_b_ranking_delta FROM battle_history WHERE id = :id")
+                .param("id", firstBattleId).query(Integer.class).single()).isEqualTo(350);
+
+        // Losing while already at 0 points keeps 0 points and records actualDelta = 0.
+        mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckAId + "}"))
+                .andExpect(status().isAccepted());
+        MvcResult secondMatch = mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckBId + "}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode secondBattle = JSON.readTree(secondMatch.getResponse().getContentAsString()).get("battle");
+        assertThat(secondBattle.get("rankingDelta").intValue()).isZero();
+        assertThat(secondBattle.has("playerARankingDelta")).isTrue();
+        assertThat(secondBattle.get("playerARankingDelta").intValue()).isZero();
+        assertThat(secondBattle.get("playerBRankingDelta").intValue()).isEqualTo(350);
+        assertThat(rankingPoints(playerA.userId())).isZero();
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(1700);
+
+        // V19 CHECK constraint rejects negative ranking_points at database level.
+        assertThatExceptionOfType(DataAccessException.class)
+                .isThrownBy(() -> jdbc.sql("UPDATE users SET ranking_points = -1 WHERE id = :id")
+                        .param("id", playerA.userId()).update())
+                .satisfies(failure -> {
+                    assertThat(failure.getMostSpecificCause()).isInstanceOf(SQLException.class)
+                            .hasMessageContaining("users_ranking_points_check");
+                    assertThat(((SQLException) failure.getMostSpecificCause()).getSQLState()).isEqualTo("23514");
+                });
+    }
+
+    @Test
+    void rollsBackRankingPointsAndShardsAtomicallyWhenRewardCreditFails() throws Exception {
+        jdbc.sql("UPDATE users SET ranking_points = 500 WHERE id = :id").param("id", playerA.userId()).update();
+        jdbc.sql("UPDATE users SET ranking_points = 700 WHERE id = :id").param("id", playerB.userId()).update();
+        jdbc.sql("UPDATE inventory SET cobalt_shards = :max WHERE id_user = :id")
+                .param("max", Integer.MAX_VALUE)
+                .param("id", playerB.userId())
+                .update();
+
+        MvcResult joinA = mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckAId + "}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        int ticketA = JSON.readTree(joinA.getResponse().getContentAsString()).get("ticketId").intValue();
+
+        when(engineClient.executePvp(any(EnginePvpBattleRequest.class), any(BattleBudget.class)))
+                .thenReturn(new EnginePvpBattleResponse(
+                        "RANKED",
+                        "PLAYER_A_WIN",
+                        Integer.toString(playerA.userId()),
+                        playerA.nickname(),
+                        List.of("Player A wins")));
+
+        assertThatThrownBy(() -> mvc.perform(post("/api/pvp/queue")
+                        .header("Authorization", bearer(playerB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deckId\":" + deckBId + "}")))
+                .hasRootCauseInstanceOf(ArithmeticException.class);
+
+        assertThat(rankingPoints(playerA.userId())).isEqualTo(500);
+        assertThat(rankingPoints(playerB.userId())).isEqualTo(700);
+        assertThat(cobaltShards(playerA.userId())).isZero();
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(Integer.MAX_VALUE);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM battle_history
+                WHERE player_a_id IN (:playerA, :playerB) OR player_b_id IN (:playerA, :playerB)
+                """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM battle_rewards
+                WHERE user_id IN (:playerA, :playerB)
+                """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
+                .query(Long.class).single()).isZero();
+
+        MvcResult pollA = mvc.perform(get("/api/pvp/queue/" + ticketA)
+                        .header("Authorization", bearer(playerA)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(JSON.readTree(pollA.getResponse().getContentAsString()).get("status").stringValue())
+                .isEqualTo("WAITING");
     }
 
     @Test
@@ -431,6 +573,13 @@ class PvpQueueDatabaseTests {
 
     private int cobaltShards(int userId) {
         return jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", userId)
+                .query(Integer.class)
+                .single();
+    }
+
+    private int rankingPoints(int userId) {
+        return jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
                 .param("user", userId)
                 .query(Integer.class)
                 .single();

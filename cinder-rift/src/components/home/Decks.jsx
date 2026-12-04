@@ -4,7 +4,7 @@ import RequestState from '../ui/RequestState.jsx'
 import { useDecks } from '../../hooks/useDecks.js'
 import { factionColors } from '../../data/factions.js'
 
-/** "I tuoi mazzi": elenco dei mazzi salvati sul server (GET /api/users/me/decks). Il server non assegna un nome ai mazzi. */
+/** "I tuoi mazzi": elenco dei mazzi salvati sul server (GET /api/users/me/decks). */
 export default function Decks({ onManage, onEdit }) {
   const decks = useDecks()
   const list = decks.data ?? []
@@ -18,10 +18,10 @@ export default function Decks({ onManage, onEdit }) {
               <button className="deck" onClick={() => onEdit(d.id)} title="Apri il mazzo nel Deck builder">
                 <img className="deck-img" src="/img/symbol.png" alt="" />
                 <Hexagon size={26} color={factionColors.mixed} />
-                <span className="grow"><strong>Mazzo #{d.id}</strong><small>{d.cardCount} carte</small></span>
+                <span className="grow"><strong>{d.name}</strong><small>{d.cardCount} carte</small></span>
                 {d.isChallengeable ? <span className="in-use">SFIDABILE</span> : <ChevronRight size={18} className="chev" />}
               </button>
-              <button type="button" className="deck-edit" onClick={() => onEdit(d.id)} aria-label={`Modifica Mazzo #${d.id}`} title={`Modifica Mazzo #${d.id}`}>
+              <button type="button" className="deck-edit" onClick={() => onEdit(d.id)} aria-label={`Modifica ${d.name}`} title={`Modifica ${d.name}`}>
                 <Pencil size={16} />
               </button>
             </li>

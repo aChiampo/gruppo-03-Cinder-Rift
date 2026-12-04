@@ -1,23 +1,42 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Search, Send, ArrowLeft, UserX, Flame, Handshake } from 'lucide-react'
 import DeckPicker from './DeckPicker.jsx'
-import { players, playerByName, getMyDecks, isPlayable } from '../../data/playableDecks.js'
+import { players, playerByName } from '../../data/playableDecks.js'
 import { factionById } from '../../data/factions.js'
+import { useChallengeableDecks } from '../../hooks/useChallengeableDecks.js'
 
-export default function NewChallenge({ activeDeckId, onSend, onBack, onEditDeck }) {
-  const decks = useMemo(getMyDecks, [])
+export default function NewChallenge({ onSend, onBack }) {
+  const deckOptions = useChallengeableDecks()
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState(null)
   const [mode, setMode] = useState('friendly')
-  const [deckId, setDeckId] = useState(() => (isPlayable(decks.find((d) => d.id === activeDeckId) ?? {}) ? activeDeckId : decks.find(isPlayable)?.id))
+  const [deckId, setDeckId] = useState(null)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (deckOptions.status !== 'ready') return
+    setDeckId((current) => deckOptions.decks.some((deck) => deck.id === current)
+      ? current
+      : deckOptions.decks[0]?.id ?? null)
+  }, [deckOptions.status, deckOptions.decks])
 
   const q = query.trim().toLowerCase()
   const results = q ? players.filter((p) => p.name.toLowerCase().includes(q)) : players
   const exact = playerByName(query)
 
-  const send = () => {
-    try { onSend({ name: target.name, mode, deckId }) } catch (e) { setError(e.message) }
+  const send = async () => {
+    if (!target || !deckId || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const deck = await deckOptions.getPlayableDeck(deckId)
+      onSend({ name: target.name, mode, deck })
+    } catch (cause) {
+      setError(cause.message || 'Impossibile caricare il mazzo selezionato.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -61,14 +80,21 @@ export default function NewChallenge({ activeDeckId, onSend, onBack, onEditDeck 
           </div>
 
           <h3 className="gp-h3">3 · Il tuo mazzo</h3>
-          <DeckPicker decks={decks} value={deckId} onChange={setDeckId} onEdit={onEditDeck} />
+          <DeckPicker
+            decks={deckOptions.decks}
+            status={deckOptions.status}
+            error={deckOptions.error}
+            retry={deckOptions.retry}
+            value={deckId}
+            onChange={setDeckId}
+          />
         </div>
       </div>
 
       {error && <p className="gp-error" role="alert">{error}</p>}
       <div className="gp-actions">
-        <button className="btn-primary" disabled={!target || !deckId} onClick={send}>
-          <Send size={20} /> {target ? `INVIA SFIDA A ${target.name.toUpperCase()}` : 'SCEGLI UN AVVERSARIO'}
+        <button className="btn-primary" disabled={!target || !deckId || busy || deckOptions.status !== 'ready'} onClick={send}>
+          <Send size={20} /> {busy ? 'CARICAMENTO…' : target ? `INVIA SFIDA A ${target.name.toUpperCase()}` : 'SCEGLI UN AVVERSARIO'}
         </button>
       </div>
     </section>
