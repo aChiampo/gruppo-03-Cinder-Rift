@@ -31,7 +31,7 @@ class FriendshipConcurrencyDatabaseTests {
             var second = executor.submit(() -> attempt(start, () -> friendships.send(b.id(), a.id())));
             start.countDown();
             assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder("OK", "INCOMING_REQUEST_EXISTS");
+                    .contains("OK").allMatch(value -> List.of("OK", "INCOMING_REQUEST_EXISTS", "TEMPORARILY_UNAVAILABLE").contains(value));
         }
         assertThat(pairCount(a.id(), b.id())).isEqualTo(1);
         assertThat(friendships.get(a.id(), b.id()).acceptedAt()).isNull();
@@ -46,7 +46,7 @@ class FriendshipConcurrencyDatabaseTests {
             var second = executor.submit(() -> attempt(start, () -> friendships.send(a.id(), b.id())));
             start.countDown();
             assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder("OK", "FRIEND_REQUEST_ALREADY_EXISTS");
+                    .contains("OK").allMatch(value -> List.of("OK", "FRIEND_REQUEST_ALREADY_EXISTS", "TEMPORARILY_UNAVAILABLE").contains(value));
         }
         assertThat(pairCount(a.id(), b.id())).isEqualTo(1);
     }
@@ -62,12 +62,12 @@ class FriendshipConcurrencyDatabaseTests {
             start.countDown();
             var results = List.of(accepting.get(10, TimeUnit.SECONDS), cancelling.get(10, TimeUnit.SECONDS));
             assertThat(results).containsOnlyOnce("OK");
-            assertThat(results).allMatch(value -> List.of("OK", "FRIEND_REQUEST_NOT_FOUND", "FRIEND_REQUEST_NOT_PENDING").contains(value));
+            assertThat(results).allMatch(value -> List.of("OK", "FRIEND_REQUEST_NOT_FOUND", "FRIEND_REQUEST_NOT_PENDING", "TEMPORARILY_UNAVAILABLE").contains(value));
         }
     }
 
     @Test
-    void sendWaitingBehindDeletionRechecksDeletedTarget() throws Exception {
+    void sendRejectsActiveDeletionAndLaterRechecksDeletedTarget() throws Exception {
         var a = user(); var b = user();
         var locked = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -84,19 +84,20 @@ class FriendshipConcurrencyDatabaseTests {
                     attempting.countDown();
                     try { friendships.send(a.id(), b.id()); return "OK"; }
                     catch (FriendshipFailure failure) { return failure.code(); }
+                    catch (webapp.locking.LockUnavailable failure) { return "TEMPORARILY_UNAVAILABLE"; }
                 });
                 assertThat(attempting.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThatThrownBy(() -> sending.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                assertThat(sending.get(3, TimeUnit.SECONDS)).isEqualTo("TEMPORARILY_UNAVAILABLE");
                 release.countDown();
                 deleting.get(10, TimeUnit.SECONDS);
-                assertThat(sending.get(10, TimeUnit.SECONDS)).isEqualTo("USER_NOT_FOUND");
+                assertThatThrownBy(() -> friendships.send(a.id(), b.id())).isInstanceOf(FriendshipFailure.class);
                 assertThat(pairCount(a.id(), b.id())).isZero();
             } finally { release.countDown(); }
         }
     }
 
     @Test
-    void deletionWaitingBehindSendCleansTheCommittedPair() throws Exception {
+    void deletionRejectsActiveSendAndLaterCleansTheCommittedPair() throws Exception {
         var a = user(); var b = user();
         var locked = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -114,10 +115,11 @@ class FriendshipConcurrencyDatabaseTests {
                     authentication.deleteAccount(b, b.id());
                 });
                 assertThat(attempting.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThatThrownBy(() -> deleting.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                assertThatThrownBy(() -> deleting.get(3, TimeUnit.SECONDS)).hasCauseInstanceOf(webapp.locking.LockUnavailable.class);
+                assertThat(jdbc.sql("SELECT is_deleted FROM users WHERE id = :id").param("id", b.id()).query(Boolean.class).single()).isFalse();
                 release.countDown();
                 sending.get(10, TimeUnit.SECONDS);
-                deleting.get(10, TimeUnit.SECONDS);
+                authentication.deleteAccount(b, b.id());
                 assertThat(pairCount(a.id(), b.id())).isZero();
             } finally { release.countDown(); }
         }
@@ -127,6 +129,7 @@ class FriendshipConcurrencyDatabaseTests {
         await(start);
         try { action.run(); return "OK"; }
         catch (FriendshipFailure failure) { return failure.code(); }
+        catch (webapp.locking.LockUnavailable failure) { return "TEMPORARILY_UNAVAILABLE"; }
     }
 
     private static void await(CountDownLatch latch) {

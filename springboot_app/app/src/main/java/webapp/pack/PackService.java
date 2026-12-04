@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import webapp.locking.TransactionLocks;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
@@ -14,14 +15,16 @@ import webapp.card.CardCatalogRepository;
 /** Manages definitions and reconciles ownership and mercy on administrative changes. */
 @Service
 public class PackService {
+    private final TransactionLocks locks;
     private final PackRepository packs;
     private final CardCatalogRepository cards;
     private final JsonMapper json;
     private final PackConfigurationValidationService configuration;
 
     public PackService(PackRepository packs, CardCatalogRepository cards, JsonMapper json,
-            PackConfigurationValidationService configuration) {
+            PackConfigurationValidationService configuration, TransactionLocks locks) {
         this.packs = packs;
+        this.locks = locks;
         this.cards = cards;
         this.json = json;
         this.configuration = configuration;
@@ -29,11 +32,13 @@ public class PackService {
 
     @Transactional(readOnly = true)
     public List<PackView> list(boolean includeUnavailable) {
+        locks.catalogUse();
         return packs.findAll(includeUnavailable);
     }
 
     @Transactional(readOnly = true)
     public PackView getVisible(int id, boolean includeUnavailable) {
+        locks.catalogUse();
         PackView pack = get(id);
         if (!includeUnavailable && !pack.definition().acquirable()) {
             throw failure(HttpStatus.NOT_FOUND, "Pack not found");
@@ -43,17 +48,20 @@ public class PackService {
 
     @Transactional(readOnly = true)
     public PackView get(int id) {
+        locks.catalogUse();
         return packs.findById(id).orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "Pack not found"));
     }
 
     @Transactional
     public PackView create(PackWriteRequest request) {
+        locks.catalogChange();
         validate(request);
         return get(packs.create(request));
     }
 
     @Transactional
     public PackView replace(int id, PackWriteRequest request) {
+        locks.catalogChange();
         lock(id);
         validate(request);
         packs.update(id, request);
@@ -63,7 +71,11 @@ public class PackService {
 
     @Transactional
     public void delete(int id) {
+        locks.catalogChange();
         lock(id);
+        var owners = packs.owners(id);
+        locks.users(owners);
+        locks.inventories(owners);
         packs.refundAndRemoveOwnership(id);
         packs.clearMercy(id);
         packs.delete(id);
@@ -93,7 +105,9 @@ public class PackService {
             throw failure(HttpStatus.BAD_REQUEST, "pack_slots must contain one type ID per card_number");
         }
         // Lock in a stable order; repeated IDs represent distinct slots using the same type.
-        for (int typeId : pack.packSlots().stream().distinct().sorted().toList()) {
+        var typeIds = new java.util.ArrayList<>(pack.packSlots());
+        if (pack.mercySlotPullType() != null) typeIds.add(pack.mercySlotPullType());
+        for (int typeId : typeIds.stream().distinct().sorted().toList()) {
             if (!packs.lockValidSlotPullType(typeId)) {
                 throw failure(HttpStatus.BAD_REQUEST, "Unknown or invalid slot pull type");
             }

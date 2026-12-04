@@ -68,13 +68,13 @@ class BattleSeedMigrationDatabaseTests {
         assertThat(jdbc.sql("""
                 SELECT f.code FROM cards c JOIN card_types t ON t.id = c.id_type
                 JOIN factions f ON f.id = c.id_faction WHERE t.code = 'CREATURE'
-                """).query(String.class).list()).hasSize(25)
+                """).query(String.class).list()).hasSize(75)
                 .containsOnly("CYB", "SAP", "RAD", "ALN", "CLT");
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM cards c JOIN card_types t ON t.id = c.id_type
                 JOIN factions f ON f.id = c.id_faction
                 WHERE t.code = 'EQUIPMENT' AND c.energy_cost = 0 AND f.code = 'NEUTRAL'
-                """).query(Integer.class).single()).isEqualTo(5);
+                """).query(Integer.class).single()).isEqualTo(15);
         assertThat(target("5").migrate().migrationsExecuted).isZero();
     }
 
@@ -91,14 +91,14 @@ class BattleSeedMigrationDatabaseTests {
                 .query(Integer.class).single();
         assertThat(unrelated).isGreaterThan(jdbc.sql("SELECT max(id) FROM cards WHERE id <> :id")
                 .param("id", unrelated).query(Integer.class).single());
-        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(target("14").migrate().migrationsExecuted).isEqualTo(7);
         assertThat(jdbc.sql("SELECT f.code FROM cards c JOIN factions f ON f.id = c.id_faction WHERE c.id = :id")
                 .param("id", sentinel).query(String.class).single()).isEqualTo("SAP");
         assertThat(jdbc.sql("SELECT energy_cost FROM cards WHERE id = :id")
                 .param("id", equipment).query(Integer.class).single()).isEqualTo(4);
         assertThat(jdbc.sql("SELECT count(*) FROM cards WHERE id = :id AND id_faction IS NULL AND energy_cost IS NULL")
                 .param("id", unrelated).query(Integer.class).single()).isEqualTo(1);
-        assertThat(jdbc.sql("SELECT count(*) FROM collections").query(Integer.class).single()).isEqualTo(30);
-        assertThat(jdbc.sql("SELECT count(*) FROM card_effects").query(Integer.class).single()).isEqualTo(7);
+        assertThat(jdbc.sql("SELECT count(*) FROM collections").query(Integer.class).single()).isEqualTo(90);
+        assertThat(jdbc.sql("SELECT count(*) FROM card_effects").query(Integer.class).single()).isEqualTo(13);
     }
 }

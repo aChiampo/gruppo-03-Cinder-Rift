@@ -83,6 +83,41 @@ class CardCollectionControllerDatabaseTests {
     }
 
     @Test
+    void showsAllSeededExpansionsAndTheirCardProfiles() throws Exception {
+        for (String expansion : new String[]{"CR01", "CR02", "CR03"}) {
+            mvc.perform(get("/api/cards")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                            .param("expansion", expansion)
+                            .param("size", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(30));
+        }
+
+        String catalog = mvc.perform(get("/api/cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .param("expansion", "CR02")
+                        .param("size", "100"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode items = objectMapper.readTree(catalog).path("items");
+        JsonNode seededCard = null;
+        for (JsonNode item : items) {
+            if (item.path("name").asText().equals("Rivet Scavenger")) {
+                seededCard = item;
+                break;
+            }
+        }
+        assertThat(seededCard).isNotNull();
+        assertThat(seededCard.path("rarity").path("code").asText()).isEqualTo("COMMON");
+
+        String profile = mvc.perform(get("/api/cards/{cardId}", seededCard.path("id").asInt())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(profile).path("rarity").path("code").asText()).isEqualTo("COMMON");
+    }
+
+    @Test
     void appliesCatalogFiltersAndStablePagination() throws Exception {
         mvc.perform(get("/api/cards")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -204,6 +239,13 @@ class CardCollectionControllerDatabaseTests {
         mvc.perform(get("/api/cards/{cardId}", cardId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .param("name", "Revised Card"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test
@@ -252,6 +294,133 @@ class CardCollectionControllerDatabaseTests {
         mvc.perform(delete("/api/admin/cards/{cardId}", fixture.firstCardId())
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void everyCardMutationRequiresAdminAndRejectsAnonymousCallers() throws Exception {
+        promoteToAdmin(owner);
+        int cardId = fixture.unownedCardId();
+        String request = """
+                {"name":"Changed card","artworks":[]}
+                """;
+
+        mvc.perform(post("/api/admin/cards").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/admin/cards/{cardId}", cardId)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/admin/cards/{cardId}", cardId))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/admin/cards").header(HttpHeaders.AUTHORIZATION, bearer(otherUser))
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/cards/{cardId}", cardId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherUser))
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/cards/{cardId}", cardId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherUser)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsInvalidRequestsMissingCardsAndDuplicateArtworkUrls() throws Exception {
+        promoteToAdmin(owner);
+        mvc.perform(post("/api/admin/cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":" ","artworks":[]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        int cardId = fixture.unownedCardId();
+        mvc.perform(put("/api/admin/cards/{cardId}", cardId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Invalid replacement","typeId":2147483647,"artworks":[]}
+                                """))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.sql("SELECT name FROM cards WHERE id = :id")
+                .param("id", cardId).query(String.class).single()).isEqualTo("Demo Equipment 05");
+
+        String reusedUrl = "https://example.invalid/demo/cards/" + fixture.firstCardId() + "-standard.svg";
+        mvc.perform(post("/api/admin/cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Duplicate artwork URL","artworks":[
+                                    {"artCode":"STANDARD","imageUrl":"%s"}
+                                ]}
+                                """.formatted(reusedUrl)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.sql("SELECT count(*) FROM cards WHERE name = 'Duplicate artwork URL'")
+                .query(Integer.class).single()).isZero();
+
+        mvc.perform(put("/api/admin/cards/{cardId}", Integer.MAX_VALUE)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Missing card","artworks":[]}
+                                """))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/admin/cards/{cardId}", Integer.MAX_VALUE)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/admin/cards/{cardId}", 0)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsReplacementAndDeletionForCardsInCollectionsOrDecksWithoutChangingThem() throws Exception {
+        promoteToAdmin(owner);
+        String replacement = """
+                {"name":"Must not be applied","artworks":[]}
+                """;
+
+        int collectedCard = fixture.firstCardId();
+        mvc.perform(put("/api/admin/cards/{cardId}", collectedCard)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(replacement))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/cards/{cardId}", collectedCard)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.sql("SELECT name FROM cards WHERE id = :id")
+                .param("id", collectedCard).query(String.class).single()).isEqualTo("Demo Creature R1-01");
+        assertThat(jdbc.sql("SELECT is_deleted FROM cards WHERE id = :id")
+                .param("id", collectedCard).query(Boolean.class).single()).isFalse();
+        assertThat(jdbc.sql("SELECT count(*) FROM cards_arts WHERE id_card = :id")
+                .param("id", collectedCard).query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM collections WHERE id_card = :id")
+                .param("id", collectedCard).query(Integer.class).single()).isEqualTo(2);
+
+        int deckCard = fixture.unownedCardId();
+        int deckId = jdbc.sql("INSERT INTO decks (id_user) VALUES (:userId) RETURNING id")
+                .param("userId", owner.userId()).query(Integer.class).single();
+        int artworkId = jdbc.sql("SELECT id_art FROM cards_arts WHERE id_card = :id AND art_code = 'STANDARD'")
+                .param("id", deckCard).query(Integer.class).single();
+        jdbc.sql("""
+                INSERT INTO decks_cards (id_deck, id_card, id_card_art, destination)
+                VALUES (:deckId, :cardId, :artworkId, 'ROUND1')
+                """).param("deckId", deckId).param("cardId", deckCard).param("artworkId", artworkId).update();
+
+        mvc.perform(put("/api/admin/cards/{cardId}", deckCard)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(replacement))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/cards/{cardId}", deckCard)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.sql("SELECT name FROM cards WHERE id = :id")
+                .param("id", deckCard).query(String.class).single()).isEqualTo("Demo Equipment 05");
+        assertThat(jdbc.sql("SELECT is_deleted FROM cards WHERE id = :id")
+                .param("id", deckCard).query(Boolean.class).single()).isFalse();
+        assertThat(jdbc.sql("SELECT count(*) FROM decks_cards WHERE id_card = :id")
+                .param("id", deckCard).query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test

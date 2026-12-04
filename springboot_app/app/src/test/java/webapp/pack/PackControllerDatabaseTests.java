@@ -44,6 +44,8 @@ class PackControllerDatabaseTests {
 
     @BeforeEach
     void setUp() throws Exception {
+        // CRUD assertions use their own catalog; this transaction restores the shop after each test.
+        jdbc.sql("DELETE FROM packs").update();
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         admin = register();
         user = register();
@@ -90,6 +92,50 @@ class PackControllerDatabaseTests {
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, user.bearer()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roundTripsAWeightedMercyProfileAndClearsProgressWhenRemoved() throws Exception {
+        ensureEligibleCard("EPIC");
+        ensureEligibleCard("LEGENDARY");
+        int pity = jdbc.sql("SELECT id FROM slot_pull_type WHERE description = 'SLOT_PITY_EPICA'")
+                .query(Integer.class).single();
+        payload.put("mercy_threshold", 10);
+        payload.put("mercy_rarity", jdbc.sql("SELECT id FROM rarities WHERE code = 'EPIC'").query(Integer.class).single());
+        payload.put("mercy_slot_pull_type", pity);
+        payload.set("allowed_rarities", json.createArrayNode().add("COMMON").add("EPIC").add("LEGENDARY"));
+        int id = createPack();
+        mvc.perform(get("/api/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mercy_slot_pull_type").value(pity))
+                .andExpect(jsonPath("$.slot_pull_types.length()").value(2));
+        assertThat(packs.get(id).definition().mercySlotPullType()).isEqualTo(pity);
+        mercy(user, id);
+        payload.putNull("mercy_slot_pull_type");
+        mvc.perform(put("/api/admin/packs/{id}", id).header(HttpHeaders.AUTHORIZATION, admin.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mercy_slot_pull_type").value((Object) null));
+        assertThat(mercyRows(id)).isZero();
+    }
+
+    @Test
+    void rejectsWeightedMercyWithoutItsConfigurationOrEligibleRarities() throws Exception {
+        int pity = jdbc.sql("SELECT id FROM slot_pull_type WHERE description = 'SLOT_PITY_EPICA'")
+                .query(Integer.class).single();
+        payload.put("mercy_slot_pull_type", pity);
+        submit(payload).andExpect(status().isBadRequest());
+        payload.put("mercy_threshold", 10);
+        payload.put("mercy_rarity", jdbc.sql("SELECT id FROM rarities WHERE code = 'EPIC'").query(Integer.class).single());
+        submit(payload).andExpect(status().isBadRequest());
+        ensureEligibleCard("EPIC");
+        payload.set("allowed_rarities", json.createArrayNode().add("COMMON").add("EPIC"));
+        // LEGENDARY remains excluded even if it exists elsewhere in the catalog.
+        submit(payload).andExpect(status().isBadRequest());
+        payload.put("mercy_slot_pull_type", payload.path("pack_slots").get(0).asInt());
+        submit(payload).andExpect(status().isBadRequest());
+        payload.put("mercy_slot_pull_type", Integer.MAX_VALUE);
+        submit(payload).andExpect(status().isBadRequest());
+        payload.put("mercy_slot_pull_type", 0);
+        submit(payload).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -408,7 +454,8 @@ class PackControllerDatabaseTests {
         int id = jdbc.sql("""
                 INSERT INTO cards (name, id_type, id_faction, id_expansion, id_rarity)
                 SELECT 'Eligible fixture', c.id_type, (SELECT id FROM factions WHERE code = 'SAP'), c.id_expansion, r.id
-                FROM cards c CROSS JOIN rarities r WHERE c.name = 'Ash Novice' AND r.code = :rarity RETURNING id
+                FROM cards c CROSS JOIN rarities r WHERE c.name = 'Ash Novice' AND r.code = :rarity
+                    AND c.id_expansion = (SELECT id FROM expansions WHERE code = 'CR01') RETURNING id
                 """).param("rarity", rarity).query(Integer.class).single();
         jdbc.sql("INSERT INTO cards_arts (id_card, art_code) VALUES (:id, 'STANDARD')").param("id", id).update();
     }

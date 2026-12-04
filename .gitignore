@@ -49,3 +49,6 @@ Desktop.ini
 # Requested Obsidian folder and local vault configuration
 /obsidian/
 **/.obsidian/
+
+# Local explanatory notes and temporary files
+/temp/

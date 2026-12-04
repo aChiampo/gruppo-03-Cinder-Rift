@@ -25,7 +25,17 @@ public record PackWriteRequest(
         @JsonProperty("allowed_rarities") @NotNull List<@NotBlank String> allowedRarities,
         @JsonProperty("mercy_threshold") @Positive Integer mercyThreshold,
         @JsonProperty("mercy_rarity") @Positive Integer mercyRarity,
+        @JsonProperty("mercy_slot_pull_type") @Positive Integer mercySlotPullType,
         @JsonProperty("pack_slots") @NotNull List<@NotNull @Positive Integer> packSlots) {
+
+    /** Existing callers without a weighted mercy profile retain the exact-rarity guarantee. */
+    public PackWriteRequest(Integer artworkPullRatesId, String name, Description description,
+            Integer price, Boolean acquirable, String imageUrl, List<String> allowedFactions,
+            List<String> allowedTypes, List<String> allowedExpansions, List<String> allowedRarities,
+            Integer mercyThreshold, Integer mercyRarity, List<Integer> packSlots) {
+        this(artworkPullRatesId, name, description, price, acquirable, imageUrl, allowedFactions,
+                allowedTypes, allowedExpansions, allowedRarities, mercyThreshold, mercyRarity, null, packSlots);
+    }
 
     /** Preview cards use the exact complete F04 representation, including explicit nullable fields. */
     public record Description(

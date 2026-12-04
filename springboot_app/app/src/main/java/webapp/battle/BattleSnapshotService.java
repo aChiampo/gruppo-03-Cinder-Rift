@@ -42,13 +42,16 @@ public class BattleSnapshotService {
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         tx.setTimeout((int) Math.max(1, budget.remaining().toSeconds()));
         return tx.execute(status -> {
+            var locks = new webapp.locking.TransactionLocks(jdbc);
+            locks.catalogUse();
+            locks.users(java.util.List.of(user.id()));
             // Server-side timeouts also bound waits on the user/deck locks.
             jdbc.sql("SELECT set_config('statement_timeout', :milliseconds, true)")
                     .param("milliseconds", Long.toString(Math.max(1, budget.remaining().toMillis())))
                     .query(String.class).single();
             if (!decks.lockActiveUser(user.id()))
                 throw new BattleFailure(HttpStatus.UNAUTHORIZED, "Unauthorized", "The account is no longer active.");
-            decks.lockOwnedDeck(user.id(), deckId)
+            webapp.locking.TransactionLocks.attempt(() -> decks.lockOwnedDeck(user.id(), deckId))
                     .orElseThrow(() -> new BattleFailure(HttpStatus.NOT_FOUND, "Not Found", "Deck not found."));
             List<DeckEntry> entries = decks.findEntries(user.id(), deckId);
             Set<Integer> ids = entries.stream().map(DeckEntry::cardId).collect(Collectors.toSet());

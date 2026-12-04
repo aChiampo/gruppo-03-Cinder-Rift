@@ -12,7 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /** Keeps syntax errors and unexpected infrastructure failures within the F13 contract. */
 @RestControllerAdvice(assignableTypes = FriendshipController.class)
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class FriendshipExceptionHandler {
     @ExceptionHandler(FriendshipFailure.class)
     ResponseEntity<FriendshipError> expected(FriendshipFailure failure, HttpServletRequest request) {

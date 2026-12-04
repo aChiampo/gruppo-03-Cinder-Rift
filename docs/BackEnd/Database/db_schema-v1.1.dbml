@@ -188,7 +188,7 @@ Table COLLECTIONS {
     `tradable_replica >= 0 AND tradable_replica <= owned_replica` [name: 'collections_tradable_replica_check']
   }
 
-  Note: 'One row per user, logical card and artwork variant. Missing triple means zero after a successful read. Delete the row when the last copy is transferred; first consume or release live holds on those copies. A normal decrease cannot reduce tradable/owned quantities below live reservations.'
+  Note: 'One row per user, logical card and artwork variant. Missing triple means zero after a successful read. Delete the row when the last copy is transferred; first consume or release live holds on those copies. At F06 completion, outgoing copies decrease both owned_replica and tradable_replica by the outgoing quantity. Incoming copies increase only owned_replica; they never increase tradable_replica, which starts at zero for a new triple. For the same variant sent and received, final owned = initial owned - outgoing + incoming; final tradable = initial tradable - outgoing. Incoming copies cannot fund outgoing copies. Reserved copies remain playable; deck ownership checks do not subtract trade holds. Collection management supplies tradable_replica updates as an assumed F06 dependency; that writer is currently missing and must use the same exclusive user lock and preserve live holds. Confirmed by the user on 2026-11-30; not implemented. A normal decrease cannot reduce tradable/owned quantities below live reservations.'
 }
 
 Table INVENTORY {
@@ -434,7 +434,7 @@ Table ORIGINAL_ANNOUNCES {
     `status IN ('PUBLISHED', 'PENDING', 'EXPIRED', 'COMPLETED', 'CANCELLED')` [name: 'original_announces_status_check']
   }
 
-  Note: 'Public publication creates no hold. Expiry is fixed at two days. Starting on the original offer reserves publisher resources before p_acceptance becomes true; direct acceptance can reserve both parties and complete atomically. A first counteroffer composes start and modification: final version 2, both acceptances false and no holds. Private requests are restricted to accepted friends and create the negotiation and publisher holds atomically. The complete protocol is defined in database-schema-v1.1.md.'
+  Note: 'Public publication creates no hold. Expiry is fixed at two days. Starting on the original offer reserves publisher resources before p_acceptance becomes true; direct acceptance can reserve both parties and complete atomically. A first counteroffer composes start and modification: final version 2, both acceptances false and no holds. Private requests are restricted to accepted friends and create the negotiation and publisher holds atomically. Account soft deletion removes involved open announcements and negotiations after releasing both sides holds, including another publisher announcement when the deleted account is its responder; no republication. Completed history is retained. The complete protocol is defined in database-schema-v1.1.md.'
 }
 
 Table CURRENT_NEGOTIATIONS {
@@ -452,7 +452,7 @@ Table CURRENT_NEGOTIATIONS {
   p_acceptance boolean [not null, default: false]
   r_acceptance boolean [not null, default: false]
 
-  Note: 'At most one active negotiation per announcement. Acceptance defaults are false; the backend sets publisher acceptance true only after reserving its initial outgoing offer when starting on the original proposal. A first counteroffer ends at version 2 with both flags false and no holds; original consent does not transfer to it. Later acceptances reserve that participant offer. Modifications release both sides holds, increment offer_version and reset both flags. Completion consumes holds and transfers cards/tokens atomically. Release on rejection, cancellation, expiry or forced catalog invalidation.'
+  Note: 'At most one active negotiation per announcement. Acceptance defaults are false; the backend sets publisher acceptance true only after reserving its initial outgoing offer when starting on the original proposal. A first counteroffer ends at version 2 with both flags false and no holds; original consent does not transfer to it. Later acceptances reserve that participant offer. Modifications release both sides holds, increment offer_version and reset both flags. A dedicated settlement operation validates both outgoing sides and all live holds before credits, preserves reservations belonging to other trades, and atomically transfers resources, consumes its holds, records history and removes the negotiation. Ordinary DebitService spending is not used for settlement. Release on rejection, cancellation or expiry. First-release catalog deletion/artwork replacement rejects unexpired open references, including requested cards; forced invalidation and conversion are deferred. HTTP contracts, limits and filters are defined in scambi-mercato.md under user delegation. Automatic retries, creation deduplication and recovery workflows are excluded; transaction integrity and version/state checks remain required. Approved on 2026-11-30; not implemented.'
 }
 
 Table TRADES_COMPLETED {
@@ -468,7 +468,7 @@ Table TRADES_COMPLETED {
   created_at timestamptz [not null, default: `now()`]
   completed_at timestamptz [not null, default: `now()`]
 
-  Note: 'Immutable final snapshot. announce_id is a unique historical integer ID without an announcement FK so cleanup does not erase history. Final card JSON includes exact art variant and quantity. No movement registry or negotiation revision history is modeled.'
+  Note: 'Immutable final snapshot. announce_id is a unique historical integer ID without an announcement FK so cleanup does not erase history. Final card JSON includes exact art variant and quantity. Account soft deletion preserves completed records without expiry or a purge job. No movement registry or negotiation revision history is modeled.'
 }
 
 Table CARDS_ARTS {

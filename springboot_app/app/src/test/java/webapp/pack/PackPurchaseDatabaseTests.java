@@ -95,7 +95,10 @@ class PackPurchaseDatabaseTests {
 
     @AfterEach
     void cleanUp() {
-        if (storage) ReservationTestStorage.remove(jdbc);
+        if (storage) {
+            ReservationTestStorage.remove(jdbc);
+            ReservationTestStorage.install(jdbc);
+        }
         jdbc.sql("DELETE FROM user_mercy WHERE id_pack = :pack").param("pack", packId).update();
         jdbc.sql("DELETE FROM inventory_packs WHERE id_pack = :pack").param("pack", packId).update();
         jdbc.sql("DELETE FROM packs WHERE id = :pack").param("pack", packId).update();
@@ -350,6 +353,7 @@ class PackPurchaseDatabaseTests {
         try (var connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             var writer = JdbcClient.create(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true));
+            assertThat(writer.sql("SELECT pg_try_advisory_xact_lock_shared(1806, 0)").query(Boolean.class).single()).isTrue();
             writer.sql("SELECT id FROM users WHERE id = :user FOR UPDATE").param("user", user.id()).query(Integer.class).single();
             ReservationTestStorage.hold(writer, user.id(), other.id(), 800, databaseTime().plusHours(1));
             buy(user, body(1)).andExpect(status().isServiceUnavailable());
@@ -371,16 +375,14 @@ class PackPurchaseDatabaseTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"delete", "replace", "account"})
-    void administrativeChangesAndAccountDeletionWaitForPurchaseCommit(String change) throws Exception {
+    void administrativeChangesAndAccountDeletionRejectAnActivePurchase(String change) throws Exception {
         var definition = json.valueToTree(packs.get(packId).definition());
         ((tools.jackson.databind.node.ObjectNode) definition).put("pack_price", 600);
         var written = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var changing = new CountDownLatch(1);
-        var purchasePid = new AtomicInteger();
         doAnswer(call -> {
             Object result = call.callRealMethod();
-            purchasePid.set(jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single());
             written.countDown();
             if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Purchase was not released");
             return result;
@@ -399,18 +401,19 @@ class PackPurchaseDatabaseTests {
                     };
                 });
                 assertThat(changing.await(5, TimeUnit.SECONDS)).isTrue();
-                awaitWaiter(purchasePid.get());
+                modification.get(3, TimeUnit.SECONDS).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("TEMPORARILY_UNAVAILABLE"));
                 assertThat(quantity()).isZero();
                 assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(1000);
                 release.countDown();
                 purchase.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
-                modification.get(10, TimeUnit.SECONDS).andExpect(status().is(change.equals("replace") ? 200 : 204));
+
             } finally { release.countDown(); }
         }
-        assertThat(quantity()).isEqualTo(change.equals("delete") ? 0 : 1);
-        assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(change.equals("delete") ? 1000 : 700);
-        if (change.equals("replace")) buy(user, body(1)).andExpect(status().isOk()).andExpect(jsonPath("$.unitPrice").value(600));
-        if (change.equals("account")) buy(user, body(1)).andExpect(status().isUnauthorized());
+        assertThat(quantity()).isEqualTo(1);
+        assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(700);
+        assertThat(jdbc.sql("SELECT is_deleted FROM users WHERE id = :user").param("user", user.id()).query(Boolean.class).single()).isFalse();
+        assertThat(packs.get(packId).definition().price()).isEqualTo(300);
     }
 
     @Test
@@ -422,15 +425,6 @@ class PackPurchaseDatabaseTests {
     }
 
     private void installStorage() { storage = true; ReservationTestStorage.install(jdbc); }
-    private void awaitWaiter(int blocker) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (System.nanoTime() < deadline) {
-            if (jdbc.sql("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE :blocker = ANY(pg_blocking_pids(pid)))")
-                    .param("blocker", blocker).query(Boolean.class).single()) return;
-            Thread.sleep(10);
-        }
-        fail("Expected an administrative operation to wait for purchase backend %s", blocker);
-    }
     private OffsetDateTime databaseTime() { return jdbc.sql("SELECT clock_timestamp()").query(OffsetDateTime.class).single(); }
     private TransactionTemplate transaction() { return new TransactionTemplate(transactionManager); }
     private void balance(int amount) { jdbc.sql("UPDATE inventory SET cobalt_shards = :amount WHERE id = :id").param("amount", amount).param("id", inventoryId).update(); }
