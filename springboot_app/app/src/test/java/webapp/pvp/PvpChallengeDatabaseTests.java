@@ -5,19 +5,33 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import webapp.battle.BattleBudget;
@@ -25,18 +39,6 @@ import webapp.battle.BattleEngineClient;
 import webapp.battle.BattleFailure;
 import webapp.battle.EnginePvpBattleRequest;
 import webapp.battle.EnginePvpBattleResponse;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Database-backed tests for direct friendly PvP challenges, polling, acceptance, and decline/cancel. */
 @SpringBootTest(properties = {
@@ -250,8 +252,8 @@ class PvpChallengeDatabaseTests {
         assertThat(battle.has("rewards")).isFalse();
         assertThat(jdbc.sql("SELECT count(*) FROM battle_rewards WHERE battle_history_id = :battle")
                 .param("battle", battleId).query(Long.class).single()).isZero();
-        assertThat(cobaltShards(alice.userId())).isZero();
-        assertThat(cobaltShards(bob.userId())).isZero();
+        assertThat(cobaltShards(alice.userId())).isEqualTo(500);
+        assertThat(cobaltShards(bob.userId())).isEqualTo(500);
         assertThat(rankingPoints(alice.userId())).isEqualTo(1000);
         assertThat(rankingPoints(bob.userId())).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT player_a_ranking_delta FROM battle_history WHERE id = :id")

@@ -4,19 +4,36 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import webapp.battle.BattleBudget;
@@ -25,21 +42,6 @@ import webapp.battle.BattleFailure;
 import webapp.battle.EnginePvpBattleRequest;
 import webapp.battle.EnginePvpBattleResponse;
 import webapp.economy.ReservationTestStorage;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Database-backed tests for ranked PvP matchmaking queue, polling, cancellation, and history. */
 @SpringBootTest(properties = {
@@ -134,8 +136,8 @@ class PvpQueueDatabaseTests {
         assertThat(battleB.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
         assertThat(battleB.get("rewards").get(1).get("userId").intValue()).isEqualTo(playerB.userId());
         assertThat(battleB.get("rewards").get(1).get("amount").intValue()).isEqualTo(10);
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
         assertThat(rankingPoints(playerA.userId())).isEqualTo(1350);
         assertThat(rankingPoints(playerB.userId())).isEqualTo(900);
 
@@ -204,7 +206,7 @@ class PvpQueueDatabaseTests {
 
             JsonNode battle = JSON.readTree(matched.getResponse().getContentAsString()).get("battle");
             assertThat(battle.get("rewards").get(0).get("amount").intValue()).isEqualTo(35);
-            assertThat(cobaltShards(playerA.userId())).isEqualTo(35);
+            assertThat(cobaltShards(playerA.userId())).isEqualTo(535);
             assertThat(jdbc.sql("""
                     SELECT token_amount FROM trade_token_reservations
                     WHERE negotiation_id = :negotiation AND id_user = :user
@@ -315,8 +317,8 @@ class PvpQueueDatabaseTests {
                 WHERE player_a_id IN (:playerA, :playerB) OR player_b_id IN (:playerA, :playerB)
                 """).param("playerA", playerA.userId()).param("playerB", playerB.userId())
                 .query(Long.class).single()).isZero();
-        assertThat(cobaltShards(playerA.userId())).isZero();
-        assertThat(cobaltShards(playerB.userId())).isZero();
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(500);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(500);
         assertThat(rankingPoints(playerA.userId())).isEqualTo(1000);
         assertThat(rankingPoints(playerB.userId())).isEqualTo(1000);
 
@@ -350,8 +352,8 @@ class PvpQueueDatabaseTests {
         assertThat(retryBody.get("battle").get("rankingDelta").intValue()).isZero();
         assertThat(retryBody.get("battle").get("playerARankingDelta").intValue()).isZero();
         assertThat(retryBody.get("battle").get("playerBRankingDelta").intValue()).isZero();
-        assertThat(cobaltShards(playerA.userId())).isEqualTo(10);
-        assertThat(cobaltShards(playerB.userId())).isEqualTo(10);
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(510);
+        assertThat(cobaltShards(playerB.userId())).isEqualTo(510);
         assertThat(rankingPoints(playerA.userId())).isEqualTo(1000);
         assertThat(rankingPoints(playerB.userId())).isEqualTo(1000);
     }
