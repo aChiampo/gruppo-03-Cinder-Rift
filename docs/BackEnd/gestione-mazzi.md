@@ -1,8 +1,9 @@
 # Gestione e validazione dei mazzi
 
+- Aggiornamento backend del **2026-12-05**: `decks.name` è modificabile in creazione, sostituzione `PUT` e rinomina `PATCH`; V3 è stata modificata direttamente per vincolo esplicito, senza aggiungere file SQL. I database che hanno già applicato V3 richiedono un piano separato di riallineamento Flyway prima del deploy: non usare `repair` per nascondere la differenza di checksum.
 - ID: F05 · Perimetro: confermato; specifica in approfondimento.
 - Implementazione: persistenza, validazione e API REST backend implementate; [editor React con collezione visiva F04](../FrontEnd/gestione-mazzi.md) disponibile. Responsabile: DA DEFINIRE (Software Developer).
-- Ultimo aggiornamento documentale **2026-12-02**, su richiesta dell’utente: stato del guard catalogo e risposte `503` allineati a `DeckService`, `TransactionLocks` e `LockExceptionHandler`; test applicativi non rieseguiti. Il **2026-11-30**, collegamento alla primitiva catalogo F06 implementato; il **2026-11-27**, allineamento alla riscrittura dello schema V3 e del seed V5 con ID generati; API e validazione invariate. Il **2026-11-20** risale il completamento approvato dall'utente delle regole V2.1 nel validatore condiviso F05/F07; energia per carta e potenza per destinazione restano quelle confermate il 2026-11-18.
+- Ultimo aggiornamento documentale **2026-12-05**, su richiesta dell’utente: `decks.name`, creazione/PUT/PATCH e validazione del nome implementati; 50 test backend mirati superati su PostgreSQL 18.7 isolato. Restano valide le evidenze storiche: il **2026-12-02**, stato del guard catalogo e risposte `503` allineati a `DeckService`, `TransactionLocks` e `LockExceptionHandler`; il **2026-11-30**, collegamento alla primitiva catalogo F06 implementato; il **2026-11-27**, allineamento alla riscrittura dello schema V3 e del seed V5 con ID generati. Il **2026-11-20** risale il completamento approvato dall'utente delle regole V2.1 nel validatore condiviso F05/F07; energia per carta e potenza per destinazione restano quelle confermate il 2026-11-18.
 - Branch documentale richiesto: `docs/f05-deck-validation-v2`.
 
 Fonti: richiesta e pseudocodice dell'utente del 2026-10-28, aggiornamento del modello e chiarimenti su configurazione, assenza di revisioni e retry del 2026-10-29; [regolamento Versione 2.1](../Digital/regolamento-base.md), sezioni 2–4, 7, 8 e 15, e richiesta di allineamento del 2026-11-02; [specifica canonica della base di dati v1.1](Database/database-schema-v1.1.md#dettaglio-struttura-delle-carte), fonte corrente di strutture, identificativi e vincoli.
@@ -17,6 +18,7 @@ Evidenza storica dei dati iniziali del **2026-11-16**, su richiesta dell’utent
 | `POST` | `/api/users/me/decks` | Bearer JWT | Crea una bozza con eventuali copie iniziali | `201` | `400`, `401`, `404`, `503` |
 | `GET` | `/api/decks/{deckId}` | Bearer JWT | Legge un mazzo di proprietà con copie e validazione live | `200` | `400`, `401`, `404`, `503` |
 | `PUT` | `/api/decks/{deckId}` | Bearer JWT | Sostituisce copie e stato sfidabile in modo atomico | `200` | `400`, `401`, `404`, `503` |
+| `PATCH` | `/api/decks/{deckId}` | Bearer JWT | Rinomina un mazzo di proprietà senza modificare le copie | `200` | `400`, `401`, `404`, `503` |
 | `DELETE` | `/api/decks/{deckId}` | Bearer JWT | Elimina un mazzo di proprietà | `204` | `400`, `401`, `404`, `503` |
 
 Per distinguere Bearer e CSRF e per consultare OpenAPI, vedere la [guida autenticazione e header F01](accesso-utenti.md#guida-autenticazione-header-e-openapi). Queste rotte non richiedono cookie CSRF o header `X-XSRF-TOKEN`.
@@ -56,6 +58,7 @@ Non ha body. `200 OK` restituisce una lista (vuota se non ci sono mazzi); ciascu
   {
     "id": 8,
     "ownerId": 12,
+    "name": "Mazzo principale",
     "isChallengeable": false,
     "cardCount": 1,
     "validation": {
@@ -149,10 +152,11 @@ Non ha body. `200 OK` restituisce una lista (vuota se non ci sono mazzi); ciascu
 
 #### `POST /api/users/me/decks`
 
-Il body è facoltativo; se presente, `entries` è facoltativo e può essere vuoto o omesso. Ogni elemento deve avere questa struttura:
+Il body è facoltativo; se presente, `name` è facoltativo e `entries` è facoltativo, può essere vuoto o omesso. `name` viene sottoposto a `trim()`, deve contenere da 1 a 60 caratteri; se assente o `null`, il valore è `Mazzo`. Ogni elemento deve avere questa struttura:
 
 ```json
 {
+  "name": "Mazzo principale",
   "entries": [
     {"cardId": 17, "cardArtId": 41, "destination": "ROUND1"}
   ]
@@ -169,6 +173,7 @@ Non ha body; `deckId` deve essere un intero positivo. `200 OK` restituisce `Deck
 {
   "id": 8,
   "ownerId": 12,
+  "name": "Mazzo principale",
   "isChallengeable": false,
   "entries": [
     {"entryId": 101, "cardId": 17, "cardArtId": 41, "destination": "ROUND1"}
@@ -275,10 +280,11 @@ Il mazzo mancante e quello di un altro proprietario restituiscono entrambi `404 
 
 #### `PUT /api/decks/{deckId}`
 
-Sostituisce atomicamente tutte le copie e il flag sfidabile. `entries` è obbligatorio e non può essere `null`; ogni elemento segue `DeckEntryRequest`. `isChallengeable` è facoltativo: se omesso o `null`, diventa `false`.
+Sostituisce atomicamente tutte le copie e il flag sfidabile. `entries` è obbligatorio e non può essere `null`; ogni elemento segue `DeckEntryRequest`. `isChallengeable` è facoltativo: se omesso o `null`, diventa `false`. `name` è facoltativo; se fornito viene sottoposto a `trim()` e deve contenere da 1 a 60 caratteri, mentre se omesso o `null` il nome corrente resta invariato.
 
 ```json
 {
+  "name": "Mazzo classificato",
   "entries": [
     {"cardId": 17, "cardArtId": 41, "destination": "ROUND1"}
   ],
@@ -287,6 +293,10 @@ Sostituisce atomicamente tutte le copie e il flag sfidabile. `entries` è obblig
 ```
 
 `200 OK` restituisce `DeckDetailsResponse`. Una bozza può restare incompleta: la sola incompletezza produce warning e non blocca il salvataggio. Se si richiede `"isChallengeable": true`, conteggi, possesso, esistenza/attività di carta e arte, destinazione e limiti configurati devono essere validi; violazioni producono `400` e la sostituzione viene annullata. `isChallengeable` non viene mai attivato su un mazzo invalido.
+
+#### `PATCH /api/decks/{deckId}`
+
+Rinomina il mazzo di proprietà senza sostituire le copie o cambiare `isChallengeable`. Il body richiede `{"name":"Nuovo nome"}`; il valore viene sottoposto a `trim()` e deve essere non blank, non nullo e lungo al massimo 60 caratteri. `200 OK` restituisce `DeckDetailsResponse`. Un mazzo inesistente o di altro proprietario restituisce `404`.
 
 #### `DELETE /api/decks/{deckId}`
 
@@ -441,7 +451,7 @@ Soglie energetiche per carta e budget di potenza per destinazione sono implement
 | Concetto | Base di dati v1.1 | Regola |
 | --- | --- | --- |
 | Identificativi | PK autonome e `CARDS_ARTS.id_art`: `int` auto-incrementali | Le FK ereditano gli interi; il client non genera la PK |
-| Mazzo/proprietario | `DECKS.id`, `id_user` obbligatorio | Autorizzazione a ogni operazione |
+| Mazzo/proprietario/nome | `DECKS.id`, `id_user` obbligatorio, `name varchar(60) NOT NULL DEFAULT 'Mazzo' CHECK (btrim(name) <> '')` | Autorizzazione a ogni operazione; nessuna unicità del nome |
 | Matchmaking | `DECKS.is_challengeable`, default `false` | Abilita la selezione, non certifica la validità |
 | Composizione | `DECKS_CARDS.id`, `id_deck`, `id_card`, `id_card_art`, `destination` | Una riga per copia; carta, arte e destinazione obbligatorie |
 | Carta/arte | FK composta a `CARDS_ARTS.(id_card, id_art)` | L'arte deve appartenere alla carta |

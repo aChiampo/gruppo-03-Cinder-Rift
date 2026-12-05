@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 import webapp.auth.UserProfile;
 
 /** Applies user profile lookup and update rules. */
@@ -21,6 +23,15 @@ public class UserService {
     public PublicUserProfile getPublicProfile(int userId) {
         return users.findPublicProfile(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserSearchItem> searchUsers(int currentUserId, String nickname, int limit) {
+        String query = nickname == null ? "" : nickname.trim();
+        if (query.isEmpty() || query.length() > 50 || limit <= 0 || limit > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid nickname search parameters");
+        }
+        return users.searchUsers(currentUserId, query, limit);
     }
 
     @Transactional
