@@ -4,17 +4,19 @@
 
 > **Stato:** il modulo contiene il motore stateless e gli endpoint HTTP interni PvE/PvP. Il PvP `POST /api/battle/pvp` calcola il report senza autenticazione o persistenza: utenti, validazione, snapshot, concorrenza e storico sono responsabilità di `springboot_app/app`. Il modulo non costituisce l'implementazione completa di F05, F07 o F08 e non conferma le regole proposte come definitive.
 
-Ultimo aggiornamento significativo: **2026-11-27**, endpoint interno PvP e contratto aggiornati ai sorgenti.
+Ultimo aggiornamento significativo: **2026-12-06**, effetti condizionali e minimo d'attacco degli equipaggiamenti CR01–CR03.
 
 ## Motore di gioco
 
 - `MatchEngine` orchestra fino a cinque round e interrompe la partita quando un giocatore raggiunge tre round vinti. Restituisce il resoconto come lista di stringhe.
 - `CombatEngine` esegue scambi simultanei fra le creature attive, gestisce la sostituzione delle creature eliminate e il danno in eccesso ai punti vita del giocatore.
-- Il bonus d'attacco di fazione è `+2` quando la fazione attaccante è avvantaggiata; al calcolo dell’attacco si sommano i modificatori installati dagli effetti, con attacco effettivo minimo zero.
+- Il bonus d'attacco di fazione è `+2` quando la fazione attaccante è avvantaggiata; al calcolo dell’attacco si sommano i modificatori installati e quelli condizionali. Il minimo finale è zero, oppure il maggiore dei minimi specificati dagli effetti attivi.
 - Ogni round ripristina i punti vita a 30. Il combattimento termina anche al raggiungimento del limite difensivo di 50 scambi.
 - `CardLoaderService` deserializza un mazzo JSON da una risorsa del classpath. Il flag `deterministic` disabilita il mescolamento.
 
 Questi comportamenti descrivono il codice attuale, non un contratto di gioco definitivo. Equipaggiamenti e creature espongono `effects`: ogni elemento contiene `effectId` numerico, `code` e `parameters`. `EffectEngine` usa un registro esplicito con `AttackBonusEffect`, `StartingDefenseModifierEffect` e `FirstExchangeAttackBonusEffect`. Gli effetti si attivano all'ingresso della creatura, prima quelli degli equipaggiamenti e poi quelli delle creature. Le classi gestiscono bersagli e durata; Breach Capacitor installa il bonus all'ingresso e lo rimuove dopo il primo scambio di ciascuna creatura. Stato e modificatori sono separati dallo snapshot. Il log include attivazioni e scadenze con prefisso `[EFFECT]`.
+
+Dal **2026-12-06** il registro include anche `AttackBonusAgainstFactionsEffect`, `AttackBonusWhenEnergyEqualEffect`, `AttackBonusWhenDefenseLowEffect` e `MinimumAttackEffect`. Le condizioni sono valutate sullo stato corrente prima di ogni scambio, senza accumulare modificatori persistenti; entrambi gli attacchi sono determinati prima dei danni. Lastlight Bracers usa la difesa residua e applica un bonus acquisito durante uno scambio dal successivo. Containment Shell assegna +3 difesa una sola volta per nuova creatura, -1 attacco e minimo finale 1. V8 è aggiornata direttamente, senza nuove migrazioni: non aggiorna un database che abbia già applicato una versione diversa di V8. Parametri, associazioni e compatibilità sono nel [contratto degli effetti](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti); esiti e limiti nel [report dell'attività](../../docs/report/2026-12-06-effetti-equipaggiamenti.md).
 
 Il payload interno con `atkBonus`, `defBonus` e `firstExchangeAtkBonus` è sostituito dall'array `effects`. Il backend deve inviare i dati degli effetti ordinati per `card_effects.execution_order`; il motore controlla codici e parametri supportati, senza confrontare ID o statistiche con pool locali. Parametri e ciclo di vita sono descritti nel [contratto interno](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 

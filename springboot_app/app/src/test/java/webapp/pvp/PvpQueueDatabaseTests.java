@@ -427,6 +427,7 @@ class PvpQueueDatabaseTests {
 
     @Test
     void rollsBackRankingPointsAndShardsAtomicallyWhenRewardCreditFails() throws Exception {
+        int startingShardsA = cobaltShards(playerA.userId());
         jdbc.sql("UPDATE users SET ranking_points = 500 WHERE id = :id").param("id", playerA.userId()).update();
         jdbc.sql("UPDATE users SET ranking_points = 700 WHERE id = :id").param("id", playerB.userId()).update();
         jdbc.sql("UPDATE inventory SET cobalt_shards = :max WHERE id_user = :id")
@@ -458,7 +459,7 @@ class PvpQueueDatabaseTests {
 
         assertThat(rankingPoints(playerA.userId())).isEqualTo(500);
         assertThat(rankingPoints(playerB.userId())).isEqualTo(700);
-        assertThat(cobaltShards(playerA.userId())).isZero();
+        assertThat(cobaltShards(playerA.userId())).isEqualTo(startingShardsA);
         assertThat(cobaltShards(playerB.userId())).isEqualTo(Integer.MAX_VALUE);
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM battle_history
