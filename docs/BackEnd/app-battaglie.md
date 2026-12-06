@@ -48,8 +48,13 @@ Il mapper controlla la struttura necessaria alla simulazione: ID positivi, nomi,
 
 | Stage | Identificativi | Mazzo e disponibilità |
 | --- | --- | --- |
-| Stage 1 | `1`, `stage_01`, `stage_01_mirror` | `mocks/mirror.json`, attivo per impostazione predefinita |
-| Stage 3 | `3`, `stage_03`, `stage_03_demo_event` | `mocks/demo.json`, richiede `BLOOD_MOON` attivo su H2 |
+| Stage 1 | `1`, `stage_01`, `stage_01_vance_meridian_consortium` | Vance-Meridian Consortium, 40 punti potenza |
+| Stage 2 | `2`, `stage_02`, `stage_02_sentinel` | SENTINEL, 45 punti potenza |
+| Stage 3 | `3`, `stage_03`, `stage_03_second_dawn` | Second Dawn, 50 punti potenza |
+| Stage 4 | `4`, `stage_04`, `stage_04_atomic_eclipse` | Atomic Eclipse, 55 punti potenza |
+| Stage 5 | `5`, `stage_05`, `stage_05_the_harvest` | The Harvest, 60 punti potenza |
+
+Configurazione aggiornata il **2026-12-06** su richiesta dell'utente: i cinque stage sostituiscono gli esempi mirror/evento e sono disponibili senza eventi richiesti. Ogni file in `campaign/stages/` mantiene lo schema `CampaignStage` e punta tramite `enemyDeckPath` al relativo snapshot `PlayerDeck` in `campaign/decks/`. Statistiche e parametri degli effetti derivano dai seed V5/V8; gli ID numerici dei bot sono identificativi locali, senza lookup nel database. Composizioni e budget sono descritti nel [README del motore](../../springboot_app/game_engine/README.md#campagna).
 
 Decisione dell'utente del **2026-11-22**: gli stage, incluso il tutorial, usano il mescolamento ordinario per entrambi i giocatori: equipaggiamenti all'inizio della partita e creature del relativo mazzetto all'inizio di ciascun round. Rimossa l'opzione di stage che imponeva l'ordine fisso; vale sia per l'API PvE sia per la campagna CLI.
 

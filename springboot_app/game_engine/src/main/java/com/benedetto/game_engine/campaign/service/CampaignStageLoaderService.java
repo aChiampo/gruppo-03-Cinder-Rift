@@ -107,8 +107,11 @@ public class CampaignStageLoaderService {
 
         if (result.isEmpty()) {
             List<String> defaultStagePaths = List.of(
-                    "campaign/stages/stage_01_mirror.json",
-                    "campaign/stages/stage_03_demo_event.json"
+                    "campaign/stages/stage_01_vance_meridian_consortium.json",
+                    "campaign/stages/stage_02_sentinel.json",
+                    "campaign/stages/stage_03_second_dawn.json",
+                    "campaign/stages/stage_04_atomic_eclipse.json",
+                    "campaign/stages/stage_05_the_harvest.json"
             );
             for (String path : defaultStagePaths) {
                 Resource res = resourceLoader.getResource("classpath:" + path);

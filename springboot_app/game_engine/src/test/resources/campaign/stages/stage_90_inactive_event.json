@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_event_test",
+  "stageNumber": 90,
+  "title": "Inactive event test",
+  "description": "Test-only stage for the inactive event guard.",
+  "enemyName": "Event Commander",
+  "enemyDeckPath": "mocks/demo.json",
+  "tutorialHints": [],
+  "requiredEventCode": "BLOOD_MOON"
+}

@@ -45,7 +45,19 @@ Il body è un oggetto JSON con il solo campo `deckId`: body assente/null, campo 
 
 L'applicazione carica mazzo, copie e metadati dal server. Un mazzo inesistente e uno altrui restituiscono entrambi `404`, senza distinguerli. La giocabilità è rivalidata secondo F05; `is_challengeable` non è richiesto per PvE.
 
-Nella revisione interna consultata esistono `stage_01` e `stage_03`; il secondo richiede l'evento `BLOOD_MOON`. Sono esempi della configurazione dimostrativa, non un elenco pubblico definitivo. Gli alias numerici o basati su filename accettati dal motore non costituiscono una promessa del contratto frontend. L'API di scoperta degli stage è **DA DEFINIRE**.
+Configurazione aggiornata il **2026-12-06** su richiesta dell'utente: sono disponibili `stage_01`–`stage_05`, rispettivamente Vance-Meridian Consortium, SENTINEL, Second Dawn, Atomic Eclipse e The Harvest, senza eventi richiesti. I mazzi hanno potenza totale 40, 45, 50, 55 e 60; i dettagli sono nella [configurazione del motore](app-battaglie.md#api-interna-del-motore-implementata). Gli alias numerici o basati su filename accettati dal motore non costituiscono una promessa del contratto frontend. L'API di scoperta degli stage è **DA DEFINIRE**.
+
+Nella configurazione corrente, i numeri accettati nel percorso `/api/battle/pve/{stageId}` sono:
+
+| Nome dello stage | Numero da inserire nel percorso |
+| --- | --- |
+| Vance-Meridian Consortium | `1` |
+| SENTINEL | `2` |
+| Second Dawn | `3` |
+| Atomic Eclipse | `4` |
+| The Harvest | `5` |
+
+Esempio: `POST /api/battle/pve/1` avvia Vance-Meridian Consortium.
 
 ## Payload di risposta positiva
 
@@ -129,6 +141,8 @@ Un errore interno relativo a snapshot incompleti o malformati non viene inoltrat
 ```
 
 ### Evento richiesto non attivo
+
+Esempio illustrativo del controllo eventi: nessuno dei cinque stage correnti richiede `BLOOD_MOON`.
 
 ```json
 {

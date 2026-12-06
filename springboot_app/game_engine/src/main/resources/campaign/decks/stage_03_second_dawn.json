@@ -1,0 +1,346 @@
+{
+  "playerId": "stage_03",
+  "deterministic": false,
+  "creatureRounds": {
+    "1": [
+      {
+        "id": 31,
+        "name": "Rivet Scavenger",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 61,
+        "name": "Cable Skitter",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 66,
+        "name": "Ashwing Moth",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 3,
+        "initialDef": 2,
+        "effects": []
+      },
+      {
+        "id": 1,
+        "name": "Sentinel K-17",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 2,
+        "baseAtk": 3,
+        "initialDef": 5,
+        "effects": []
+      },
+      {
+        "id": 3,
+        "name": "Slaghound",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 1,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 4,
+        "effects": []
+      }
+    ],
+    "2": [
+      {
+        "id": 31,
+        "name": "Rivet Scavenger",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 61,
+        "name": "Cable Skitter",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 41,
+        "name": "Ark Courier",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 62,
+        "name": "Boiler Enforcer",
+        "faction": "CYBORG",
+        "energyCost": 2,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 37,
+        "name": "Glassback Hound",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 2,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 3,
+        "effects": []
+      }
+    ],
+    "3": [
+      {
+        "id": 41,
+        "name": "Ark Courier",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 66,
+        "name": "Ashwing Moth",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 3,
+        "initialDef": 2,
+        "effects": []
+      },
+      {
+        "id": 63,
+        "name": "Railgun Foreman",
+        "faction": "CYBORG",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 5,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 15,
+        "name": "Gauss Sharpshooter",
+        "faction": "SAPIENS",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 38,
+        "name": "Fallout Manta",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 5,
+        "effects": []
+      }
+    ],
+    "4": [
+      {
+        "id": 46,
+        "name": "Ash Prior",
+        "faction": "CULTISTI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 1,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 13,
+        "name": "Hydraulic Enforcer",
+        "faction": "CYBORG",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 6,
+        "effects": []
+      },
+      {
+        "id": 39,
+        "name": "Reactor Crab",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 7,
+        "effects": []
+      },
+      {
+        "id": 20,
+        "name": "Ark Defender",
+        "faction": "SAPIENS",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 8,
+        "effects": []
+      },
+      {
+        "id": 84,
+        "name": "Gravimetric Shepherd",
+        "faction": "ALIENI",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 5,
+        "initialDef": 7,
+        "effects": []
+      }
+    ],
+    "5": [
+      {
+        "id": 65,
+        "name": "Atlas Loadbreaker",
+        "faction": "CYBORG",
+        "energyCost": 5,
+        "powerPoints": 3,
+        "baseAtk": 6,
+        "initialDef": 9,
+        "effects": []
+      },
+      {
+        "id": 35,
+        "name": "Core Warden",
+        "faction": "CYBORG",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 7,
+        "effects": []
+      },
+      {
+        "id": 25,
+        "name": "Last Line Commander",
+        "faction": "SAPIENS",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 8,
+        "effects": []
+      },
+      {
+        "id": 70,
+        "name": "Marrowback Titan",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 5,
+        "initialDef": 9,
+        "effects": []
+      },
+      {
+        "id": 85,
+        "name": "Obsidian Siegebloom",
+        "faction": "ALIENI",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 8,
+        "initialDef": 6,
+        "effects": []
+      }
+    ]
+  },
+  "equipmentDeck": [
+    {
+      "id": 6,
+      "name": "Pulse Blade",
+      "effects": [
+        {
+          "effectId": 1,
+          "code": "ATTACK_BONUS",
+          "parameters": {
+            "amount": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Recovery Armor",
+      "effects": [
+        {
+          "effectId": 2,
+          "code": "STARTING_DEFENSE_MODIFIER",
+          "parameters": {
+            "amount": 2,
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Breach Capacitor",
+      "effects": [
+        {
+          "effectId": 3,
+          "code": "FIRST_EXCHANGE_ATTACK_BONUS",
+          "parameters": {
+            "amount": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "Induction Sight",
+      "effects": [
+        {
+          "effectId": 4,
+          "code": "ATTACK_BONUS_AGAINST_FACTIONS",
+          "parameters": {
+            "amount": 1,
+            "factions": [
+              "CYBORG",
+              "ALIENI"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 88,
+      "name": "Breach Hammer",
+      "effects": [
+        {
+          "effectId": 1,
+          "code": "ATTACK_BONUS",
+          "parameters": {
+            "amount": 2
+          }
+        },
+        {
+          "effectId": 2,
+          "code": "STARTING_DEFENSE_MODIFIER",
+          "parameters": {
+            "amount": -1,
+            "minimum": 1
+          }
+        }
+      ]
+    }
+  ]
+}

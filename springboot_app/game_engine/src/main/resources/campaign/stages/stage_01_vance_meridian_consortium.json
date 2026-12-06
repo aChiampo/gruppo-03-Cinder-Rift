@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_01",
+  "stageNumber": 1,
+  "title": "Vance-Meridian Consortium",
+  "description": "Face Vance-Meridian Consortium with a 40-power deck.",
+  "enemyName": "Vance-Meridian Consortium",
+  "enemyDeckPath": "campaign/decks/stage_01_vance_meridian_consortium.json",
+  "tutorialHints": [],
+  "requiredEventCode": null
+}

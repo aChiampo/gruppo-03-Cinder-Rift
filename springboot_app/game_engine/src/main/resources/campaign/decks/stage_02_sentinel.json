@@ -1,0 +1,342 @@
+{
+  "playerId": "stage_02",
+  "deterministic": false,
+  "creatureRounds": {
+    "1": [
+      {
+        "id": 31,
+        "name": "Rivet Scavenger",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 61,
+        "name": "Cable Skitter",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 41,
+        "name": "Ark Courier",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 71,
+        "name": "Tunnel Lookout",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 1,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 1,
+        "name": "Sentinel K-17",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 2,
+        "baseAtk": 3,
+        "initialDef": 5,
+        "effects": []
+      }
+    ],
+    "2": [
+      {
+        "id": 31,
+        "name": "Rivet Scavenger",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 61,
+        "name": "Cable Skitter",
+        "faction": "CYBORG",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 46,
+        "name": "Ash Prior",
+        "faction": "CULTISTI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 1,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 76,
+        "name": "Eclipse Bellringer",
+        "faction": "CULTISTI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 32,
+        "name": "Breach Welder",
+        "faction": "CYBORG",
+        "energyCost": 2,
+        "powerPoints": 2,
+        "baseAtk": 3,
+        "initialDef": 4,
+        "effects": []
+      }
+    ],
+    "3": [
+      {
+        "id": 41,
+        "name": "Ark Courier",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 71,
+        "name": "Tunnel Lookout",
+        "faction": "SAPIENS",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 1,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 33,
+        "name": "Ferro-6 Interdictor",
+        "faction": "CYBORG",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 5,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 63,
+        "name": "Railgun Foreman",
+        "faction": "CYBORG",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 5,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 13,
+        "name": "Hydraulic Enforcer",
+        "faction": "CYBORG",
+        "energyCost": 3,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 6,
+        "effects": []
+      }
+    ],
+    "4": [
+      {
+        "id": 46,
+        "name": "Ash Prior",
+        "faction": "CULTISTI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 1,
+        "initialDef": 4,
+        "effects": []
+      },
+      {
+        "id": 76,
+        "name": "Eclipse Bellringer",
+        "faction": "CULTISTI",
+        "energyCost": 1,
+        "powerPoints": 1,
+        "baseAtk": 2,
+        "initialDef": 3,
+        "effects": []
+      },
+      {
+        "id": 39,
+        "name": "Reactor Crab",
+        "faction": "MOSTRI_RADIOATTIVI",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 7,
+        "effects": []
+      },
+      {
+        "id": 20,
+        "name": "Ark Defender",
+        "faction": "SAPIENS",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 8,
+        "effects": []
+      },
+      {
+        "id": 74,
+        "name": "Archive Defender",
+        "faction": "SAPIENS",
+        "energyCost": 4,
+        "powerPoints": 2,
+        "baseAtk": 4,
+        "initialDef": 8,
+        "effects": []
+      }
+    ],
+    "5": [
+      {
+        "id": 35,
+        "name": "Core Warden",
+        "faction": "CYBORG",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 7,
+        "effects": []
+      },
+      {
+        "id": 45,
+        "name": "Bastion Pilot",
+        "faction": "SAPIENS",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 7,
+        "effects": []
+      },
+      {
+        "id": 25,
+        "name": "Last Line Commander",
+        "faction": "SAPIENS",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 8,
+        "effects": []
+      },
+      {
+        "id": 80,
+        "name": "Choirmaster of Ash",
+        "faction": "CULTISTI",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 6,
+        "initialDef": 8,
+        "effects": []
+      },
+      {
+        "id": 75,
+        "name": "Convoy Marshal",
+        "faction": "SAPIENS",
+        "energyCost": 5,
+        "powerPoints": 2,
+        "baseAtk": 7,
+        "initialDef": 7,
+        "effects": []
+      }
+    ]
+  },
+  "equipmentDeck": [
+    {
+      "id": 6,
+      "name": "Pulse Blade",
+      "effects": [
+        {
+          "effectId": 1,
+          "code": "ATTACK_BONUS",
+          "parameters": {
+            "amount": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "name": "Salvage Blade",
+      "effects": [
+        {
+          "effectId": 1,
+          "code": "ATTACK_BONUS",
+          "parameters": {
+            "amount": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 87,
+      "name": "Layered Aegis",
+      "effects": [
+        {
+          "effectId": 2,
+          "code": "STARTING_DEFENSE_MODIFIER",
+          "parameters": {
+            "amount": 1,
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "Induction Sight",
+      "effects": [
+        {
+          "effectId": 4,
+          "code": "ATTACK_BONUS_AGAINST_FACTIONS",
+          "parameters": {
+            "amount": 1,
+            "factions": [
+              "CYBORG",
+              "ALIENI"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "name": "Arc Knuckles",
+      "effects": [
+        {
+          "effectId": 4,
+          "code": "ATTACK_BONUS_AGAINST_FACTIONS",
+          "parameters": {
+            "amount": 2,
+            "factions": [
+              "CULTISTI",
+              "MOSTRI_RADIOATTIVI"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -43,10 +43,23 @@ Verifica del **2026-11-22**, copia di lavoro con base `d2e81e2`, JDK 21 e H2: `m
 
 | Percorso | Contenuto |
 | --- | --- |
-| `stages/` | Configurazioni di esempio per lo stage 1 e lo stage 3 |
-| `../mocks/mirror.json`, `../mocks/demo.json` | Mazzi condivisi tra CLI e stage; nessuna copia separata nella campagna |
+| `stages/` | Cinque configurazioni `CampaignStage`, da `stage_01` a `stage_05` |
+| `decks/` | Cinque snapshot `PlayerDeck` referenziati da `enemyDeckPath` |
+| `../mocks/mirror.json`, `../mocks/demo.json` | Fixture CR01 per lo sfidante CLI, lo scontro dimostrativo e i test |
 
-Lo stage 3 richiede l'evento `BLOOD_MOON`. L'applicazione usa H2 in memoria e crea lo schema JPA all'avvio; non è presente un seed per tale evento, quindi lo stage 3 non supera il controllo nella configurazione predefinita.
+Configurazione aggiornata il **2026-12-06**, su richiesta dell'utente: i due stage dimostrativi precedenti sono sostituiti dai cinque mazzi seguenti. Tutti usano `tutorialHints: []`, `requiredEventCode: null` e mescolamento ordinario (`deterministic: false`).
+
+| Stage | Mazzo | Potenza creature per round | Equipaggiamenti | Totale |
+| --- | --- | --- | --- | --- |
+| `stage_01` | Vance-Meridian Consortium | 5 / 5 / 7 / 8 / 9 | 6 | 40 |
+| `stage_02` | SENTINEL | 6 / 6 / 8 / 8 / 10 | 7 | 45 |
+| `stage_03` | Second Dawn | 7 / 7 / 8 / 9 / 11 | 8 | 50 |
+| `stage_04` | Atomic Eclipse | 8 / 8 / 9 / 10 / 12 | 8 | 55 |
+| `stage_05` | The Harvest | 9 / 9 / 10 / 10 / 13 | 9 | 60 |
+
+Ogni mazzo contiene 25 creature (cinque per round) e cinque equipaggiamenti, nell'ordine della composizione fornita. Statistiche, fazioni e costi derivano da V5; gli effetti degli equipaggiamenti riproducono V8 nell'ordine di esecuzione. Gli ID carta sono identificativi numerici locali coerenti con le fixture, non riferimenti garantiti a un database applicativo; le copie della stessa carta mantengono lo stesso ID. Il formato `Equipment` contiene solo `id`, `name` ed `effects`, quindi energia, potenza e rarità degli equipaggiamenti vengono verificati contro il catalogo senza aggiungere campi incompatibili. Il supporto agli eventi rimane nel codice, con fixture dedicata esclusivamente ai test.
+
+Verifica del **2026-12-06**, branch locale `campaing_decks`, JDK 21.0.11 e H2: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean test` supera **80 test JUnit**, senza fallimenti, errori o casi saltati. I cinque casi parametrizzati di `BattleControllerTest` eseguono ogni stage tramite `POST /api/battle/pve/{stageId}` con risposta `200`; restano coperti CLI, mescolamento e rifiuto degli eventi inattivi. Controllati anche i cinque file di produzione, i percorsi dei mazzi, statistiche ed effetti contro V5/V8, potenze per round e totali, rarità, copie e soglie energetiche. Backend applicativo, browser e distribuzione non verificati in questa attività.
 
 ## API interne PvE e PvP
 
@@ -71,7 +84,7 @@ Dalla directory `springboot_app/game_engine/`:
 
 All'avvio il `CommandLineRunner` presenta un menu:
 
-1. **Campagna** — avvia il primo stage tutorial (`stage_01_mirror.json`).
+1. **Campagna** — avvia Vance-Meridian Consortium (`stage_01_vance_meridian_consortium.json`).
 2. **Scontro online** — simula uno scontro usando i due mazzi dimostrativi JSON.
 
 Il menu è un flusso CLI dimostrativo, non un matchmaking online né un'interfaccia web. La scelta del giocatore determina quale flusso invocare; un input terminato prima della scelta produce un errore esplicito. Per disabilitare il prompt in un ambiente senza input interattivo, avviare con `--game-engine.cli.enabled=false`. I test verificano il caricamento del contesto, entrambe le scelte, l'input non valido e il caricamento e l'esecuzione degli stage.
