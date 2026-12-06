@@ -25,6 +25,8 @@ Integrazione F03/F06/F07/F08 del **2026-12-02**: la catena corrente comprende **
 
 Aggiornamento F13 del **2026-11-24**: [V11](../../../springboot_app/app/src/main/resources/db/migration/V11__create_friendships.sql) crea `friendships` con PK, quattro CHECK e tre cascate FK previsti dalla v1.1, senza cambiare il modello completo. Scritture e cleanup F01 usano lock utenti ordinati. F06 esclusa; [evidenze](../../report/2026-11-22-implementazione-amicizie.md).
 
+Aggiornamento implementativo del **2026-12-05**: la migrazione esistente V1 crea `idx_users_nickname_lower_prefix`, indice B-tree parziale per prefissi case-insensitive degli utenti non eliminati; V3 definisce `decks.name varchar(60) NOT NULL DEFAULT 'Mazzo' CHECK (btrim(name) <> '')`. Queste sono modifiche in-place richieste, non nuove migrazioni: i database con V1/V3 già registrate non possono applicarle tramite il normale upgrade Flyway senza un piano separato di riallineamento dei checksum/schema. L’estensione descrive il backend corrente e non rinomina la specifica canonica v1.1.
+
 L'orchestrazione **PvE** F07 usa advisory lock di sessione PostgreSQL per utente e una transazione breve `REPEATABLE READ` per validazione/snapshot, conclusa prima della chiamata remota; al completamento, una successiva transazione persiste report e premio. Ranked persiste report, premi e ticket `MATCHED` nella stessa transazione. Le tabelle V12 e il ledger V15 estendono lo schema applicativo fuori dal modello v1.1. La preparazione breve PvE usa il guard catalogo comune condiviso `(1806, 0)` introdotto da F06. Le riparazioni in precedenza affidate a V9 sono incorporate nel seed V5. [F07 e F08 implementati](../sfide-simulazione.md) · [Storico e premi](../storico-partite.md) · [Evidenza storica PvE del 2026-11-20](https://github.com/aChiampo/gruppo-03-Cinder-Rift/blob/73ad701a20b4fbd3e540689e92b5569a4c1e4da0/docs/report/2026-11-20-orchestrazione-pve.md).
 
 V7 crea `effects` e `card_effects`; V8 inizializza tre comportamenti e tredici associazioni agli equipaggiamenti CR01/CR02/CR03 usando gli ID generati delle carte; i limiti degli altri effetti sono nel [contratto F04](../collezione-carte.md). I diagrammi descrivono lo schema corrente; le prove riportate nei report precedenti alla riscrittura del 2026-11-27 restano evidenze storiche.
@@ -65,7 +67,7 @@ erDiagram
     }
     USERS {
         int id PK "NOT NULL; auto-incremento"
-        varchar nickname UK "NOT NULL"
+        varchar nickname UK "NOT NULL; massimo 50 caratteri nell'applicazione"
         varchar hash_password "NOT NULL"
         varchar email UK "NOT NULL"
         int ranking_points "NOT NULL; default 1000"
@@ -77,6 +79,7 @@ erDiagram
     DECKS {
         int id PK "NOT NULL; auto-incremento"
         int id_user FK "NOT NULL"
+        varchar name "60; NOT NULL; default 'Mazzo'; CHECK btrim(name) <> ''"
         boolean is_challengeable "NOT NULL; default false"
     }
     FACTIONS {
@@ -393,6 +396,8 @@ erDiagram
     USERS ||--o{ TRADE_CARD_RESERVATIONS : "id_user -> id"
     CARDS_ARTS ||--o{ TRADE_CARD_RESERVATIONS : "id_card, id_card_art -> id_card, id_art"
 ```
+
+Per le ricerche F13, V1 aggiunge l’indice B-tree parziale `idx_users_nickname_lower_prefix` su `LOWER(nickname) varchar_pattern_ops`, con predicato `NOT is_deleted`; l’unicità di `nickname` resta quella originaria, case-sensitive. V3 aggiunge `decks.name`; non esiste un vincolo `UNIQUE` sul nome per proprietario.
 
 ### Dettaglio struttura delle carte
 

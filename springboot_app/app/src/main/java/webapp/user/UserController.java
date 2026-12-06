@@ -1,11 +1,14 @@
 package webapp.user;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,6 +32,16 @@ public class UserController {
         this.users = users;
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "Search active users by nickname prefix",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    public UserSearchResponse searchUsers(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserProfile user,
+            @RequestParam String nickname,
+            @RequestParam(defaultValue = "10") int limit) {
+        return new UserSearchResponse(users.searchUsers(user.id(), nickname, limit));
+    }
+
     @GetMapping("/{userId}")
     @Operation(summary = "Get a user's public profile", security = @SecurityRequirement(name = "bearerAuth"))
     public PublicUserProfile getPublicProfile(@PathVariable @Positive int userId) {
@@ -43,4 +56,6 @@ public class UserController {
             @Valid @RequestBody UserProfileUpdateRequest request) {
         return users.updateProfile(user, request);
     }
+
+    public record UserSearchResponse(List<UserSearchItem> items) { }
 }

@@ -39,12 +39,13 @@ Table USERS {
   id_role int [not null]
   is_deleted boolean [not null, default: false]
 
-  Note: 'USERS.id is the sole user identifier, including public references, notifications and private trade recipients. The backend canonicalizes email and creates the mandatory inventory in the user registration transaction. Resource-changing operations lock stable user rows in numeric ID order.'
+  Note: 'USERS.id is the sole user identifier, including public references, notifications and private trade recipients. The backend canonicalizes email and creates the mandatory inventory in the user registration transaction. Resource-changing operations lock stable user rows in numeric ID order. V1 implementation also has the partial btree index idx_users_nickname_lower_prefix on lower(nickname) varchar_pattern_ops where not is_deleted.'
 }
 
 Table DECKS {
   id int [pk, not null, increment]
   id_user int [not null]
+  name varchar(60) [not null, default: 'Mazzo', note: 'CHECK rejects blank trimmed values; added to the existing V3 migration by the 2026-12-05 request; deck names are not unique per user.']
   is_challengeable boolean [not null, default: false, note: 'A challengeable deck can be selected during matchmaking.']
 }
 

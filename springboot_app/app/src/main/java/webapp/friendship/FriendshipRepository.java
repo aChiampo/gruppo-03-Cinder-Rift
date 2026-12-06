@@ -33,6 +33,19 @@ class FriendshipRepository {
                 .param("id", id).query((rs, n) -> person(rs)).optional();
     }
 
+    Optional<Integer> findActiveUserIdByNickname(String nickname) {
+        return jdbc.sql("""
+                SELECT id
+                FROM users
+                WHERE NOT is_deleted AND LOWER(nickname) = LOWER(:nickname)
+                ORDER BY (nickname = :nickname) DESC, id
+                LIMIT 1
+                """)
+                .param("nickname", nickname)
+                .query(Integer.class)
+                .optional();
+    }
+
     Optional<Pair> findPair(int actor, int other) {
         return jdbc.sql("""
                 SELECT requested_by, status, created_at, accepted_at FROM friendships

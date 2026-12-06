@@ -25,6 +25,13 @@ public class FriendshipService {
     }
 
     @Transactional
+    public FriendshipView sendByNickname(int actor, String nickname) {
+        int other = repository.findActiveUserIdByNickname(nickname)
+                .orElseThrow(() -> new FriendshipFailure(404, "USER_NOT_FOUND", "User not found."));
+        return send(actor, other);
+    }
+
+    @Transactional
     public FriendshipView accept(int actor, int other) {
         var person = users(actor, other, true);
         var pair = repository.findPair(actor, other).orElseThrow(() -> absent(false));

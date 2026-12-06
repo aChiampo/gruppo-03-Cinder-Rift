@@ -151,6 +151,25 @@ class DeckServiceDatabaseTests {
                 .single()).isZero();
     }
 
+    @Test
+    void persistsOptionalDeckNamesAndRenamesOnlyOwnedDecks() {
+        DeckView created = decks.createDeck(ownerId, java.util.List.of(), "  Named Deck  ");
+
+        assertThat(created.deck().name()).isEqualTo("Named Deck");
+        assertThat(decks.createDeck(ownerId).name()).isEqualTo("Mazzo");
+        DeckView renamed = decks.updateDeckName(ownerId, created.deck().id(), " Renamed Deck ");
+        assertThat(renamed.deck().name()).isEqualTo("Renamed Deck");
+        assertThat(decks.getDeck(ownerId, created.deck().id()).name()).isEqualTo("Renamed Deck");
+        assertThatThrownBy(() -> decks.updateDeckName(otherUserId, created.deck().id(), "Other"))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> decks.updateDeckName(ownerId, Integer.MAX_VALUE, "Missing"))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> decks.updateDeckName(ownerId, created.deck().id(), "  "))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(exception -> ((ResponseStatusException) exception).getStatusCode())
+                .isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+    }
+
     private int createUser() {
         String suffix = UUID.randomUUID().toString().replace("-", "");
         return jdbc.sql("""

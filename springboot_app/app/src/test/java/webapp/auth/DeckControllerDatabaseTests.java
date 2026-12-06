@@ -20,6 +20,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -85,8 +86,90 @@ class DeckControllerDatabaseTests {
         mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.ownerId").value(owner.user().id()))
+                .andExpect(jsonPath("$.name").value("Mazzo"))
                 .andExpect(jsonPath("$.entries").isEmpty())
                 .andExpect(jsonPath("$.isChallengeable").value(false));
+    }
+
+    @Test
+    void createsAndRenamesDeckWithOptionalNamesAcrossPostPutAndPatch() throws Exception {
+        AuthenticationService.IssuedSession owner = createUser();
+        AuthenticationService.IssuedSession other = createUser();
+        String authorization = bearer(owner);
+        String created = mvc.perform(post("/api/users/me/decks")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"  Custom Deck  \",\"entries\":[]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Custom Deck"))
+                .andReturn().getResponse().getContentAsString();
+        int deckId = new com.fasterxml.jackson.databind.ObjectMapper().readTree(created).get("id").asInt();
+
+        mvc.perform(put("/api/decks/{deckId}", deckId)
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"  PUT Rename  \",\"entries\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("PUT Rename"));
+        mvc.perform(put("/api/decks/{deckId}", deckId)
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"entries\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("PUT Rename"));
+        mvc.perform(patch("/api/decks/{deckId}", deckId)
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"  PATCH Rename  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("PATCH Rename"));
+        mvc.perform(get("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("PATCH Rename"));
+
+        mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "x".repeat(60) + "\",\"entries\":[]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("x".repeat(60)));
+        String sixtyCodePoints = "\uD83D\uDE80".repeat(60);
+        mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + sixtyCodePoints + "\",\"entries\":[]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(sixtyCodePoints));
+        mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "x".repeat(61) + "\",\"entries\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"   \",\"entries\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"entries\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "y".repeat(61) + "\",\"entries\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":null}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "z".repeat(61) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(patch("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, bearer(other))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Other\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/decks/{deckId}", Integer.MAX_VALUE).header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Missing\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
