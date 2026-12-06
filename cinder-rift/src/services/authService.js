@@ -28,14 +28,6 @@ export const login = ({ email, password }) => serialize(async () => normalizeSes
 export const register = ({ nickname, email, password }) => serialize(async () => normalizeSession(await csrfWrite(ENDPOINTS.auth.signin, { nickname: nickname.trim(), email: email.trim(), password })))
 export const renewSession = () => serialize(async () => normalizeSession(await csrfWrite(ENDPOINTS.auth.renewal)))
 export const logout = () => serialize(() => csrfWrite(ENDPOINTS.auth.logout))
-export const requestPasswordReset = ({ email }) => serialize(() => csrfWrite(
-  ENDPOINTS.auth.passwordResetRequests,
-  { email: email.trim() },
-))
-export const resetPassword = ({ token, newPassword }) => serialize(() => csrfWrite(
-  ENDPOINTS.auth.passwordResets,
-  { token, newPassword },
-))
 export const deleteAccount = (userId, token) => serialize(() => csrfWrite(ENDPOINTS.auth.account(userId), undefined, { method: 'DELETE', token }))
 export const getCurrentUser = async (token) => normalizeUser(await apiFetch(ENDPOINTS.auth.me, { token }))
 export const updateProfile = async (body, token) => normalizeUser(await apiFetch(ENDPOINTS.profile, { method: 'PATCH', body, token }))

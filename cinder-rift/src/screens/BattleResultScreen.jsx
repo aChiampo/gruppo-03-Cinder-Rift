@@ -33,8 +33,9 @@ export default function BattleResultScreen({ result, go }) {
 function BattleReport({ result, go }) {
   const { user } = useAuth()
   const report = useMemo(() => parseBattleReport(result), [result])
-  const [selection, setSelection] = useState(() => battleSelection(report, typeof window === 'undefined' ? '' : window.location.hash))
+  const [selection, setSelection] = useState({ roundIndex: 0, frameIndex: 0 })
   const [playing, setPlaying] = useState(false)
+  const [replayComplete, setReplayComplete] = useState(!report.exchangeCount)
   const { roundIndex, frameIndex } = selection
   const round = report.rounds[roundIndex]
   const frame = round?.frames[frameIndex]
@@ -56,8 +57,23 @@ function BattleReport({ result, go }) {
     return () => window.removeEventListener('hashchange', change)
   }, [report])
   useEffect(() => {
+    if (!report.exchangeCount) {
+      setReplayComplete(true)
+      return
+    }
+    setSelection({ roundIndex: 0, frameIndex: 0 })
+    setReplayComplete(false)
+    setPlaying(true)
+  }, [report])
+  useEffect(() => {
     if (!playing) return
-    if (atEnd) { setPlaying(false); return }
+    if (atEnd) {
+      const timer = window.setTimeout(() => {
+        setPlaying(false)
+        setReplayComplete(true)
+      }, 2200)
+      return () => window.clearTimeout(timer)
+    }
     const timer = window.setTimeout(() => navigate(next, true), 2200)
     return () => window.clearTimeout(timer)
   }, [playing, roundIndex, frameIndex, report])
@@ -73,7 +89,7 @@ function BattleReport({ result, go }) {
   }
   const roundState = round?.outcome ?? 'UNKNOWN'
   return <main className={`battle-page outcome-${result.outcome.toLowerCase()}`}>
-    <section className="battle-banner" aria-labelledby="battle-title">
+    {replayComplete && <section className="battle-banner" aria-labelledby="battle-title">
       <div className="battle-banner__heading"><h1 id="battle-title">{headlines[result.outcome]}</h1><p>{subtitles[result.outcome]}</p><span>{result.stageTitle}</span></div>
       <div className="battle-versus">
         <Participant name={report.names[0]} score={report.score?.[0] ?? null} hp={lastHp[0]} avatar={user?.avatar} />
@@ -81,10 +97,10 @@ function BattleReport({ result, go }) {
         <Participant name={report.names[1]} score={report.score?.[1] ?? null} hp={lastHp[1]} enemy />
       </div>
       <button className="battle-button battle-home" onClick={() => go('home')}><Home size={18} /> Torna alla Home</button>
-    </section>
+    </section>}
 
     <section className="battle-details" aria-labelledby="battle-details-title">
-      <header className="battle-details__header"><h2 id="battle-details-title"><Swords size={23} /> Dettagli della Sfida</h2>
+      <header className="battle-details__header"><h2 id="battle-details-title"><Swords size={23} /> {replayComplete ? 'Dettagli della Sfida' : 'Replay della Battaglia'}</h2>
         <button className="battle-button" onClick={replay} disabled={!report.exchangeCount} aria-pressed={playing}>{playing ? <Pause size={16} /> : <Play size={16} fill="currentColor" />} {playing ? 'Pausa replay' : 'Replay Partita'}</button>
       </header>
       {round ? <div className="battle-round-layout">
@@ -119,21 +135,21 @@ function BattleReport({ result, go }) {
             {frame && <div className="battle-events__hp">{frame.hp.map((hp, slot) => <span key={slot}><Heart size={16} /> {slot ? 'Avversario' : 'Tu'}: <b>{hp ?? '—'} PV</b></span>)}</div>}
           </section>
         </div>
-        <nav className="battle-round-nav" aria-label="Round della battaglia">{Array.from({ length: 5 }, (_, index) => {
+        {replayComplete && <nav className="battle-round-nav" aria-label="Round della battaglia">{Array.from({ length: 5 }, (_, index) => {
           const target = report.rounds.findIndex((item) => item.number === index + 1)
           const item = report.rounds[target]
           return <button key={index} className={`battle-round-link ${target === roundIndex ? 'active' : ''}`} disabled={!item} aria-current={target === roundIndex ? 'step' : undefined} onClick={() => navigate({ roundIndex: target, frameIndex: 0 })}>
             <span className="battle-round-dot" /><span>Round {index + 1}</span><strong className={`battle-status--${item?.outcome.toLowerCase() ?? 'unknown'}`}>{item ? labels[item.outcome] : 'Non nel report'}</strong>
           </button>
-        })}<p>Seleziona un round per esplorare gli scambi.</p></nav>
+        })}<p>Seleziona un round per esplorare gli scambi.</p></nav>}
       </div> : <div className="battle-empty"><ScrollText size={32} /><h3>Dettaglio dei round non disponibile</h3><p>Questo resoconto non contiene round riconoscibili. Puoi consultare il log completo qui sotto.</p></div>}
-      <footer className="battle-summary">
+      {replayComplete && <footer className="battle-summary">
         <div><Trophy size={25} /><span><small>Round nel report</small><strong>{report.rounds.length}</strong></span></div>
         <div><Swords size={25} /><span><small>Scambi riconosciuti</small><strong>{report.exchangeCount}</strong></span></div>
         <div><Flag size={25} /><span><small>Modalità</small><strong>Campagna PvE</strong></span></div>
-      </footer>
+      </footer>}
     </section>
-    <details className="battle-raw"><summary><ScrollText size={19} /> Resoconto completo <span>{result.battleLog.length} voci</span></summary><ol className="battle-log">{result.battleLog.map((line, index) => <li key={index}>{line}</li>)}</ol></details>
-    <div className="battle-page__footer"><p>Il risultato resta disponibile durante questa sessione. I valori non riportati sono indicati con —.</p><button className="battle-button" onClick={() => go('campagna')}><RotateCcw size={16} /> Nuova battaglia</button></div>
+    {replayComplete && <details className="battle-raw"><summary><ScrollText size={19} /> Resoconto completo <span>{result.battleLog.length} voci</span></summary><ol className="battle-log">{result.battleLog.map((line, index) => <li key={index}>{line}</li>)}</ol></details>}
+    {replayComplete && <div className="battle-page__footer"><p>Il risultato resta disponibile durante questa sessione. I valori non riportati sono indicati con —.</p><button className="battle-button" onClick={() => go('campagna')}><RotateCcw size={16} /> Nuova battaglia</button></div>}
   </main>
 }

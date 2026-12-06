@@ -43,8 +43,8 @@ function send(res, status, body) {
     "Content-Type": "application/json; charset=utf-8",
     // CORS: il frontend (porta 5173) e questo server (porta 3000) sono origini diverse
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-XSRF-TOKEN",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   });
   res.end(status === 204 ? undefined : JSON.stringify(body));
 }
@@ -78,48 +78,6 @@ createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204);
   if (req.method === "GET" && pathname === "/api/health")
     return send(res, 200, { status: "ok" });
-  if (req.method === "GET" && pathname === "/api/auth/csrf-tokens")
-    return send(res, 200, { headerName: "X-XSRF-TOKEN", token: "mock-csrf-token" });
-
-  // POST /api/auth/signin  { nickname, email, password } -> 201 session
-  if (req.method === "POST" && pathname === "/api/auth/signin") {
-    const body = await readBody(req);
-    if (!body?.nickname || !body?.email || !body?.password)
-      return send(res, 400, { message: "Nickname, email e password sono obbligatori." });
-    const email = String(body.email).trim().toLowerCase();
-    if (USERS.some((user) => user.email === email))
-      return send(res, 409, { message: "Email gia registrata" });
-    const id = Math.max(...USERS.map((user) => user.id)) + 1;
-    const user = {
-      id,
-      username: String(body.nickname).trim().toLowerCase(),
-      email,
-      password: String(body.password),
-      name: String(body.nickname).trim(),
-      level: 1,
-      credits: 0,
-      avatar: null,
-    };
-    USERS.push(user);
-    const token = randomUUID();
-    sessions.set(token, user.id);
-    return send(res, 201, {
-      accessToken: token,
-      tokenType: "Bearer",
-      expiresIn: 900,
-      user: { id, nickname: user.name, email, role: "USER", rankingPoints: 0, iconUrl: null },
-    });
-  }
-
-  if (req.method === "POST" && pathname === "/api/auth/password-reset-requests") {
-    await readBody(req);
-    return send(res, 202, { message: "If the account is eligible, the password reset request has been accepted." });
-  }
-
-  if (req.method === "POST" && pathname === "/api/auth/password-resets") {
-    await readBody(req);
-    return send(res, 204);
-  }
 
   // POST /api/auth/login  { email, password } -> 200 { accessToken, tokenType, expiresIn, user } | 400 | 401
   if (req.method === "POST" && pathname === "/api/auth/login") {

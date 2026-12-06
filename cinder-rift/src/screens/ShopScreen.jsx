@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ShoppingBag, Package, Coins, ArrowRight, X, PackageOpen, Eye, RefreshCw, Repeat2, Megaphone, Send, Clock3 } from 'lucide-react'
+import { ShoppingBag, Package, Coins, ArrowRight, X, PackageOpen, Eye, RefreshCw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getShopData, purchasePack, openPacks } from '../services/shopService.js'
-import {
-  getMarketplaceAnnouncements, getMyAnnouncements, getMyNegotiations, getMyTrades,
-  getTradableCards,
-} from '../services/tradeService.js'
 import RequestState from '../components/ui/RequestState.jsx'
 
 const rarityColor = (rarity) => ({
@@ -40,17 +36,13 @@ function PreviewCard({ card }) {
 }
 
 export default function ShopScreen({ onBalance }) {
-  const { token, user } = useAuth()
+  const { token } = useAuth()
   const [packs, setPacks] = useState([])
   const [owned, setOwned] = useState([])
   const [inventory, setInventory] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [view, setView] = useState('store')
-  const [tradeTab, setTradeTab] = useState('announcements')
-  const [tradeItems, setTradeItems] = useState([])
-  const [tradeLoading, setTradeLoading] = useState(false)
-  const [tradeError, setTradeError] = useState(null)
   const [selected, setSelected] = useState(null)
   const [quantity, setQuantity] = useState(1)
   const [busy, setBusy] = useState(false)
@@ -74,29 +66,6 @@ export default function ShopScreen({ onBalance }) {
   }, [token, onBalance])
 
   useEffect(() => { load() }, [load])
-
-  const loadTradeItems = useCallback(async () => {
-    if (!token) return
-    setTradeLoading(true)
-    setTradeError(null)
-    try {
-      let result = []
-      if (tradeTab === 'announcements') result = await getMarketplaceAnnouncements(token)
-      if (tradeTab === 'mine') result = await getMyAnnouncements(token)
-      if (tradeTab === 'requests') result = await getMyNegotiations(token)
-      if (tradeTab === 'history') result = await getMyTrades(token)
-      if (tradeTab === 'publish') result = await getTradableCards(user?.id, token)
-      setTradeItems(result)
-    } catch (cause) {
-      setTradeError(cause)
-    } finally {
-      setTradeLoading(false)
-    }
-  }, [token, tradeTab, user?.id])
-
-  useEffect(() => {
-    if (view === 'trades') loadTradeItems()
-  }, [view, loadTradeItems])
 
   const reload = async () => {
     const data = await getShopData(token)
@@ -155,7 +124,6 @@ export default function ShopScreen({ onBalance }) {
         <nav>
           <button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}><ShoppingBag size={20} /> NEGOZIO</button>
           <button className={view === 'packs' ? 'active' : ''} onClick={() => setView('packs')}><Package size={20} /> I MIEI PACCHETTI {owned.length > 0 && <em>{owned.reduce((sum, item) => sum + item.quantity, 0)}</em>}</button>
-          <button className={view === 'trades' ? 'active' : ''} onClick={() => setView('trades')}><Repeat2 size={20} /> SCAMBI</button>
         </nav>
         <div className="shop-balances">
           <span><Coins size={18} /> SCAGLIE</span><b>{inventory?.cobaltShards?.toLocaleString('it-IT') ?? 0}</b>
@@ -181,7 +149,7 @@ export default function ShopScreen({ onBalance }) {
                 </li>
               ))}</ul>}
           </>
-        ) : view === 'packs' ? (
+        ) : (
           <>
             <header className="shop-head"><h1>I MIEI PACCHETTI</h1><p>Pacchetti chiusi presenti nel tuo inventario.</p></header>
             {owned.length === 0
@@ -195,63 +163,6 @@ export default function ShopScreen({ onBalance }) {
                 </li>
               ))}</ul>}
           </>
-        ) : (
-          <section className="trades">
-            <header className="shop-head">
-              <h1>SCAMBI</h1>
-              <p>Annunci, trattative e storico degli scambi F06.</p>
-            </header>
-            <nav className="trade-tabs" aria-label="Sezioni scambi">
-              <button className={tradeTab === 'announcements' ? 'active' : ''} onClick={() => setTradeTab('announcements')}><Megaphone size={19} /> ANNUNCI</button>
-              <button className={tradeTab === 'mine' ? 'active' : ''} onClick={() => setTradeTab('mine')}><Package size={19} /> I MIEI</button>
-              <button className={tradeTab === 'requests' ? 'active' : ''} onClick={() => setTradeTab('requests')}><Clock3 size={19} /> RICHIESTE</button>
-              <button className={tradeTab === 'history' ? 'active' : ''} onClick={() => setTradeTab('history')}><RefreshCw size={19} /> STORICO</button>
-              <button className={tradeTab === 'publish' ? 'active' : ''} onClick={() => setTradeTab('publish')}><Send size={19} /> PUBBLICA</button>
-            </nav>
-
-            {tradeLoading && <RequestState status="loading" />}
-            {tradeError && <div className="shop-inline-error">{tradeError.message}</div>}
-            {!tradeLoading && !tradeError && tradeItems.length === 0 && (
-              <div className="shop-empty">
-                {tradeTab === 'publish' ? <Package size={36} /> : tradeTab === 'requests' ? <Clock3 size={36} /> : tradeTab === 'history' ? <RefreshCw size={36} /> : <Megaphone size={36} />}
-                <p>{tradeTab === 'announcements'
-                  ? 'Nessun annuncio disponibile nel marketplace.'
-                  : tradeTab === 'mine'
-                    ? 'Non hai annunci pubblicati.'
-                    : tradeTab === 'requests'
-                      ? 'Nessuna trattativa attiva.'
-                      : tradeTab === 'history'
-                        ? 'Nessuno scambio completato.'
-                        : 'Non hai varianti scambiabili disponibili.'}</p>
-              </div>
-            )}
-            {!tradeLoading && !tradeError && tradeItems.length > 0 && (
-              <ul className={tradeTab === 'publish' ? 'trade-card-grid' : 'trade-data-list'}>
-                {tradeItems.map((item, index) => (
-                  <li key={item.id ?? item.announceId ?? item.negotiationId ?? item.tradeId ?? item.cardId ?? index}>
-                    {tradeTab === 'publish' ? (
-                      <button className="trade-card-option" type="button">
-                        <strong>{item.name || item.cardName || `Carta ${item.cardId ?? index + 1}`}</strong>
-                        <small>{item.availableQuantity != null ? `${item.availableQuantity} disponibili` : 'Variante scambiabile'}</small>
-                      </button>
-                    ) : (
-                      <div>
-                        <strong>{item.title || item.name || `Scambio ${item.id ?? item.tradeId ?? item.announceId ?? item.negotiationId ?? index + 1}`}</strong>
-                        {item.status && <small>Stato: {item.status}</small>}
-                        {item.expiresAt && <small>Scadenza: {new Date(item.expiresAt).toLocaleString('it-IT')}</small>}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {tradeTab === 'publish' && (
-              <aside className="trade-publish-note panel">
-                <Send size={18} />
-                <span>La pubblicazione richiede un payload F06 non ancora definito. Nessun annuncio viene creato da questa vista.</span>
-              </aside>
-            )}
-          </section>
         )}
       </section>
 

@@ -31,8 +31,8 @@ function BattleCard({ stats, side }) {
 export default function MatchReport({ challenge: c, user, onHome, onBack }) {
   const match = useMemo(() => matchOf(c), [c])
   const total = match.steps.length
-  const [cursor, setCursor] = useState(total) // quanti scontri sono "già successi" (replay)
-  const [playing, setPlaying] = useState(false)
+  const [cursor, setCursor] = useState(0) // quanti scontri sono "già successi" (replay)
+  const [playing, setPlaying] = useState(total > 0)
   const [sel, setSel] = useState({ round: 1, duel: 0 })
   const timer = useRef(null)
 
@@ -51,12 +51,18 @@ export default function MatchReport({ challenge: c, user, onHome, onBack }) {
     return () => clearInterval(timer.current)
   }, [playing, match, total])
 
+  useEffect(() => {
+    setCursor(0)
+    setSel({ round: 1, duel: 0 })
+    setPlaying(total > 0)
+  }, [c.id, total])
+
   const startReplay = () => {
     if (playing) { setPlaying(false); setCursor(total); return }
     setCursor(0); setSel({ round: 1, duel: 0 }); setPlaying(true)
   }
 
-  const replaying = playing
+  const replaying = playing || cursor < total
   const at = cursor === 0 ? null : match.steps[cursor - 1]
   const life = at ? at.lifeAfter : { a: START_LIFE, b: START_LIFE }
   const wins = at ? at.winsAfter : { a: 0, b: 0 }

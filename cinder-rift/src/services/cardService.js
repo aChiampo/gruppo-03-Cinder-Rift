@@ -46,18 +46,6 @@ export const getCatalog = (params = {}, options = {}) => readPage(ENDPOINTS.card
 /** GET /api/users/me/collections; the owner is always determined by the Bearer token. */
 export const getCollection = (params = {}, options = {}) => readPage(ENDPOINTS.collection, params, options, false)
 
-/** GET /api/cards/{cardId}, authenticated through the shared F01 client. */
-export const getCard = (cardId, options = {}) => apiFetch(ENDPOINTS.card(cardId), options)
-
-/** GET /api/users/me/collections/{cardId}/{cardArtId}. */
-export const getCollectionItem = (cardId, cardArtId, options = {}) =>
-  apiFetch(ENDPOINTS.collectionItem(cardId, cardArtId), options)
-
-/** Administrative F10 operations; the backend requires the ADMIN role. */
-export const createCard = (body, token) => apiFetch(ENDPOINTS.adminCards, { method: 'POST', body, token })
-export const replaceCard = (cardId, body, token) => apiFetch(ENDPOINTS.adminCard(cardId), { method: 'PUT', body, token })
-export const deleteCard = (cardId, token) => apiFetch(ENDPOINTS.adminCard(cardId), { method: 'DELETE', token })
-
 /** Read all collection pages for the deck picker, retaining each owned artwork row. */
 export async function getDeckCollection(options = {}) {
   const cards = []

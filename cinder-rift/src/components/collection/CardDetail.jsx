@@ -52,7 +52,6 @@ export default function CardDetail({ card }) {
         <Row icon={<Zap size={17} />} label="Costo energia">{card.energy}</Row>
         <Row icon={<Sparkles size={17} />} label="Punti potenza">{card.power}</Row>
         {card.owned !== undefined && <Row icon={<Layers size={17} />} label="Copie possedute">{card.owned}</Row>}
-        {card.tradable !== undefined && <Row icon={<Layers size={17} />} label="Copie scambiabili">{card.tradable}</Row>}
         {isCreature ? (
           <>
             <Row icon={<Swords size={17} />} label="Attacco">{card.attack}</Row>

@@ -17,7 +17,6 @@ const DEFAULT_SETTINGS = {
   gameNotifications: true,
   challengeNotifications: true,
   friendNotifications: true,
-  tradeNotifications: true,
   language: 'it',
 }
 const RESULT_LABELS = { win: 'Vittoria', loss: 'Sconfitta', draw: 'Pareggio' }
@@ -32,7 +31,6 @@ function normalizePreferences(parsed) {
     gameNotifications: toggle(parsed.gameNotifications, DEFAULT_SETTINGS.gameNotifications),
     challengeNotifications: toggle(parsed.challengeNotifications, DEFAULT_SETTINGS.challengeNotifications),
     friendNotifications: toggle(parsed.friendNotifications, DEFAULT_SETTINGS.friendNotifications),
-    tradeNotifications: toggle(parsed.tradeNotifications, DEFAULT_SETTINGS.tradeNotifications),
     language: 'it',
   }
 }
@@ -254,7 +252,6 @@ function SettingsSection({ preferences, onManageAccount, onDelete }) {
     ['gameNotifications', 'Notifiche di gioco'],
     ['challengeNotifications', 'Notifiche delle sfide'],
     ['friendNotifications', 'Notifiche di amicizia'],
-    ['tradeNotifications', 'Notifiche degli scambi'],
   ]
 
   const removeAccount = async () => {

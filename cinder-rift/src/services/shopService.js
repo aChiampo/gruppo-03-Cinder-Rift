@@ -43,15 +43,3 @@ export async function openPacks(packId, quantity, token, signal) {
     token, signal, method: 'POST', body: { packId, quantity },
   })
 }
-
-export const getPack = (packId, token, signal) =>
-  apiFetch(ENDPOINTS.pack(packId), { token, signal })
-
-export const createPack = (body, token) =>
-  apiFetch(ENDPOINTS.adminPacks, { method: 'POST', body, token })
-
-export const replacePack = (packId, body, token) =>
-  apiFetch(ENDPOINTS.adminPack(packId), { method: 'PUT', body, token })
-
-export const deletePack = (packId, token) =>
-  apiFetch(ENDPOINTS.adminPack(packId), { method: 'DELETE', token })
