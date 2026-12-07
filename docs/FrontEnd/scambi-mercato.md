@@ -19,7 +19,7 @@ Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico H
 
 Gli elenchi consumano la pagina server e i filtri ammessi; il client non scarica tutti i dati per ricostruire paginazione o disponibilità. Consenso e modifica usano la versione corrente ricevuta. Un hold F06 non disabilita l’uso della carta nei mazzi o nel gioco.
 
-Su richiesta dell’utente, niente chiavi di idempotenza, deduplicazione, retry automatici o workflow di recovery; errori e normali aggiornamenti delle viste restano necessari. L’aggiornamento della scambiabilità compete alla collezione come dipendenza assunta e non viene realizzato dalla UI F06.
+Su richiesta dell’utente, niente chiavi di idempotenza, deduplicazione, retry automatici o workflow di recovery; errori e normali aggiornamenti delle viste restano necessari. L’aggiornamento della scambiabilità compete alla collezione: dal **2026-12-07** è disponibile il [PATCH F04 della propria variante](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita), ancora da integrare nell'interfaccia. La UI F06 resta da realizzare.
 
 ## Attività rinviate
 

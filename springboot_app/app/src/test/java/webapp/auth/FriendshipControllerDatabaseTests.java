@@ -109,16 +109,38 @@ class FriendshipControllerDatabaseTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"[]", "null", "true", "{", "{\"recipientId\":\"2\"}", "{\"recipientId\":1.0}",
+    @ValueSource(strings = {"[]", "null", "true", "{", "{}", "{\"recipientId\":\"2\"}", "{\"recipientId\":1.0}",
             "{\"recipientId\":true}", "{\"recipientId\":2147483648}", "{\"recipientId\":{}}"})
     void malformedCreationInputIs400(String body) throws Exception {
         problem(send(first, body), 400, "INVALID_REQUEST");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"recipientId\":null}", "{\"recipientId\":0}", "{\"recipientId\":-1}"})
+    @ValueSource(strings = {"{\"recipientId\":0}", "{\"recipientId\":-1}"})
     void readableInvalidCreationInputIs422(String body) throws Exception {
         problem(send(first, body), 422, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void sendsByTrimmedCaseInsensitiveNicknameAndRejectsMissingOrDeletedRecipients() throws Exception {
+        String nickname = second.user().nickname();
+        mvc.perform(send(first, "{\"recipientNickname\":\"  "
+                        + nickname.toUpperCase(java.util.Locale.ROOT) + "  \"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.otherUserId").value(second.user().id()))
+                .andExpect(jsonPath("$.relationship").value("outgoing"));
+        assertThat(jdbc.sql("SELECT requested_by FROM friendships WHERE user_a_id = :a AND user_b_id = :b")
+                .param("a", Math.min(first.user().id(), second.user().id()))
+                .param("b", Math.max(first.user().id(), second.user().id()))
+                .query(Integer.class).single()).isEqualTo(first.user().id());
+
+        problem(send(first, "{\"recipientNickname\":\"missing-user\"}"), 404, "USER_NOT_FOUND");
+        problem(send(first, "{\"recipientNickname\":\" \"}"), 400, "INVALID_REQUEST");
+        problem(send(first, "{\"recipientNickname\":\"" + "n".repeat(51) + "\"}"), 400, "INVALID_REQUEST");
+        problem(send(first, "{\"recipientId\":" + second.user().id()
+                + ",\"recipientNickname\":\"" + nickname + "\"}"), 400, "INVALID_REQUEST");
+        jdbc.sql("UPDATE users SET is_deleted = true WHERE id = :id").param("id", second.user().id()).update();
+        problem(send(first, "{\"recipientNickname\":\"" + nickname + "\"}"), 404, "USER_NOT_FOUND");
     }
 
     @ParameterizedTest
@@ -225,7 +247,8 @@ class FriendshipControllerDatabaseTests {
                 .andExpect(jsonPath("$.paths['/api/me/friends'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/me/friends/{otherUserId}'].delete.responses['204']").exists())
                 .andExpect(jsonPath("$.paths['/api/users/{otherUserId}/friendship'].get.security[0].bearerAuth").exists())
-                .andExpect(jsonPath("$.components.schemas.SendRequest.properties.recipientId.type").value("integer"));
+                .andExpect(jsonPath("$.components.schemas.SendRequest.properties.recipientId.type").value("integer"))
+                .andExpect(jsonPath("$.components.schemas.SendRequest.properties.recipientNickname.type").value("string"));
     }
 
     @Test

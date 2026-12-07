@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_04",
+  "stageNumber": 4,
+  "title": "Atomic Eclipse",
+  "description": "Face Atomic Eclipse with a 55-power deck.",
+  "enemyName": "Atomic Eclipse",
+  "enemyDeckPath": "campaign/decks/stage_04_atomic_eclipse.json",
+  "tutorialHints": [],
+  "requiredEventCode": null
+}

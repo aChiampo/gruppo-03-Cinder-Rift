@@ -31,17 +31,17 @@ class CampaignApplicationTests {
 
 	@Test
 	void loadsCampaignStageAndItsEnemyDeck() {
-		assertEquals("mocks/mirror.json",
-				campaignStageLoaderService.loadStage("stage_01_mirror.json").getEnemyDeckPath());
+		assertEquals("campaign/decks/stage_01_vance_meridian_consortium.json",
+				campaignStageLoaderService.loadStage("stage_01_vance_meridian_consortium.json").getEnemyDeckPath());
 	}
 
 	@Test
-	void executesTutorialStageAndPrependsHintsToMatchLog() {
+	void executesFirstCampaignStage() {
 		Player player = new Player("Comandante Umano", cardLoaderService.loadDeck("mocks/mirror.json"));
 
-		List<String> report = campaignService.executeStage(player, "stage_01_mirror.json");
+		List<String> report = campaignService.executeStage(player, "stage_01_vance_meridian_consortium.json");
 
-		assertTrue(report.get(0).startsWith("[TUTORIAL]"));
+		assertTrue(report.stream().anyMatch(line -> line.contains("Vance-Meridian Consortium")));
 		assertTrue(report.stream().anyMatch(line -> line.contains("INIZIO PARTITA AUTOMATICA TCG")));
 	}
 
@@ -49,7 +49,7 @@ class CampaignApplicationTests {
 	void skipsStageWhenRequiredSpecialEventIsInactive() {
 		Player player = new Player("Comandante Umano", cardLoaderService.loadDeck("mocks/mirror.json"));
 
-		List<String> report = campaignService.executeStage(player, "stage_03_demo_event.json");
+		List<String> report = campaignService.executeStage(player, "stage_90_inactive_event.json");
 
 		assertTrue(report.get(0).contains("BLOOD_MOON"));
 		assertTrue(report.get(0).contains("non è attivo o non esiste"));

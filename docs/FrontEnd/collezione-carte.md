@@ -1,5 +1,7 @@
 # Catalogo e collezione delle carte
 
+Aggiornamento backend del **2026-12-07**: disponibile il [PATCH della scambiabilità della propria variante](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita), con vincoli di possesso e prenotazioni. L'interfaccia React non lo chiama ancora; modifica del contatore e gestione dei relativi errori restano da integrare nel client. Nessuna verifica frontend aggiunta da questa attività backend.
+
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: catalogo e collezione React collegati alle API backend esistenti.
 Ultimo aggiornamento significativo: **2026-11-30**, V5 comprende 90 carte CR01/CR02/CR03 e arti individuali. I 60 nuovi ritagli centrali WebP sono stati controllati visivamente; verifica nel browser non eseguita. Fonte canonica: [contratto BackEnd F04](../BackEnd/collezione-carte.md).

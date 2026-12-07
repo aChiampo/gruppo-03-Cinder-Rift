@@ -179,6 +179,52 @@ class BattleFlowDatabaseTests {
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
     }
 
+    @ParameterizedTest
+    @CsvSource({"CR02,Induction Sight", "CR02,Containment Shell", "CR03,Arc Knuckles",
+            "CR03,Parity Coupler", "CR03,Lastlight Bracers"})
+    void seededEquipmentSurvivesDatabaseSnapshotAndHttpSerialization(String expansion, String name) throws Exception {
+        var seeded = jdbc.sql("""
+                SELECT c.id, a.id_art FROM cards c JOIN expansions e ON e.id = c.id_expansion
+                JOIN cards_arts a ON a.id_card = c.id AND a.art_code = 'STANDARD'
+                WHERE e.code = :expansion AND c.name = :name
+                """).param("expansion", expansion).param("name", name)
+                .query((row, index) -> List.of(row.getInt("id"), row.getInt("id_art"))).single();
+        int card = seeded.get(0);
+        jdbc.sql("""
+                INSERT INTO collections(id_user,id_card,id_card_art,owned_replica,tradable_replica)
+                VALUES (:user,:card,:art,1,1)
+                ON CONFLICT (id_user,id_card,id_card_art) DO UPDATE SET owned_replica = collections.owned_replica + 1
+                """).param("user", owner.user().id()).param("card", card).param("art", seeded.get(1)).update();
+        jdbc.sql("UPDATE decks_cards SET id_card=:card,id_card_art=:art WHERE id_deck=:deck AND id_card=:old")
+                .param("card", card).param("art", seeded.get(1)).param("deck", deckId).param("old", cardIds.get(25)).update();
+        assertThat(finish(send()).getResponse().getStatus()).isEqualTo(200);
+        var expected = JSON.createArrayNode();
+        jdbc.sql("""
+                SELECT e.id, e.code, ce.parameters::text AS parameters FROM card_effects ce
+                JOIN effects e ON e.id = ce.effect_id WHERE ce.card_id = :card ORDER BY ce.execution_order
+                """).param("card", card).query((row, index) -> {
+                    var entry = expected.addObject();
+                    entry.put("effectId", row.getInt("id")).put("code", row.getString("code"));
+                    entry.set("parameters", JSON.readTree(row.getString("parameters")));
+                    return row.getInt("id");
+                }).list();
+        JsonNode payload = SNAPSHOT.get();
+        JsonNode equipment = null;
+        for (JsonNode entry : payload.get("deck").get("entries")) {
+            if (entry.get("cardId").intValue() == card) equipment = entry;
+        }
+        assertThat(equipment).isNotNull();
+        assertThat(expected.size()).isEqualTo(name.equals("Containment Shell") ? 3 : 1);
+        assertThat(equipment.get("effects")).isEqualTo(expected);
+        // Optional export connects this real backend snapshot to the separate engine verification harness.
+        String export = System.getProperty("equipment.snapshot.directory");
+        if (export != null) {
+            var directory = java.nio.file.Path.of(export);
+            java.nio.file.Files.createDirectories(directory);
+            java.nio.file.Files.writeString(directory.resolve(name.replace(' ', '_') + ".json"), JSON.writeValueAsString(payload));
+        }
+    }
+
     private MvcResult send() throws Exception { return send("{\"deckId\":" + deckId + "}"); }
 
     private MvcResult finish(MvcResult pending) throws Exception {
@@ -251,12 +297,14 @@ class BattleFlowDatabaseTests {
     @ParameterizedTest
     @CsvSource({"DEFEAT,10", "DRAW,10"})
     void awardsPveLossesAndDraws(String outcome, int expectedAmount) throws Exception {
+        int startingBalance = jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
+                .param("user", owner.user().id()).query(Integer.class).single();
         engineOutcome = outcome;
         JsonNode result = JSON.readTree(finish(send()).getResponse().getContentAsString());
         assertThat(result.get("outcome").stringValue()).isEqualTo(outcome);
         assertThat(result.get("shardsAwarded").intValue()).isEqualTo(expectedAmount);
         assertThat(jdbc.sql("SELECT cobalt_shards FROM inventory WHERE id_user = :user")
-                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(expectedAmount);
+                .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(startingBalance + expectedAmount);
         assertThat(jdbc.sql("SELECT ranking_points FROM users WHERE id = :user")
                 .param("user", owner.user().id()).query(Integer.class).single()).isEqualTo(1000);
         assertThat(jdbc.sql("SELECT outcome FROM battle_history WHERE mode = 'PVE' AND player_a_id = :user")

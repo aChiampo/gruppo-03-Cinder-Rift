@@ -13,7 +13,11 @@ public class EffectEngine {
     private final Map<String, CardEffectHandler> handlers = Map.of(
             "ATTACK_BONUS", new AttackBonusEffect(),
             "STARTING_DEFENSE_MODIFIER", new StartingDefenseModifierEffect(),
-            "FIRST_EXCHANGE_ATTACK_BONUS", new FirstExchangeAttackBonusEffect());
+            "FIRST_EXCHANGE_ATTACK_BONUS", new FirstExchangeAttackBonusEffect(),
+            "ATTACK_BONUS_AGAINST_FACTIONS", new AttackBonusAgainstFactionsEffect(),
+            "ATTACK_BONUS_WHEN_ENERGY_EQUAL", new AttackBonusWhenEnergyEqualEffect(),
+            "ATTACK_BONUS_WHEN_DEFENSE_LOW", new AttackBonusWhenDefenseLowEffect(),
+            "MINIMUM_ATTACK", new MinimumAttackEffect());
 
     public void validate(List<CardEffect> effects) {
         if (effects == null) throw new IllegalArgumentException("Effects must be an array, possibly empty");
@@ -59,6 +63,31 @@ public class EffectEngine {
                     host.getEquipment().getName(), log), CardEffectHandler::afterExchange);
         }
         dispatch(host.getEffects(), new EffectContext(owner, opponent, host, host.getName(), log), CardEffectHandler::afterExchange);
+    }
+
+    /** Evaluates both sources against the current pre-damage state without changing the host. */
+    public AttackAdjustment attackAdjustment(Creature host, Creature defender, List<String> log) {
+        AttackAdjustment result = AttackAdjustment.NONE;
+        if (host.getEquipment() != null) {
+            result = evaluate(host.getEquipment().getEffects(), host.getEquipment().getName(), host, defender, log);
+        }
+        return result.combine(evaluate(host.getEffects(), host.getName(), host, defender, log));
+    }
+
+    private AttackAdjustment evaluate(List<CardEffect> effects, String source, Creature host,
+                                      Creature defender, List<String> log) {
+        validate(effects);
+        AttackAdjustment result = AttackAdjustment.NONE;
+        for (CardEffect effect : effects) {
+            AttackAdjustment adjustment = handlers.get(effect.code()).attackAdjustment(effect, host, defender);
+            if (adjustment == null) continue;
+            result = result.combine(adjustment);
+            if (log != null) log.add(String.format(
+                    "[EFFECT] %s -> %s: %s vs %s (faction %s, energy %d/%d, remaining defense %d): attack %+d, minimum %d",
+                    source, host.getName(), effect.code(), defender.getName(), defender.getFaction(),
+                    host.getEnergyCost(), defender.getEnergyCost(), host.getCurrentDef(), adjustment.bonus(), adjustment.minimum()));
+        }
+        return result;
     }
 
     private void dispatch(List<CardEffect> effects, EffectContext context,

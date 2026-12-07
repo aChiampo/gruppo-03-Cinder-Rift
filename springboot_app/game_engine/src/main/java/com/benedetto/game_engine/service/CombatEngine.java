@@ -33,8 +33,8 @@ public class CombatEngine {
             Creature c1 = p1.getActiveCreature();
             Creature c2 = p2.getActiveCreature();
 
-            int atk1 = calculateEffectiveAtk(c1, c2);
-            int atk2 = calculateEffectiveAtk(c2, c1);
+            int atk1 = calculateEffectiveAtk(c1, c2, log);
+            int atk2 = calculateEffectiveAtk(c2, c1, log);
 
             int defBefore1 = c1.getCurrentDef();
             int defBefore2 = c2.getCurrentDef();
@@ -86,8 +86,14 @@ public class CombatEngine {
     }
 
     public int calculateEffectiveAtk(Creature attacker, Creature defender) {
+        return calculateEffectiveAtk(attacker, defender, null);
+    }
+
+    private int calculateEffectiveAtk(Creature attacker, Creature defender, List<String> log) {
         int factionBonus = attacker.getFaction().isStrongAgainst(defender.getFaction()) ? 2 : 0;
-        return Math.max(0, Math.addExact(Math.addExact(attacker.getBaseAtk(), attacker.getAttackModifier()), factionBonus));
+        var adjustment = effectEngine.attackAdjustment(attacker, defender, log);
+        int attack = Math.addExact(Math.addExact(attacker.getBaseAtk(), attacker.getAttackModifier()), factionBonus);
+        return Math.max(adjustment.minimum(), Math.addExact(attack, adjustment.bonus()));
     }
 
     private Player determineRoundWinner(Player p1, Player p2) {

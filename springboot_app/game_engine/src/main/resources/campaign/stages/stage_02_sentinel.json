@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_02",
+  "stageNumber": 2,
+  "title": "SENTINEL",
+  "description": "Face SENTINEL with a 45-power deck.",
+  "enemyName": "SENTINEL",
+  "enemyDeckPath": "campaign/decks/stage_02_sentinel.json",
+  "tutorialHints": [],
+  "requiredEventCode": null
+}

@@ -4,17 +4,19 @@
 
 > **Stato:** il modulo contiene il motore stateless e gli endpoint HTTP interni PvE/PvP. Il PvP `POST /api/battle/pvp` calcola il report senza autenticazione o persistenza: utenti, validazione, snapshot, concorrenza e storico sono responsabilità di `springboot_app/app`. Il modulo non costituisce l'implementazione completa di F05, F07 o F08 e non conferma le regole proposte come definitive.
 
-Ultimo aggiornamento significativo: **2026-11-27**, endpoint interno PvP e contratto aggiornati ai sorgenti.
+Ultimo aggiornamento significativo: **2026-12-06**, effetti condizionali e minimo d'attacco degli equipaggiamenti CR01–CR03.
 
 ## Motore di gioco
 
 - `MatchEngine` orchestra fino a cinque round e interrompe la partita quando un giocatore raggiunge tre round vinti. Restituisce il resoconto come lista di stringhe.
 - `CombatEngine` esegue scambi simultanei fra le creature attive, gestisce la sostituzione delle creature eliminate e il danno in eccesso ai punti vita del giocatore.
-- Il bonus d'attacco di fazione è `+2` quando la fazione attaccante è avvantaggiata; al calcolo dell’attacco si sommano i modificatori installati dagli effetti, con attacco effettivo minimo zero.
+- Il bonus d'attacco di fazione è `+2` quando la fazione attaccante è avvantaggiata; al calcolo dell’attacco si sommano i modificatori installati e quelli condizionali. Il minimo finale è zero, oppure il maggiore dei minimi specificati dagli effetti attivi.
 - Ogni round ripristina i punti vita a 30. Il combattimento termina anche al raggiungimento del limite difensivo di 50 scambi.
 - `CardLoaderService` deserializza un mazzo JSON da una risorsa del classpath. Il flag `deterministic` disabilita il mescolamento.
 
 Questi comportamenti descrivono il codice attuale, non un contratto di gioco definitivo. Equipaggiamenti e creature espongono `effects`: ogni elemento contiene `effectId` numerico, `code` e `parameters`. `EffectEngine` usa un registro esplicito con `AttackBonusEffect`, `StartingDefenseModifierEffect` e `FirstExchangeAttackBonusEffect`. Gli effetti si attivano all'ingresso della creatura, prima quelli degli equipaggiamenti e poi quelli delle creature. Le classi gestiscono bersagli e durata; Breach Capacitor installa il bonus all'ingresso e lo rimuove dopo il primo scambio di ciascuna creatura. Stato e modificatori sono separati dallo snapshot. Il log include attivazioni e scadenze con prefisso `[EFFECT]`.
+
+Dal **2026-12-06** il registro include anche `AttackBonusAgainstFactionsEffect`, `AttackBonusWhenEnergyEqualEffect`, `AttackBonusWhenDefenseLowEffect` e `MinimumAttackEffect`. Le condizioni sono valutate sullo stato corrente prima di ogni scambio, senza accumulare modificatori persistenti; entrambi gli attacchi sono determinati prima dei danni. Lastlight Bracers usa la difesa residua e applica un bonus acquisito durante uno scambio dal successivo. Containment Shell assegna +3 difesa una sola volta per nuova creatura, -1 attacco e minimo finale 1. V8 è aggiornata direttamente, senza nuove migrazioni: non aggiorna un database che abbia già applicato una versione diversa di V8. Parametri, associazioni e compatibilità sono nel [contratto degli effetti](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti); esiti e limiti nel [report dell'attività](../../docs/report/2026-12-06-effetti-equipaggiamenti.md).
 
 Il payload interno con `atkBonus`, `defBonus` e `firstExchangeAtkBonus` è sostituito dall'array `effects`. Il backend deve inviare i dati degli effetti ordinati per `card_effects.execution_order`; il motore controlla codici e parametri supportati, senza confrontare ID o statistiche con pool locali. Parametri e ciclo di vita sono descritti nel [contratto interno](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 
@@ -41,10 +43,23 @@ Verifica del **2026-11-22**, copia di lavoro con base `d2e81e2`, JDK 21 e H2: `m
 
 | Percorso | Contenuto |
 | --- | --- |
-| `stages/` | Configurazioni di esempio per lo stage 1 e lo stage 3 |
-| `../mocks/mirror.json`, `../mocks/demo.json` | Mazzi condivisi tra CLI e stage; nessuna copia separata nella campagna |
+| `stages/` | Cinque configurazioni `CampaignStage`, da `stage_01` a `stage_05` |
+| `decks/` | Cinque snapshot `PlayerDeck` referenziati da `enemyDeckPath` |
+| `../mocks/mirror.json`, `../mocks/demo.json` | Fixture CR01 per lo sfidante CLI, lo scontro dimostrativo e i test |
 
-Lo stage 3 richiede l'evento `BLOOD_MOON`. L'applicazione usa H2 in memoria e crea lo schema JPA all'avvio; non è presente un seed per tale evento, quindi lo stage 3 non supera il controllo nella configurazione predefinita.
+Configurazione aggiornata il **2026-12-06**, su richiesta dell'utente: i due stage dimostrativi precedenti sono sostituiti dai cinque mazzi seguenti. Tutti usano `tutorialHints: []`, `requiredEventCode: null` e mescolamento ordinario (`deterministic: false`).
+
+| Stage | Mazzo | Potenza creature per round | Equipaggiamenti | Totale |
+| --- | --- | --- | --- | --- |
+| `stage_01` | Vance-Meridian Consortium | 5 / 5 / 7 / 8 / 9 | 6 | 40 |
+| `stage_02` | SENTINEL | 6 / 6 / 8 / 8 / 10 | 7 | 45 |
+| `stage_03` | Second Dawn | 7 / 7 / 8 / 9 / 11 | 8 | 50 |
+| `stage_04` | Atomic Eclipse | 8 / 8 / 9 / 10 / 12 | 8 | 55 |
+| `stage_05` | The Harvest | 9 / 9 / 10 / 10 / 13 | 9 | 60 |
+
+Ogni mazzo contiene 25 creature (cinque per round) e cinque equipaggiamenti, nell'ordine della composizione fornita. Statistiche, fazioni e costi derivano da V5; gli effetti degli equipaggiamenti riproducono V8 nell'ordine di esecuzione. Gli ID carta sono identificativi numerici locali coerenti con le fixture, non riferimenti garantiti a un database applicativo; le copie della stessa carta mantengono lo stesso ID. Il formato `Equipment` contiene solo `id`, `name` ed `effects`, quindi energia, potenza e rarità degli equipaggiamenti vengono verificati contro il catalogo senza aggiungere campi incompatibili. Il supporto agli eventi rimane nel codice, con fixture dedicata esclusivamente ai test.
+
+Verifica del **2026-12-06**, branch locale `campaing_decks`, JDK 21.0.11 e H2: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean test` supera **80 test JUnit**, senza fallimenti, errori o casi saltati. I cinque casi parametrizzati di `BattleControllerTest` eseguono ogni stage tramite `POST /api/battle/pve/{stageId}` con risposta `200`; restano coperti CLI, mescolamento e rifiuto degli eventi inattivi. Controllati anche i cinque file di produzione, i percorsi dei mazzi, statistiche ed effetti contro V5/V8, potenze per round e totali, rarità, copie e soglie energetiche. Backend applicativo, browser e distribuzione non verificati in questa attività.
 
 ## API interne PvE e PvP
 
@@ -69,7 +84,7 @@ Dalla directory `springboot_app/game_engine/`:
 
 All'avvio il `CommandLineRunner` presenta un menu:
 
-1. **Campagna** — avvia il primo stage tutorial (`stage_01_mirror.json`).
+1. **Campagna** — avvia Vance-Meridian Consortium (`stage_01_vance_meridian_consortium.json`).
 2. **Scontro online** — simula uno scontro usando i due mazzi dimostrativi JSON.
 
 Il menu è un flusso CLI dimostrativo, non un matchmaking online né un'interfaccia web. La scelta del giocatore determina quale flusso invocare; un input terminato prima della scelta produce un errore esplicito. Per disabilitare il prompt in un ambiente senza input interattivo, avviare con `--game-engine.cli.enabled=false`. I test verificano il caricamento del contesto, entrambe le scelte, l'input non valido e il caricamento e l'esecuzione degli stage.

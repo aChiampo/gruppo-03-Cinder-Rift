@@ -36,7 +36,7 @@ class GameModeRunnerTest {
         runner.run(reader("1"), output());
 
         verify(campaignService).executeStage(any(Player.class), org.mockito.ArgumentMatchers.eq(
-                "campaign/stages/stage_01_mirror.json"));
+                "campaign/stages/stage_01_vance_meridian_consortium.json"));
         verify(matchEngine, never()).runMatch(any(Player.class), any(Player.class));
     }
 

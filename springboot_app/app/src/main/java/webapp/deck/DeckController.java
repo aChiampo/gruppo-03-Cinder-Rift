@@ -13,6 +13,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -58,7 +59,7 @@ public class DeckController {
         List<DeckEntry> entries = request == null || request.entries() == null
                 ? List.of()
                 : request.entries().stream().map(DeckEntryRequest::toDeckEntry).toList();
-        DeckView created = decks.createDeck(user.id(), entries);
+        DeckView created = decks.createDeck(user.id(), entries, request == null ? null : request.name());
         return ResponseEntity.status(HttpStatus.CREATED).body(DeckDetailsResponse.from(created));
     }
 
@@ -80,7 +81,17 @@ public class DeckController {
             @Valid @RequestBody UpdateDeckRequest request) {
         List<DeckEntry> entries = request.entries().stream().map(DeckEntryRequest::toDeckEntry).toList();
         return DeckDetailsResponse.from(
-                decks.updateDeck(user.id(), deckId, entries, request.challengeable()));
+                decks.updateDeck(user.id(), deckId, entries, request.challengeable(), request.name()));
+    }
+
+    @PatchMapping("/decks/{deckId}")
+    @Operation(summary = "Rename an owned deck",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    public DeckDetailsResponse renameDeck(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserProfile user,
+            @PathVariable @Positive int deckId,
+            @Valid @RequestBody UpdateDeckNameRequest request) {
+        return DeckDetailsResponse.from(decks.updateDeckName(user.id(), deckId, request.name()));
     }
 
     @DeleteMapping("/decks/{deckId}")

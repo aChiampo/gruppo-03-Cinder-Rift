@@ -3,6 +3,7 @@ package webapp.user;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,6 +36,35 @@ class UserRepository {
                 .param("userId", userId)
                 .query(UserRepository::mapPublicProfile)
                 .optional();
+    }
+
+    List<UserSearchItem> searchUsers(int currentUserId, String nickname, int limit) {
+        String escapedPrefix = nickname.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return jdbc.sql("""
+                SELECT u.id, u.nickname, u.url_user_icon,
+                       CASE
+                           WHEN f.status IS NULL THEN 'none'
+                           WHEN f.status = 'accepted' THEN 'friends'
+                           WHEN f.requested_by = :currentUserId THEN 'outgoing_pending'
+                           ELSE 'incoming_pending'
+                       END AS relationship
+                FROM users u
+                LEFT JOIN friendships f
+                  ON f.user_a_id = LEAST(u.id, :currentUserId)
+                 AND f.user_b_id = GREATEST(u.id, :currentUserId)
+                WHERE NOT u.is_deleted
+                  AND u.id <> :currentUserId
+                  AND LOWER(u.nickname) LIKE LOWER(:escapedPrefix) || '%' ESCAPE '\\'
+                ORDER BY (LOWER(u.nickname) = LOWER(:rawQuery)) DESC, LOWER(u.nickname) ASC, u.id ASC
+                LIMIT :limit
+                """)
+                .param("currentUserId", currentUserId)
+                .param("escapedPrefix", escapedPrefix)
+                .param("rawQuery", nickname)
+                .param("limit", limit)
+                .query((row, rowNumber) -> new UserSearchItem(row.getInt("id"), row.getString("nickname"),
+                        row.getString("url_user_icon"), row.getString("relationship")))
+                .list();
     }
 
     Optional<UserProfile> lockActiveProfile(int userId) {

@@ -33,9 +33,21 @@ public class FriendshipController {
             @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
                     content = @Content(schema = @Schema(implementation = SendRequest.class)))
             @RequestBody JsonNode body) {
-        JsonNode recipient = field(body, "recipientId");
-        if (!recipient.isIntegralNumber() || !recipient.canConvertToInt()) throw invalid();
-        return ResponseEntity.status(201).body(friendships.send(user.id(), recipient.intValue()));
+        if (body == null || !body.isObject()) throw invalid();
+        JsonNode recipientId = body.get("recipientId");
+        JsonNode recipientNickname = body.get("recipientNickname");
+        boolean hasId = body.has("recipientId");
+        boolean hasNickname = body.has("recipientNickname");
+        if (hasId == hasNickname) throw invalid();
+        if (hasId) {
+            if (recipientId == null || recipientId.isNull()
+                    || !recipientId.isIntegralNumber() || !recipientId.canConvertToInt()) throw invalid();
+            return ResponseEntity.status(201).body(friendships.send(user.id(), recipientId.intValue()));
+        }
+        if (recipientNickname == null || !recipientNickname.isString()) throw invalid();
+        String nickname = recipientNickname.stringValue().trim();
+        if (nickname.isEmpty() || nickname.length() > 50) throw invalid();
+        return ResponseEntity.status(201).body(friendships.sendByNickname(user.id(), nickname));
     }
 
     @PatchMapping("/friend-requests/{otherUserId}")
@@ -115,6 +127,8 @@ public class FriendshipController {
     public record RelationshipList(List<FriendshipView> items) { }
 
     /** Documentation models; tree parsing deliberately avoids permissive scalar coercion. */
-    public record SendRequest(@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1") Integer recipientId) { }
+    public record SendRequest(
+            @Schema(minimum = "1") Integer recipientId,
+            @Schema(maxLength = 50) String recipientNickname) { }
     public record AcceptRequest(@Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = "accepted") String status) { }
 }
