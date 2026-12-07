@@ -218,7 +218,7 @@ export default function CollectionScreen({ go, catalog = false }) {
         </label>
         <div className="panel detail-panel">
           {selected ? (
-            <CardDetail card={selected} />
+            <CardDetail card={selected} onUpdateTradability={c.updateTradableCopies} />
           ) : (
             <p className="detail-empty">
               Seleziona una carta per vederne i dettagli.

@@ -1,15 +1,15 @@
 # Negozio delle offerte di pacchetti
 
-Aggiornamento seed del **2026-12-02**: i prodotti del negozio e i limiti di disponibilità sono descritti nel [contratto F03](../BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02). Usare `is_acquirable` e le probabilità restituite dal server; tutti i nove prodotti sono acquistabili dal 2026-12-02; le probabilità pity sono incluse nel catalogo come spiegato nel contratto. Nessuna interfaccia React implementata in questa modifica.
+Aggiornamento interfaccia del **2026-12-07**: il Negozio React usa le API F03 per pacchetti, inventario, acquisto e apertura. Le carte estratte restano nascoste dietro il simbolo Cinder-Rift finché non vengono rivelate; il fronte mostra immagine, nome e rarità restituiti dall’API. Il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) resta l’autorità per contenuti e risultati.
 
 Aggiornamento acquisto del **2026-11-27**: backend disponibile secondo il [contratto canonico di acquisto](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http). Dopo successo usare possesso e saldi restituiti; distinguere saldo totale, prenotato e disponibile. Non applicare il limite di dieci dell’apertura alla quantità acquistata. Disabilitare invii durante la richiesta; dopo timeout non reinviare automaticamente, poiché non esistono deduplicazione, cronologia o recupero della singola richiesta. Il server applica il prezzo corrente sotto lock. Nessun componente React modificato; le note sotto descrivono lo stato precedente del backend.
 
 Aggiornamento del **2026-11-26**: seguire il [contratto F03 aggiornato](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Il catalogo restituisce un array completo senza paginazione; USER vede solo pacchetti acquisibili e ADMIN tutti. Disabilitare l’acquisizione conserva il possesso. Dopo PUT amministrativo rileggere i dati del pacchetto; dopo DELETE riallineare inventario e saldo, secondo il rimborso e la pulizia mercy definiti dal backend. Slot e probabilità restano dati autorevoli; le probabilità non vanno stimate dalle anteprime. Interfaccia e flusso di acquisto frontend non implementati in questa attività.
 
 ID: F03 · Perimetro: confermato; specifica sintetica.
-Implementazione: non iniziata. Responsabile: DA DEFINIRE (Web Developer).
+Implementazione: negozio, acquisto, pacchetti posseduti e apertura integrati in React.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-27**, acquisto backend disponibile con Scaglie prenotate distinte dal saldo disponibile e nessun retry automatico dopo esito incerto. Inventario, catalogo e apertura backend disponibili; componenti React e verifiche frontend esclusi. Il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) definisce i payload e i vincoli server.
+Ultimo aggiornamento significativo: **2026-12-07**, fronte e retro delle carte ottenute aggiornati; test API/browser non eseguiti. Il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) definisce i payload e i vincoli server.
 
 Stato backend del **2026-11-27**: disponibili [catalogo e CRUD amministrativo F03](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api), inventario, apertura e [acquisto atomico](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http), senza seed dei pacchetti. Il client deve seguire il contratto canonico; negozio, acquisto e apertura React restano da realizzare.
 
@@ -27,39 +27,36 @@ Stato backend del **2026-11-27**: disponibili [catalogo e CRUD amministrativo F0
 - La descrizione è un oggetto: leggere il testo da `pack_description.pack_description` e presentare quantità e rarità secondo il [contratto dati F03](../BackEnd/acquisto-pacchetti.md#descrizione-strutturata-e-prezzo-del-pacchetto). Un client che si aspetti una stringa deve essere aggiornato.
 - `example_pull` è una mappa di carte dimostrative. Iterare i valori, ad esempio con `Object.values(pack.pack_description.example_pull)`, e passarli al componente carta esistente. Ogni valore rispetta lo [schema JSON completo della carta](../BackEnd/acquisto-pacchetti.md#schema-json-completo-di-una-carta), che definisce tutti i campi, i riferimenti annidati, le varianti grafiche, le proprietà obbligatorie e i valori nullable. Il contratto completo e l’esempio sono mantenuti soltanto nella pagina BackEnd.
 - Mostrare l’anteprima come esempio del contenuto, distinta dalle carte effettivamente ottenute. La consultazione non modifica possesso o collezione; le cinque carte dell’esempio non fissano la quantità di tutti i prodotti.
-- Questa sezione descrive l’integrazione da realizzare: API backend F03 disponibili; negozio e integrazione frontend non implementati.
+- Il Negozio usa la descrizione e le anteprime restituite dal catalogo; le carte ottenute all’apertura provengono invece dalla risposta diretta dell’API e non dall’anteprima.
 
 ## Presentazione degli artwork
 
 Il client segue i [quattro tipi e la configurazione restituita da F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork), senza stimare probabilità dagli esempi. Le varianti usano immagini e layout; non progettare né introdurre livelli di effetti speciali, foil o olografici. Showcase è escluso. `test-connessione` resta il riferimento per la futura integrazione frontend; questa modifica backend non importa né modifica quel branch.
 
-## Inventario e apertura differita: backend disponibile
+## Inventario e apertura
 
-Percorsi, payload, ruoli, limite e codici sono nel [contratto HTTP canonico](../BackEnd/acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP), implementato nel backend il 2026-11-27. Il client resta da realizzare:
+Percorsi, payload, ruoli, limite e codici sono nel [contratto HTTP canonico](../BackEnd/acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP). L’integrazione React apre i pacchetti posseduti e presenta le carte ricevute direttamente dalla risposta:
 
-- Carica saldi e pacchetti posseduti dalle letture dedicate, distinguendo inventario vuoto, caricamento ed errore. Visualizza anche il possesso non più acquisibile senza dipendere dalla visibilità nel negozio.
-- Permette di scegliere un solo tipo e una quantità entro possesso e limite definiti dal contratto; la validazione del server resta autorevole.
-- Disabilita invii accidentali durante la richiesta e mostra il conflitto previsto dal contratto quando la riga è già occupata; non accoda automaticamente un nuovo tentativo.
-- Distingue il conflitto sul possesso dalla modifica amministrativa della definizione, secondo i codici del contratto. Dopo una modifica amministrativa completata rilegge inventario e configurazione; i pacchetti consumati non sono rimborsati dal successivo DELETE.
-- Mostra le carte restituite direttamente dopo il commit, con rivelazione per pacchetto e slot e duplicati distinti. Non presume successi parziali del lotto.
-- Riallinea inventario e collezione usando le rispettive letture. Non genera chiavi di richiesta e non usa identificativi storici o API di recupero delle pescate: questi flussi sono esclusi su richiesta esplicita di Chiampo.
+- Il retro mostra il simbolo Cinder-Rift incluso in `public/img/cinder-rift-symbol.png`; ogni carta è rivelabile individualmente o con il comando “Rivela tutte”.
+- Il fronte mostra l’immagine (`imageUrl`), il nome e la rarità (`rarity`) restituiti per quella carta dall’API. Le carte senza URL mantengono nome e rarità con un riquadro di fallback.
+- Dopo l’apertura l’inventario viene riletto; il risultato visivo usa le carte estratte dalla risposta, senza derivarle da `example_pull`.
+- Il progresso mercy, quando presente, è mostrato dal risultato restituito dal server. Nessun retry automatico, ID storici o API di recupero delle pescate.
 
 Integrazione frontend dell’acquisto, disegno delle schermate e animazioni restano da realizzare; questa pianificazione non modifica componenti React.
 
 ## Progresso mercy per pacchetto
 
-Comportamento previsto per la futura integrazione: apertura e progresso sono disponibili tramite API backend dal 2026-11-27. Soglia e rarità sono configurazione nullable del pacchetto; `user_mercy` conserva solo il contatore. Nessuna implementazione frontend in questa attività.
+Il backend restituisce il progresso mercy insieme al risultato dell’apertura. Soglia e rarità sono configurazione nullable del pacchetto; `user_mercy` conserva solo il contatore.
 
-- Per i pacchetti abilitati, mostrare soglia, aperture residue e rarità minima usando lo stato autorevole restituito dal backend per l'utente e quel pacchetto, secondo [F03](../BackEnd/acquisto-pacchetti.md#mercy-sulle-aperture).
-- Il progresso viene aggiornato dopo un'apertura riuscita. Un esito della rarità richiesta o superiore ripristina la soglia; il backend applica la garanzia quando il conto raggiunge zero e restituisce il nuovo stato dopo il commit.
+- Per i pacchetti abilitati, l’interfaccia mostra soglia, aperture residue e rarità minima usando lo stato autorevole restituito dal backend per l'utente e quel pacchetto, secondo [F03](../BackEnd/acquisto-pacchetti.md#mercy-sulle-aperture).
+- Dopo un'apertura riuscita viene mostrato il progresso finale restituito direttamente dal server. Un esito della rarità richiesta o superiore ripristina la soglia; il backend applica la garanzia quando il conto raggiunge zero e restituisce il nuovo stato dopo il commit.
 - Quando mercy è disabilitato, il contatore non è attivo. L'interfaccia non ricava il progresso dal saldo o dalla quantità totale di pacchetti posseduti e non decide localmente la rarità estratta.
-- Dopo un’apertura riuscita mostrare il progresso finale restituito direttamente dal server. La garanzia approvata sostituisce l’ultimo slot quando necessario; la rarità proviene da `packs.mercy_rarity`.
 
 ## Da definire
 
-- Schermate, conferma dell’acquisto, animazioni di apertura e presentazione degli stati; l’apertura differita e i suoi vincoli seguono il contratto canonico implementato.
+- Eventuali animazioni aggiuntive; il flusso attuale rivela le carte tramite selezione e comando “Rivela tutte”.
 - Contenuti effettivi dei prodotti; nessun prezzo o nome commerciale è fissato dagli esempi.
-- Stati UI e riallineamento del saldo e della collezione dopo successo, errore o retry, in coerenza con il contratto F03.
+- Verifica browser e integrazione contro un backend reale non eseguite.
 
 ## Collegamenti
 

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { defaultFilters } from "../models/cards.js";
 import { fromApiCard, toApiFilters, SORT_PARAM, defaultDirection } from "../models/cardApi.js";
-import { buildCollectionParams, getCollection, getCatalog } from "../services/cardService.js";
+import {
+  buildCollectionParams, getCollection, getCatalog, updateCollectionTradability,
+} from "../services/cardService.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useDebouncedValue } from "./useDebouncedValue.js";
 
@@ -40,6 +42,21 @@ export function useCardCollection({ catalog = false } = {}) {
     setPage(1);
   };
   const retry = () => setReload((n) => n + 1);
+  const updateTradableCopies = async (card, tradableReplica) => {
+    const raw = await updateCollectionTradability(card.cardId, card.cardArtId, tradableReplica, { token });
+    const updated = fromApiCard(raw);
+    setResult((current) => {
+      if (!current.data) return current;
+      return {
+        ...current,
+        data: {
+          ...current.data,
+          items: current.data.items.map((item) => item.id === updated.id ? updated : item),
+        },
+      };
+    });
+    return updated;
+  };
 
   // Parametri della richiesta, ritardati un attimo: slider e ricerca non devono fare una chiamata a ogni movimento.
   const params = useMemo(
@@ -84,6 +101,7 @@ export function useCardCollection({ catalog = false } = {}) {
     filters, patch, toggle, reset, isFiltered,
     sort, changeSort, direction, changeDirection,
     status, error, retry,
+    updateTradableCopies: catalog ? undefined : updateTradableCopies,
     loaded: data !== null,
     visible: data?.items ?? [],
     total: data?.total ?? 0,

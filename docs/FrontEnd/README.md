@@ -1,6 +1,6 @@
 # Area FrontEnd
 
-Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Allineamento ai sorgenti: **2026-11-27**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. Il visualizzatore PvE resta in memoria. Il backend dispone ora di API PvP e storico, ma client e schermate React non sono integrati; negozio e F06 restano indisponibili. Non esiste una modalità mock.
+Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Aggiornamento sorgenti: **2026-12-07**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. F03 integra negozio, acquisto, pacchetti posseduti e apertura con rivelazione delle carte; F06 integra marketplace pubblico, pubblicazione, avvio e dettaglio delle trattative attive, con azioni di consenso, rifiuto e controproposta basate sulle API esistenti. Trattative private e storico completo F06 restano da integrare. Il visualizzatore PvE resta in memoria. Non esiste una modalità mock.
 
 Quando saranno disponibili le decisioni, approfondire flussi e stati UI, errori,
 accessibilità e verifiche secondo il [modello](../modello-funzionalita.md).
@@ -11,7 +11,7 @@ ID funzionalità e contratto. Stato corrente nell'[indice generale](../README.md
 ## Funzionalità
 
 - [F01 — Registrazione, accesso e recupero password](accesso-utenti.md) — accesso, registrazione, sessione e profilo integrati; cancellazione account e recupero password UI da realizzare, invio email rinviato.
-- [F03 — Negozio delle offerte di pacchetti](acquisto-pacchetti.md) — API backend di catalogo, inventario e apertura disponibili; client F03 e acquisto non implementati.
+- [F03 — Negozio delle offerte di pacchetti](acquisto-pacchetti.md) — negozio, acquisto, inventario, apertura e rivelazione delle carte collegati alle API F03.
 - [F04 — Consultazione della collezione](collezione-carte.md)
 - [F05 — Composizione dei mazzi](gestione-mazzi.md)
 - [F06 — Scambi privati e marketplace](scambi-mercato.md)

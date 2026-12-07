@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ShoppingBag, Package, Coins, ArrowRight, X, PackageOpen, Eye, RefreshCw } from 'lucide-react'
+import { ShoppingBag, Package, Coins, ArrowRight, X, PackageOpen, Eye, RefreshCw, Repeat2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getShopData, purchasePack, openPacks } from '../services/shopService.js'
 import RequestState from '../components/ui/RequestState.jsx'
+import TradeMarket from '../components/shop/TradeMarket.jsx'
 
 const rarityColor = (rarity) => ({
   COMMON: '#b6c2d0',
@@ -36,7 +37,7 @@ function PreviewCard({ card }) {
 }
 
 export default function ShopScreen({ onBalance }) {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const [packs, setPacks] = useState([])
   const [owned, setOwned] = useState([])
   const [inventory, setInventory] = useState(null)
@@ -124,6 +125,7 @@ export default function ShopScreen({ onBalance }) {
         <nav>
           <button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}><ShoppingBag size={20} /> NEGOZIO</button>
           <button className={view === 'packs' ? 'active' : ''} onClick={() => setView('packs')}><Package size={20} /> I MIEI PACCHETTI {owned.length > 0 && <em>{owned.reduce((sum, item) => sum + item.quantity, 0)}</em>}</button>
+          <button className={`shop-trades-link ${view === 'trades' ? 'active' : ''}`} onClick={() => setView('trades')}><Repeat2 size={20} /> SCAMBI</button>
         </nav>
         <div className="shop-balances">
           <span><Coins size={18} /> SCAGLIE</span><b>{inventory?.cobaltShards?.toLocaleString('it-IT') ?? 0}</b>
@@ -134,7 +136,7 @@ export default function ShopScreen({ onBalance }) {
 
       <section className="shop-main">
         {error && <div className="shop-inline-error">{error.message}</div>}
-        {view === 'store' ? (
+        {view === 'trades' ? <TradeMarket token={token} user={user} /> : view === 'store' ? (
           <>
             <header className="shop-head"><h1>NEGOZIO</h1><p>Pacchetti ufficiali collegati al catalogo e all’inventario di Cinder-Rift.</p></header>
             {packs.length === 0
@@ -204,10 +206,28 @@ export default function ShopScreen({ onBalance }) {
             <h2>CARTE OTTENUTE</h2>
             <p>Risultato diretto dell’apertura appena completata.</p>
             <div className="reveal-row">{opening.packs.flatMap((pack) => pack.cards).map((card, index) => (
-              <button key={`${card.cardId}-${card.cardArtId}-${index}`} className={`reveal-card ${shown.includes(index) ? 'shown' : ''}`} onClick={() => setShown((items) => items.includes(index) ? items : [...items, index])}>
+              <button
+                key={`${card.cardId}-${card.cardArtId}-${index}`}
+                className={`reveal-card ${shown.includes(index) ? 'shown' : ''}`}
+                aria-label={shown.includes(index)
+                  ? `${card.name}, ${card.rarity?.name || card.rarity?.code || 'Rarità non indicata'}`
+                  : 'Scopri carta'}
+                aria-pressed={shown.includes(index)}
+                onClick={() => setShown((items) => items.includes(index) ? items : [...items, index])}
+              >
                 {shown.includes(index)
-                  ? <div style={{ '--rarity': rarityColor(card.rarity) }}><strong>{card.name}</strong><small>{card.rarity?.name || card.rarity?.code}</small></div>
-                  : <PackageOpen size={34} />}
+                  ? (
+                    <div className="reveal-card-face" style={{ '--rarity': rarityColor(card.rarity) }}>
+                      {card.imageUrl
+                        ? <img className="reveal-card-image" src={card.imageUrl} alt={card.name} onError={(event) => { event.currentTarget.hidden = true }} />
+                        : <span className="reveal-card-image-fallback">{card.name}</span>}
+                      <span className="reveal-card-details">
+                        <strong>{card.name}</strong>
+                        <small>{card.rarity?.name || card.rarity?.code || 'Rarità non indicata'}</small>
+                      </span>
+                    </div>
+                  )
+                  : <img className="reveal-card-back" src="/img/cinder-rift-symbol.png" alt="Simbolo Cinder-Rift" />}
               </button>
             ))}</div>
             <div className="opening-actions">
