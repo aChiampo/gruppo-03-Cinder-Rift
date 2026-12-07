@@ -463,7 +463,8 @@ class AccountDeletionDatabaseTests {
         AuthenticationService authentication(AccountRepository accounts, PasswordEncoder passwords,
                 JwtEncoder jwtEncoder, Clock clock) {
             return new AuthenticationService(accounts, passwords, jwtEncoder, clock,
-                    Duration.ofMinutes(15), Duration.ofDays(14));
+                    Duration.ofMinutes(15), Duration.ofDays(14),
+                    org.mockito.Mockito.mock(webapp.mail.MailDispatcher.class));
         }
     }
 }

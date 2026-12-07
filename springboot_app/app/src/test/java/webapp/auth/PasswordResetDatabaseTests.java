@@ -121,7 +121,8 @@ class PasswordResetDatabaseTests {
         transactions.registerBean("transactionManager", DataSourceTransactionManager.class,
                 () -> new DataSourceTransactionManager(isolated));
         transactions.registerBean(AuthenticationService.class, () -> new AuthenticationService(
-                accounts, passwords, jwtEncoder, clock, Duration.ofMinutes(15), Duration.ofDays(14)));
+                accounts, passwords, jwtEncoder, clock, Duration.ofMinutes(15), Duration.ofDays(14),
+                org.mockito.Mockito.mock(webapp.mail.MailDispatcher.class)));
         transactions.refresh();
         authentication = transactions.getBean(AuthenticationService.class);
     }

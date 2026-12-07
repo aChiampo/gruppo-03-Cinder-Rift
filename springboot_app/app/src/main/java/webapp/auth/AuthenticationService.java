@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
+import webapp.mail.MailDispatcher;
 
 /** Owns account creation and deletion, password recovery, and browser session transactions. */
 @Service
@@ -44,10 +45,11 @@ class AuthenticationService {
     private final Duration refreshLifetime;
     private final SecureRandom random = new SecureRandom();
     private final String dummyPasswordHash;
+    private final MailDispatcher mail;
 
     AuthenticationService(AccountRepository accounts, PasswordEncoder passwords, JwtEncoder jwtEncoder,
             Clock clock, @Value("${app.security.access-token-lifetime:15m}") Duration accessLifetime,
-            @Value("${app.security.refresh-token-lifetime:14d}") Duration refreshLifetime) {
+            @Value("${app.security.refresh-token-lifetime:14d}") Duration refreshLifetime, MailDispatcher mail) {
         if (accessLifetime.toSeconds() < 1 || refreshLifetime.compareTo(accessLifetime) < 0) {
             throw new IllegalArgumentException("Token lifetimes must be positive and refresh must last at least as long as access");
         }
@@ -57,6 +59,7 @@ class AuthenticationService {
         this.clock = clock;
         this.accessLifetime = accessLifetime;
         this.refreshLifetime = refreshLifetime;
+        this.mail = mail;
         this.dummyPasswordHash = passwords.encode(UUID.randomUUID().toString());
     }
 
@@ -75,7 +78,9 @@ class AuthenticationService {
         UserProfile user = accounts.insertPlayer(nickname.strip(), canonicalEmail(email), passwords.encode(password))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Email or nickname is already in use"));
         accounts.createInventory(user.id());
-        return issueSession(user, clock.instant());
+        IssuedSession session = issueSession(user, clock.instant());
+        mail.welcome(user.email(), user.nickname());
+        return session;
     }
 
     /**
@@ -181,10 +186,10 @@ class AuthenticationService {
         random.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         Instant now = clock.instant();
-        accounts.insertPasswordResetToken(account.orElseThrow().profile().id(), hashToken(token),
-                now, now.plus(PASSWORD_RESET_LIFETIME));
-        // TODO [issue-pending]: after commit, render the recovery email with Thymeleaf and deliver token.
-        // Delivery, reset-link construction and retries are deferred to docs/BackEnd/invio-mail.md.
+        UserProfile user = account.orElseThrow().profile();
+        Instant expiresAt = now.plus(PASSWORD_RESET_LIFETIME);
+        accounts.insertPasswordResetToken(user.id(), hashToken(token), now, expiresAt);
+        mail.passwordReset(user.email(), user.nickname(), token, expiresAt);
     }
 
     /** Changes the password, consumes recovery links and revokes sessions in one database transaction. */
@@ -205,7 +210,7 @@ class AuthenticationService {
         accounts.updatePassword(user.id(), passwords.encode(newPassword));
         accounts.deleteOtherPasswordResetTokens(user.id(), hash);
         accounts.revokeAllRefreshTokens(user.id(), now);
-        // TODO [issue-pending]: after commit, render and send a password-change notification with Thymeleaf.
+        mail.passwordChanged(user.email(), user.nickname());
         // No session is issued here; the caller can sign in using the regular password-login endpoint.
     }
 

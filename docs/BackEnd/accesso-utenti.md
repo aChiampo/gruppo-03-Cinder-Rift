@@ -1,5 +1,9 @@
 # Accesso utenti
 
+## Perimetro email F01 — 2026-12-06
+
+Decisioni dell’utente del **2026-12-06**: un solo messaggio di conferma registrazione e benvenuto, link di recupero password e notifica del cambio password. La registrazione **non richiede verifica dell’indirizzo email** e il benvenuto non introduce attivazione o limitazioni di accesso. Il [contratto email](invio-mail.md) definisce l’invio SMTP da Gmail personale con App password in locale e in distribuzione, messaggi italiani HTML con alternativa testuale, un solo tentativo asincrono in memoria dopo commit, nessun retry e nessun log persistente del servizio email. Il riferimento Java fornito dall’utente guida la struttura, senza importare le funzionalità dell’altro progetto. URL di recupero configurabile, configurazione `MAIL_*` e decisioni ancora aperte sono mantenuti nel contratto email; nessuna implementazione frontend è inclusa. La successiva richiesta esplicita dell’utente del 2026-12-06 ha autorizzato l’implementazione backend: `webapp.mail`, i sei template e i tre punti di integrazione sono presenti su `feature/mail-service`. Le regole di token e recupero sotto restano invariate. La risposta HTTP segue il commit senza attendere l’email e conserva il normale esito di successo anche in caso di fallimento del lavoro email. Configurazione mail mancante o non valida: applicazione avviabile e invio interessato saltato. Testi, presentazione e sei template sono approvati dall’utente il 2026-12-06. Stato delle verifiche e limiti operativi nel contratto email; prova Gmail e interfaccia di recupero restano da completare.
+
 ## Dotazione iniziale F01/F04/D03 — 2026-12-02
 
 Su richiesta e chiarimento dell'utente, la registrazione ordinaria assegna **500 `cobalt_shards`**, una copia di ciascuno dei **cinque equipaggiamenti CR01** e **15 creature COMMON distinte con `energy_cost = 1`**. La selezione delle creature è casuale e senza ripetizioni, tra tutte le espansioni, incluse quelle non attive. Sono ammesse solo carte e riferimenti non eliminati, con artwork `STANDARD`. Le copie iniziali hanno `tradable_replica = 0`, come gli accrediti da apertura pacchetti; `rift_cores` e `scraps` restano a zero.
@@ -12,7 +16,7 @@ Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione accoun
 
 ID: F01 · Perimetro backend confermato per registrazione, accesso, profilo, rinnovo, uscita, cancellazione account e base del recupero password.
 Implementazione: backend disponibile nel branch `feature/f01-accesso-utenti`; integrazione FrontEnd da avviare. Responsabile: DA DEFINIRE.
-Ultimo aggiornamento significativo: **2026-11-30**, implementato il confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti e rollback senza retry se l’insieme cambia. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 e del ledger premi F07/F08 è integrato dal 2026-11-30. Contratto di autenticazione, recupero password e pulizie token invariati; invio email e interfaccia rinviati.
+Ultimo aggiornamento significativo: **2026-12-06**, implementazione del servizio email e allineamento al perimetro descritto sopra. Il precedente aggiornamento del **2026-11-30** ha implementato il confine atomico F01/F13/F06 con scoperta/lock/rilettura dei partecipanti e rollback senza retry se l’insieme cambia. Il **2026-11-22**, cleanup amicizie F13 nella transazione F01 su richiesta dell’utente. Il cleanup degli scambi F06 e del ledger premi F07/F08 è integrato dal 2026-11-30. Contratto HTTP, regole dei token e pulizie invariati; servizio email implementato, interfaccia di recupero rinviata.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#sistema-di-autenticazione-e-autorizzazione).
 
 ## Riepilogo API
@@ -60,7 +64,7 @@ Gli endpoint di `AuthController` usano `/api/auth`; `UserController` espone inve
 | `GET /api/auth/user/me` | `Authorization: Bearer <accessToken>` | Assente | `200` con il profilo. |
 | `POST /api/auth/session-renewals` | Cookie di rinnovo, cookie CSRF e header `X-XSRF-TOKEN` | Assente | `200` con una nuova risposta di sessione e il cookie di rinnovo sostitutivo. |
 | `POST /api/auth/logout` | Cookie CSRF e header `X-XSRF-TOKEN`. Cookie di rinnovo, se presente. | Assente | `204` con scadenza immediata del cookie di rinnovo. Ripetere la richiesta produce lo stesso esito. |
-| `POST /api/auth/password-reset-requests` | Cookie CSRF e header `X-XSRF-TOKEN`; nessun JWT richiesto | `email` | `202` con `message` generico; nessun token o cookie di rinnovo. Invio email non implementato. |
+| `POST /api/auth/password-reset-requests` | Cookie CSRF e header `X-XSRF-TOKEN`; nessun JWT richiesto | `email` | `202` con `message` generico; nessun token o cookie di rinnovo. Invio email asincrono dopo commit, se configurato. |
 | `POST /api/auth/password-resets` | Cookie CSRF e header `X-XSRF-TOKEN`; nessun JWT richiesto | `token`, `newPassword` | `204`, senza credenziali o cookie di rinnovo. |
 | `DELETE /api/auth/users/{userId}` | Bearer JWT, cookie CSRF e header `X-XSRF-TOKEN` | Assente | `204`; scade il cookie refresh solo per cancellazione propria. [Permessi e transazione](#cancellazione-account). |
 
@@ -146,7 +150,7 @@ Richiede CSRF, non JWT. Body:
 }
 ```
 
-Il messaggio è uguale per account idonei e non idonei; il token dura 10 minuti, ma invio email e consegna del token non sono implementati.
+Il messaggio è uguale per account idonei e non idonei; il token dura 10 minuti ed è consegnato tramite il servizio email asincrono dopo commit, se configurato; il `202` non garantisce la consegna.
 
 #### `POST /api/auth/password-resets`
 
@@ -380,7 +384,7 @@ I cookie `__Host-cinder-csrf` e `__Host-cinder-refresh` usano `Secure`, `HttpOnl
 
 ## Recupero password: base backend
 
-Decisioni confermate dall’utente il **2026-11-12**. Gli endpoint sono implementati; l’invio email ha soltanto commenti `TODO [issue-pending]` nel servizio e l’interfaccia React non è inclusa nell’attività. Il recupero non è ancora utilizzabile dall’utente finale: il segreto generato non viene consegnato né restituito dall’API e non esiste una rotta di debug per leggerlo.
+Decisioni confermate dall’utente il **2026-11-12**. Gli endpoint sono implementati; dal 2026-12-06 il servizio email consegna il link dopo commit se configurato. L’interfaccia React non è inclusa: il recupero completo resta subordinato alla pagina frontend. Il token non viene restituito dall’API e non esiste una rotta di debug per leggerlo.
 
 ### Richiesta e contratto
 
@@ -408,7 +412,7 @@ Il servizio usa `@Transactional` e SQL JDBC: PostgreSQL esegue un’unica transa
 2. Acquisisce il cutoff UTC dopo l’eventuale attesa del lock; consuma il token con un aggiornamento condizionale che richiede proprietario coerente, `used_at IS NULL` e `expires_at > cutoff`. All’uguaglianza il token è scaduto.
 3. Aggiorna l’hash BCrypt della password e mantiene `used_at` sul token consumato.
 4. Elimina gli altri token di recupero non usati dello stesso utente e revoca tutte le sue righe `REFRESH_TOKENS` ancora non revocate. Gli altri utenti non sono coinvolti.
-5. Esegue il commit; un errore precedente annulla consumo, password, cancellazioni e revoche. L’email di notifica futura è soltanto un commento segnaposto e dovrà essere inviata dopo il commit.
+5. Esegue il commit; un errore precedente annulla consumo, password, cancellazioni e revoche. Dopo il commit il dispatcher accoda la conferma del cambio password; un errore email non modifica il successo HTTP.
 
 Una sola conferma concorrente può riuscire, anche usando link diversi dello stesso account. La conservazione dei token precedenti vale alla **richiesta**, mentre un **reset riuscito** rende inutilizzabili gli altri link. Richiesta di recupero, accesso con password e rinnovo acquisiscono lo stesso lock utente: l’accesso controlla l’hash dopo il lock, evitando emissioni con la vecchia password dopo il reset. I JWT delle sessioni revocate falliscono alla successiva autenticazione perché il controllo Bearer consulta il database. Le richieste già autenticate prima del commit non vengono interrotte retroattivamente.
 
@@ -427,9 +431,11 @@ Il cron `-` disabilita solo questa pulizia. Valgono gli stessi limiti operativi 
 
 Il **2026-11-12** l’utente ha chiesto esplicitamente di omettere i controlli proposti nell’annotazione alla risposta precedente. Questa base **non implementa limiti di richieste per IP/account, equalizzazione dei tempi delle risposte o protezioni dedicate contro la diffusione dei link di recupero tramite log, analytics e referrer**. Si tratta di esclusioni richieste, non di controlli completati o verificati. Non vengono aggiunti componenti per questi scopi; la regola generale del progetto di non inserire segreti nei log resta applicabile.
 
-Costruzione e validazione dell’URL HTTPS di recupero sono rinviate insieme all’intero invio email in [Invio mail](invio-mail.md), senza attribuire loro un’implementazione corrente. Restano le regole richieste nei punti 1, 2 e 4: risposta generica, token casuali memorizzati come hash, scadenza di 10 minuti, uso singolo, transazione atomica, revoca delle sessioni e nessuna emissione automatica di una nuova sessione. L’attività non implementa il frontend.
+Costruzione e validazione dell’URL di recupero sono implementate nel servizio [Invio mail](invio-mail.md): base HTTP/HTTPS configurata, senza credenziali, frammento o parametro `token`, seguita da `#token=...`. Il solo URL invalido disabilita il messaggio di recupero senza impedire l’avvio. Restano le regole richieste nei punti 1, 2 e 4: risposta generica, token casuali memorizzati come hash, scadenza di 10 minuti, uso singolo, transazione atomica, revoca delle sessioni e nessuna emissione automatica di una nuova sessione. L’attività non implementa il frontend.
 
 ## Verifiche ed evidenze
+
+Verifica email del **2026-12-06**: selezione finale di **194 test superata** con PostgreSQL 18.6 isolato, inclusi 50 casi mail, rendering, MIME, transazioni F01, risposta HTTP indipendente dal trasporto e 72 casi trade. JAR prodotto; suite completa con un fallimento di seed preesistente e 72 errori di connessione poi risolti nella selezione finale; [report e limiti](../report/2026-12-06-implementazione-invio-mail.md). Nessun invio reale Gmail o frontend verificato.
 
 ### Verifica corrente del 2026-11-13
 
@@ -469,7 +475,7 @@ Nella verifica del perimetro dei ruoli del **2026-11-11**, `mvnw.cmd verify` ha 
 
 ## Da definire
 
-- Invio delle email di recupero e notifica con template Thymeleaf: [dipendenza rinviata](invio-mail.md). Interfaccia e verifica integrata del recupero restano fuori dall’attività corrente.
+- Invio delle tre email con template Thymeleaf: [implementazione e verifiche](invio-mail.md). Interfaccia e verifica integrata del recupero restano fuori dall’attività corrente.
 - Cleanup scambi F06 integrato e verificato nella transazione F01/F13 il 2026-11-30; estendere separatamente la copertura completa delle mutazioni F06 e coordinare le migrazioni dei colleghi. Nessun retry o recovery aggiunto.
 - Matrice dei permessi per le funzionalità ancora aperte; F13 conferma permessi identici di `USER` e `ADMIN` sulle sole proprie relazioni.
 

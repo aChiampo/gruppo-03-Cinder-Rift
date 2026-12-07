@@ -39,7 +39,7 @@ Aggiornamento del **2026-11-30**: V3 contiene lo schema completo delle carte e V
 
 - [Riepilogo degli endpoint](GUIDA-API-FRONTEND.md) — elenco di autenticazione, profili, mazzi, PvE/PvP, storico, scambi F06 e amicizie F13, con percorso e metodo HTTP, funzione, stato (`Planned`, `BE Implemented`, `FE Implemented`), autenticazione, codici HTTP, ruoli e riferimenti canonici. Le quindici voci F06 sono `BE Implemented`; verifiche e limiti nel [report cleanup](../report/2026-11-30-cleanup-account-scambi.md).
 - [F01 — Accesso utenti](accesso-utenti.md)
-- [F01 — Invio mail con template Thymeleaf](invio-mail.md) — dipendenza documentata; implementazione rinviata.
+- [F01 — Invio mail con template Thymeleaf](invio-mail.md) — tre messaggi HTML/TEXT, configurazione e integrazione asincrona dopo commit implementate il 2026-12-06; 194 test mirati superati e JAR prodotto; prova Gmail e frontend esclusi, dettagli e limiti nel contratto.
 - [F03 — Offerte e acquisto di pacchetti](acquisto-pacchetti.md) — catalogo, CRUD, [inventario e apertura differita](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) implementati: massimo dieci, lock non attendente, lotto atomico, validazione condivisa, estrazione e risposta diretta dopo commit. Acquisto atomico disponibile con servizi condivisi; V16 inizializza nove prodotti acquistabili, inclusi Archivio Stagionale CR03 e Frattura Instabile con mercy pesato, e quattro profili di probabilità.
 - [F04 — Catalogo e collezione delle carte](collezione-carte.md) — letture separate nei package `card` e `collection`.
 - [F05 — Gestione e validazione dei mazzi](gestione-mazzi.md)
