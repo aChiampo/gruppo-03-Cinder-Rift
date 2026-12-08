@@ -2,6 +2,8 @@
 
 Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Aggiornamento sorgenti: **2026-12-07**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. F03 integra negozio, acquisto, pacchetti posseduti e apertura con rivelazione delle carte; F06 integra marketplace pubblico, pubblicazione, avvio e dettaglio delle trattative attive, con azioni di consenso, rifiuto e controproposta basate sulle API esistenti. Trattative private e storico completo F06 restano da integrare. Il visualizzatore PvE resta in memoria. Non esiste una modalità mock.
 
+Nell’app autenticata, le schermate aggiornano il frammento URL (per esempio `#gioca` o `#collezione`) e supportano la navigazione indietro/avanti del browser. Gli anchor informativi della landing restano invariati finché l’utente non accede.
+
 Quando saranno disponibili le decisioni, approfondire flussi e stati UI, errori,
 accessibilità e verifiche secondo il [modello](../modello-funzionalita.md).
 Per API e dati collegare il contratto canonico nella pagina BackEnd pertinente.

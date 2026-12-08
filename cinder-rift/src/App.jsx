@@ -19,10 +19,28 @@ import { processDue } from "./services/challengeStore.js";
 import LandingScreen from "./screens/LandingScreen.jsx";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
+const KNOWN_PAGES = [
+  "home",
+  "collezione",
+  "catalogo",
+  "deck",
+  "gioca",
+  "campagna",
+  "risultato-battaglia",
+  "profilo",
+  "impostazioni",
+  "negozio",
+];
+const ROUTABLE_PAGES = new Set(KNOWN_PAGES);
+
+function pageFromHash() {
+  const hash = window.location.hash.slice(1);
+  return ROUTABLE_PAGES.has(hash) ? hash : "home";
+}
 
 export default function App() {
   const { user, checking, sessionError, restore } = useAuth(); // user null = non autenticato
-  const [page, setPage] = useState("home");
+  const [page, setPage] = useState(pageFromHash);
   const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
   const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
   const [showLanding, setShowLanding] = useState(true); // true all'avvio: prima si vede la landing
@@ -36,6 +54,13 @@ export default function App() {
   const go = (target, params = null) => {
     setPageParams(params);
     setPage(target);
+    const url = `${window.location.pathname}${window.location.search}#${target}`;
+    const state = { page: target, pageParams: params };
+    if (window.location.hash === `#${target}`) {
+      window.history.replaceState(state, "", url);
+    } else {
+      window.history.pushState(state, "", url);
+    }
     window.scrollTo(0, 0);
   };
 
@@ -67,6 +92,30 @@ export default function App() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    const syncPageFromHistory = (event) => {
+      const target = pageFromHash();
+      setPage(target);
+      setPageParams(event.state?.pageParams ?? null);
+      if (window.location.hash !== `#${target}`) {
+        const url = `${window.location.pathname}${window.location.search}#${target}`;
+        window.history.replaceState({ page: target, pageParams: null }, "", url);
+      }
+      window.scrollTo(0, 0);
+    };
+
+    const initialTarget = pageFromHash();
+    setPage(initialTarget);
+    if (window.location.hash !== `#${initialTarget}`) {
+      const url = `${window.location.pathname}${window.location.search}#${initialTarget}`;
+      window.history.replaceState({ page: initialTarget, pageParams: null }, "", url);
+    }
+    window.addEventListener("popstate", syncPageFromHistory);
+    return () => window.removeEventListener("popstate", syncPageFromHistory);
+  }, [user]);
+
   // Ricaricamento della pagina: la sessione si ripristina col cookie di rinnovo (POST /api/auth/session-renewals)
   if (checking)
     return (
@@ -96,7 +145,7 @@ export default function App() {
 
   // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
   const navPage = { campagna: "home", "risultato-battaglia": "home", catalogo: "collezione" }[page] ?? page;
-  const known = ["home", "collezione", "catalogo", "deck", "gioca", "campagna", "risultato-battaglia", "profilo", "impostazioni", "negozio"];
+  const known = KNOWN_PAGES;
 
   return (
     <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
