@@ -111,5 +111,6 @@ export function toBattleResult(record, user, opponentName, opponentAvatar = null
     enemyName: opponentName || (record.mode === 'PVE' ? 'Avversario PvE' : 'Avversario'),
     enemyAvatar: opponentAvatar,
     stageTitle: record.mode === 'RANKED' ? 'Match PVP' : record.mode === 'FRIENDLY' ? 'Sfida amichevole' : 'Campagna PvE',
+    scoreReversed: Number.isInteger(record.playerAId) && Number.isInteger(user?.id) && record.playerAId !== user.id,
   }
 }

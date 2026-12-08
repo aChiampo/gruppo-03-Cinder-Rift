@@ -34,7 +34,7 @@ const KNOWN_PAGES = [
 const ROUTABLE_PAGES = new Set(KNOWN_PAGES);
 
 function pageFromHash() {
-  const hash = window.location.hash.slice(1);
+  const hash = window.location.hash.slice(1).split("?")[0];
   return ROUTABLE_PAGES.has(hash) ? hash : "home";
 }
 
@@ -123,7 +123,7 @@ export default function App() {
       const target = pageFromHash();
       setPage(target);
       setPageParams(event.state?.pageParams ?? null);
-      if (window.location.hash !== `#${target}`) {
+      if (window.location.hash.slice(1).split("?")[0] !== target) {
         const url = `${window.location.pathname}${window.location.search}#${target}`;
         window.history.replaceState({ page: target, pageParams: null }, "", url);
       }
@@ -132,7 +132,7 @@ export default function App() {
 
     const initialTarget = pageFromHash();
     setPage(initialTarget);
-    if (window.location.hash !== `#${initialTarget}`) {
+    if (window.location.hash.slice(1).split("?")[0] !== initialTarget) {
       const url = `${window.location.pathname}${window.location.search}#${initialTarget}`;
       window.history.replaceState({ page: initialTarget, pageParams: null }, "", url);
     }

@@ -1,12 +1,16 @@
 const integer = '-?\\d+'
 const exchangePattern = new RegExp(`^Scambio (\\d+): (.+) \\(Atk: (${integer}), Def: (${integer})\\) vs (.+) \\(Atk: (${integer}), Def: (${integer})\\)$`)
 
-function readScore(line, prefix, names) {
-  const start = `${prefix}: ${names[0]} `
-  const end = ` ${names[1]}`
+function readScore(line, prefix, names, reversed = false) {
+  const firstName = names[reversed ? 1 : 0]
+  const secondName = names[reversed ? 0 : 1]
+  const start = `${prefix}: ${firstName} `
+  const end = ` ${secondName}`
   if (!line.startsWith(start) || !line.endsWith(end)) return null
   const match = line.slice(start.length, -end.length).match(/^(\d+) - (\d+)$/)
-  return match ? match.slice(1).map(Number) : null
+  if (!match) return null
+  const score = match.slice(1).map(Number)
+  return reversed ? score.reverse() : score
 }
 
 /** A presentation adapter for the current engine's text, never a combat simulation.
@@ -36,7 +40,7 @@ export function parseBattleReport(result) {
         frame = null
         continue
       }
-      const finalScore = readScore(line, 'RISULTATO FINALE', names)
+      const finalScore = readScore(line, 'RISULTATO FINALE', names, result.scoreReversed)
       if (finalScore) { score = finalScore; round = null; frame = null; continue }
       if (!round) continue
       round.lines.push(original)
@@ -45,12 +49,13 @@ export function parseBattleReport(result) {
       if (exchange) {
         const number = Number(exchange[1])
         if (number > (round.frames.at(-1)?.number ?? 0)) {
+          const loggedCreatures = [
+            { name: exchange[2], attack: Number(exchange[3]), defense: Number(exchange[4]) },
+            { name: exchange[5], attack: Number(exchange[6]), defense: Number(exchange[7]) },
+          ]
           frame = {
             number,
-            creatures: [
-              { name: exchange[2], attack: Number(exchange[3]), defense: Number(exchange[4]) },
-              { name: exchange[5], attack: Number(exchange[6]), defense: Number(exchange[7]) },
-            ],
+            creatures: result.scoreReversed ? loggedCreatures.reverse() : loggedCreatures,
             hp: [...round.hp], deaths: [false, false], lines: round.frames.length ? [] : round.lines.slice(0, -1),
           }
           round.frames.push(frame)
@@ -71,7 +76,7 @@ export function parseBattleReport(result) {
         if (frame && line === `-> ${frame.creatures[slot].name} di ${name} è stata distrutta!` && names[0] !== names[1]) frame.deaths[slot] = true
       })
       if (frame && line === '-> Entrambe le creature sono state eliminate nello stesso scambio!') frame.deaths = [true, true]
-      const partial = readScore(line, 'PUNTEGGIO PARZIALE', names)
+      const partial = readScore(line, 'PUNTEGGIO PARZIALE', names, result.scoreReversed)
       if (partial) {
         round.score = partial
         // A positional score delta also disambiguates players with equal names.

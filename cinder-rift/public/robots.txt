@@ -1,0 +1,10 @@
+# robots.txt di CINDER-RIFT
+# Nota: robots.txt NON protegge dati privati. Le aree riservate (collezione, deck, gioca, negozio, profilo)
+# sono protette dal login, non da questo file.
+User-agent: *
+Allow: /
+# Endpoint dell'API: non sono pagine da indicizzare
+Disallow: /api/
+
+# SOSTITUIRE DOMINIO-DA-DEFINIRE con il dominio pubblico reale quando esiste
+Sitemap: https://DOMINIO-DA-DEFINIRE/sitemap.xml
