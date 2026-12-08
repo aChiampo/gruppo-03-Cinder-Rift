@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "./components/layout/Header.jsx";
 import Toast from "./components/ui/Toast.jsx";
 import RequestState from "./components/ui/RequestState.jsx";
@@ -15,6 +15,7 @@ import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
 import { useToast } from "./hooks/useToast.js";
 import { useAuth } from "./context/AuthContext.jsx";
 import { useChallenges } from "./hooks/useChallenges.js";
+import { getPlayerInventory } from "./services/shopService.js";
 import LandingScreen from "./screens/LandingScreen.jsx";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
@@ -38,7 +39,7 @@ function pageFromHash() {
 }
 
 export default function App() {
-  const { user, checking, sessionError, restore } = useAuth(); // user null = non autenticato
+  const { user, token, checking, sessionError, restore } = useAuth(); // user null = non autenticato
   const [page, setPage] = useState(pageFromHash);
   const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
   const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
@@ -46,8 +47,48 @@ export default function App() {
   const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
   const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
   const [shopBalance, setShopBalance] = useState(null);
+  const [balanceError, setBalanceError] = useState(null);
+  const balanceRequest = useRef(0);
   const [message, toast] = useToast();
   const { earned } = useChallenges();
+
+  const refreshBalance = useCallback(async (signal) => {
+    if (!token) return;
+    const requestId = ++balanceRequest.current;
+    try {
+      const inventory = await getPlayerInventory(token, signal);
+      if (signal?.aborted || requestId !== balanceRequest.current) return;
+      setShopBalance(inventory.cobaltShards);
+      setBalanceError(null);
+    } catch (error) {
+      if (signal?.aborted || requestId !== balanceRequest.current) return;
+      setBalanceError(error);
+    }
+  }, [token]);
+
+  const handleBalanceUpdate = useCallback((balance) => {
+    setShopBalance(balance);
+    setBalanceError(null);
+  }, []);
+
+  const handleBattleResult = (result) => {
+    setBattle(result);
+    go("risultato-battaglia");
+    void refreshBalance();
+  };
+
+  useEffect(() => {
+    if (!user || !token) {
+      balanceRequest.current++;
+      setShopBalance(null);
+      setBalanceError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    void refreshBalance(controller.signal);
+    return () => controller.abort();
+  }, [user, token, refreshBalance]);
 
   // Navigazione con parametri opzionali: go('gioca', { open: 3 })
   const go = (target, params = null) => {
@@ -132,9 +173,15 @@ export default function App() {
 
   return (
     <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
-      <Header page={navPage} setPage={(p) => go(p)} credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)} />
+      <Header
+        page={navPage}
+        setPage={(p) => go(p)}
+        credits={shopBalance}
+        balanceError={balanceError}
+        onRefreshBalance={() => { void refreshBalance(); }}
+      />
       {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
-      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} onResult={(result) => { setBattle(result); go("risultato-battaglia") }} />}
+      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} onResult={handleBattleResult} />}
       {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
       {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
       {page === "gioca" && (
@@ -144,16 +191,13 @@ export default function App() {
           initial={pageParams}
           go={go}
           toast={toast}
-          onResult={(result) => { setBattle(result); go("risultato-battaglia") }}
+          onResult={handleBattleResult}
         />
       )}
       {page === "campagna" && (
         <BattleScreen
           result={battle}
-          onResult={(result) => {
-            setBattle(result);
-            go("risultato-battaglia");
-          }}
+          onResult={handleBattleResult}
           go={go}
         />
       )}
@@ -164,10 +208,10 @@ export default function App() {
           settings={page === "impostazioni"}
           go={go}
           credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
-          onResult={(result) => { setBattle(result); go("risultato-battaglia") }}
+          onResult={handleBattleResult}
         />
       )}
-      {page === "negozio" && <ShopScreen onBalance={setShopBalance} />}
+      {page === "negozio" && <ShopScreen onBalance={handleBalanceUpdate} />}
       {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
       <Toast message={message} />
     </div>

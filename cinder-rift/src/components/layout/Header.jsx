@@ -1,10 +1,10 @@
-import { Home, Layers, BookCopy, Swords, ShoppingBag, Settings, Plus, Coins, LogOut } from 'lucide-react'
+import { Home, Layers, BookCopy, Swords, ShoppingBag, Settings, Plus, Coins, LogOut, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { navItems } from '../../data/navigation.js'
 
 const icons = { Home, Layers, BookCopy, Swords, ShoppingBag }
 
-export default function Header({ page, setPage, credits }) {
+export default function Header({ page, setPage, credits, balanceError, onRefreshBalance }) {
   const { user, logout } = useAuth()
   return (
     <header className="header">
@@ -28,10 +28,21 @@ export default function Header({ page, setPage, credits }) {
           <img src={user.avatar || '/img/avatar-cyborg.jpg'} alt="" />
           <span><strong>{user.name}</strong><small>{user.rankingPoints ?? 0} punti</small></span>
         </button>
-        <div className="credits" title="Saldo crediti (sempre visibile)">
+        <div
+          className="credits"
+          title={balanceError ? `Saldo Scaglie non aggiornato: ${balanceError.message}` : 'Saldo Scaglie (sempre visibile)'}
+        >
           <Coins size={22} color="#44C3F4" />
-          <b>{credits.toLocaleString('it-IT')}</b>
-          <button className="plus" onClick={() => setPage('negozio')} aria-label="Acquista crediti"><Plus size={16} /></button>
+          <b aria-live="polite">{Number.isInteger(credits) ? credits.toLocaleString('it-IT') : '—'}</b>
+          {balanceError && (
+            <>
+              <span className="credits-error" role="status">Non aggiornato</span>
+              <button className="credits-retry" onClick={onRefreshBalance} aria-label="Aggiorna saldo Scaglie">
+                <RefreshCw size={15} />
+              </button>
+            </>
+          )}
+          <button className="plus" onClick={() => setPage('negozio')} aria-label="Acquista Scaglie"><Plus size={16} /></button>
         </div>
         <button className="icon-btn" onClick={() => setPage('impostazioni')} aria-label="Impostazioni"><Settings size={22} /></button>
         <button className="icon-btn" onClick={logout} aria-label="Esci" title="Esci"><LogOut size={22} /></button>

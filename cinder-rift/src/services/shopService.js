@@ -10,10 +10,14 @@ function validateInventory(data) {
   return data
 }
 
+export async function getPlayerInventory(token, signal) {
+  return validateInventory(await apiFetch(ENDPOINTS.packInventory, { token, signal }))
+}
+
 export async function getShopData(token, signal) {
   const [packs, inventory, owned] = await Promise.all([
     apiFetch(ENDPOINTS.packs, { token, signal }),
-    apiFetch(ENDPOINTS.packInventory, { token, signal }),
+    getPlayerInventory(token, signal),
     apiFetch(ENDPOINTS.ownedPacks, { token, signal }),
   ])
   if (!Array.isArray(packs) || !Array.isArray(owned)) throw new ApiError('Risposta negozio del server non valida.', 502)
@@ -23,7 +27,7 @@ export async function getShopData(token, signal) {
   if (owned.some((item) => !positiveId(item.packId) || !Number.isInteger(item.quantity) || item.quantity < 1)) {
     throw new ApiError('Inventario pacchetti del server non valido.', 502)
   }
-  return { packs, inventory: validateInventory(inventory), owned }
+  return { packs, inventory, owned }
 }
 
 export async function purchasePack(packId, quantity, token, signal) {
