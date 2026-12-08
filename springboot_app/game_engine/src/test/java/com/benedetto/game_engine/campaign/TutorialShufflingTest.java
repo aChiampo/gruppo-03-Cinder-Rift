@@ -53,7 +53,7 @@ class TutorialShufflingTest {
         var service = new CampaignService(matchEngine, cards, stages, events);
         var player = new Player("Commander", cards.loadDeck("mocks/mirror.json"));
 
-        service.executeStage(player, "stage_01_mirror.json");
+        service.executeStage(player, "stage_01_vance_meridian_consortium.json");
 
         var challenger = ArgumentCaptor.forClass(Player.class);
         var enemy = ArgumentCaptor.forClass(Player.class);

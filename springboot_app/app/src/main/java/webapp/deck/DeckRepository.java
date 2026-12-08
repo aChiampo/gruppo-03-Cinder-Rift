@@ -27,7 +27,7 @@ public class DeckRepository {
 
     public Optional<DeckRecord> lockOwnedDeck(int userId, int deckId) {
         return jdbc.sql("""
-                SELECT d.id, d.id_user, d.is_challengeable
+                SELECT d.id, d.id_user, d.name, d.is_challengeable
                 FROM decks d
                 JOIN users u ON u.id = d.id_user AND NOT u.is_deleted
                 WHERE d.id = :deckId AND d.id_user = :userId
@@ -41,7 +41,7 @@ public class DeckRepository {
 
     public Optional<DeckRecord> findOwnedDeck(int userId, int deckId) {
         return jdbc.sql("""
-                SELECT d.id, d.id_user, d.is_challengeable
+                SELECT d.id, d.id_user, d.name, d.is_challengeable
                 FROM decks d
                 JOIN users u ON u.id = d.id_user AND NOT u.is_deleted
                 WHERE d.id = :deckId AND d.id_user = :userId
@@ -54,7 +54,7 @@ public class DeckRepository {
 
     public List<DeckRecord> findOwnedDecks(int userId) {
         return jdbc.sql("""
-                SELECT d.id, d.id_user, d.is_challengeable
+                SELECT d.id, d.id_user, d.name, d.is_challengeable
                 FROM decks d
                 JOIN users u ON u.id = d.id_user AND NOT u.is_deleted
                 WHERE d.id_user = :userId
@@ -84,16 +84,32 @@ public class DeckRepository {
         return jdbc.sql("""
                 INSERT INTO decks (id_user)
                 SELECT id FROM users WHERE id = :userId AND NOT is_deleted
-                RETURNING id, id_user, is_challengeable
+                RETURNING id, id_user, name, is_challengeable
                 """)
                 .param("userId", userId)
                 .query((row, rowNumber) -> mapDeck(row))
                 .optional();
     }
 
-    public boolean setChallengeable(int userId, int deckId, boolean challengeable) {
+    public Optional<DeckRecord> createDeck(int userId, String name) {
         return jdbc.sql("""
-                UPDATE decks d SET is_challengeable = :challengeable
+                INSERT INTO decks (id_user, name)
+                SELECT id, :name FROM users WHERE id = :userId AND NOT is_deleted
+                RETURNING id, id_user, name, is_challengeable
+                """)
+                .param("userId", userId)
+                .param("name", name)
+                .query((row, rowNumber) -> mapDeck(row))
+                .optional();
+    }
+
+    public boolean setChallengeable(int userId, int deckId, boolean challengeable) {
+        return setChallengeable(userId, deckId, challengeable, null);
+    }
+
+    public boolean setChallengeable(int userId, int deckId, boolean challengeable, String name) {
+        return jdbc.sql("""
+                UPDATE decks d SET is_challengeable = :challengeable, name = COALESCE(:name, d.name)
                 FROM users u
                 WHERE d.id = :deckId AND d.id_user = :userId
                   AND u.id = d.id_user AND NOT u.is_deleted
@@ -101,6 +117,20 @@ public class DeckRepository {
                 .param("userId", userId)
                 .param("deckId", deckId)
                 .param("challengeable", challengeable)
+                .param("name", name)
+                .update() == 1;
+    }
+
+    public boolean updateDeckName(int userId, int deckId, String name) {
+        return jdbc.sql("""
+                UPDATE decks d SET name = :name
+                FROM users u
+                WHERE d.id = :deckId AND d.id_user = :userId
+                  AND u.id = d.id_user AND NOT u.is_deleted
+                """)
+                .param("userId", userId)
+                .param("deckId", deckId)
+                .param("name", name)
                 .update() == 1;
     }
 
@@ -176,7 +206,8 @@ public class DeckRepository {
     }
 
     private static DeckRecord mapDeck(ResultSet row) throws SQLException {
-        return new DeckRecord(row.getInt("id"), row.getInt("id_user"), row.getBoolean("is_challengeable"));
+        return new DeckRecord(row.getInt("id"), row.getInt("id_user"), row.getString("name"),
+                row.getBoolean("is_challengeable"));
     }
 
     private static DeckEntry mapEntry(ResultSet row) throws SQLException {

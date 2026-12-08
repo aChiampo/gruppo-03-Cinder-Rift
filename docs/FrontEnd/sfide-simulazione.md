@@ -46,6 +46,8 @@ Il client F08 resta da implementare. L'API `GET /api/battles/history` restituisc
 
 `parseBattleReport` interpreta i marcatori riconosciuti del log corrente per mostrare round, creature, equipaggiamenti, statistiche e scambi simultanei; non deduce il vincitore dai nomi. Dati mancanti, ambigui o non riconosciuti restano indisponibili e il log originale è sempre consultabile. La navigazione del risultato e il replay sono locali e non effettuano nuove simulazioni.
 
+Aggiornamento F07 del **2026-12-06**: il motore include anche la valutazione dei bonus condizionali nelle righe `[EFFECT]`. Il formato `Scambio` resta invariato e le statistiche mostrate sono quelle effettive prima dei danni. Le condizioni e il minimo d'attacco sono definiti nel [contratto backend](../BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti); il client conserva il log senza ricalcolare gli effetti.
+
 ## Collegamenti
 
 - [Servizio e contratto PvP F07](../BackEnd/sfide-simulazione.md)

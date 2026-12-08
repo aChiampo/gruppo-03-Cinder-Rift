@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,11 +58,12 @@ class CardEffectsMigrationDatabaseTests {
     }
 
     @Test
-    void freshInstallationSeedsThirteenBindingsForTenEquipmentCards() {
+    void freshInstallationSeedsEveryEquipmentWithExactParametersAndOrder() throws Exception {
         assertThat(migration("8").migrate().migrationsExecuted).isEqualTo(8);
-        assertThat(count("effects")).isEqualTo(3);
-        assertThat(count("card_effects")).isEqualTo(13);
-        assertThat(jdbc.sql("SELECT count(DISTINCT card_id) FROM card_effects").query(Integer.class).single()).isEqualTo(10);
+        assertThat(count("effects")).isEqualTo(7);
+        assertThat(count("card_effects")).isEqualTo(20);
+        assertThat(jdbc.sql("SELECT count(DISTINCT card_id) FROM card_effects").query(Integer.class).single()).isEqualTo(15);
+        assertCompleteEquipmentSeed();
         assertSeededEffect(cardId("Pulse Blade"), "ATTACK_BONUS", 1, 1);
         assertSeededEffect(cardId("Recovery Armor"), "STARTING_DEFENSE_MODIFIER", 2, 1);
         assertSeededEffect(cardId("Breach Capacitor"), "FIRST_EXCHANGE_ATTACK_BONUS", 2, 1);
@@ -73,7 +75,7 @@ class CardEffectsMigrationDatabaseTests {
     }
 
     @Test
-    void usesGeneratedCardAndEffectIdsDespiteExistingRowsAndSequenceGaps() {
+    void usesGeneratedCardAndEffectIdsDespiteExistingRowsAndSequenceGaps() throws Exception {
         migration("4").migrate();
         jdbc.sql("INSERT INTO cards (name) VALUES ('Discarded identity')").update();
         jdbc.sql("DELETE FROM cards WHERE name = 'Discarded identity'").update();
@@ -86,11 +88,12 @@ class CardEffectsMigrationDatabaseTests {
         jdbc.sql("INSERT INTO effects (code, description) VALUES ('CUSTOM_TEST', 'Existing effect')").update();
         assertThat(migration("8").migrate().migrationsExecuted).isEqualTo(1);
         assertThat(count("cards")).isEqualTo(91);
-        assertThat(count("collections")).isEqualTo(90);
+        assertThat(count("collections")).isEqualTo(30);
         assertThat(cardId("Sentinel K-17")).isEqualTo(sentinel);
         assertThat(jdbc.sql("SELECT id FROM effects WHERE code = 'ATTACK_BONUS'").query(Integer.class).single()).isGreaterThan(1);
         assertSeededEffect(cardId("Pulse Blade"), "ATTACK_BONUS", 1, 1);
-        assertThat(count("card_effects")).isEqualTo(13);
+        assertThat(count("card_effects")).isEqualTo(20);
+        assertCompleteEquipmentSeed();
         assertThat(jdbc.sql("SELECT count(*) FROM card_effects WHERE card_id = :id")
                 .param("id", unrelated).query(Integer.class).single()).isZero();
     }
@@ -127,11 +130,81 @@ class CardEffectsMigrationDatabaseTests {
                 INSERT INTO card_effects (card_id, effect_id, parameters, execution_order)
                 VALUES (:cardId, (SELECT id FROM effects WHERE code = 'ATTACK_BONUS'), '{"amount":3}', 1)
                 """).param("cardId", cardId).update();
-        assertThat(count("card_effects")).isEqualTo(14);
+        assertThat(count("card_effects")).isEqualTo(21);
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM effects WHERE code = 'ATTACK_BONUS'").update())
                 .hasMessageContaining("card_effects_effect_id_fkey");
         jdbc.sql("DELETE FROM cards WHERE id = :cardId").param("cardId", cardId).update();
-        assertThat(count("card_effects")).isEqualTo(13);
+        assertThat(count("card_effects")).isEqualTo(20);
+    }
+
+    @Test
+    void identicalEquipmentNamesInAnotherExpansionDoNotReceiveBindings() throws Exception {
+        migration("7").migrate();
+        int duplicate = jdbc.sql("""
+                INSERT INTO cards (name, id_expansion, id_type)
+                VALUES ('Induction Sight', (SELECT id FROM expansions WHERE code = 'CR03'),
+                        (SELECT id FROM card_types WHERE code = 'EQUIPMENT')) RETURNING id
+                """).query(Integer.class).single();
+        migration("8").migrate();
+        assertThat(jdbc.sql("SELECT count(*) FROM card_effects WHERE card_id = :id")
+                .param("id", duplicate).query(Integer.class).single()).isZero();
+        assertThat(count("card_effects")).isEqualTo(20);
+        assertCompleteEquipmentSeed();
+    }
+
+    @Test
+    void migrationFailsRatherThanSilentlyLeavingAnExpectedCardWithoutEffects() {
+        migration("7").migrate();
+        jdbc.sql("UPDATE cards SET name = 'Missing sight' WHERE name = 'Induction Sight'").update();
+        assertThatThrownBy(() -> migration("8").migrate()).hasMessageContaining("card_id");
+        assertThat(count("card_effects")).isZero();
+    }
+
+    @Test
+    void changedChecksumOfAnAlreadyAppliedV8RequiresExplicitConversion() {
+        migration("8").migrate();
+        // Model a database whose applied V8 differs from the current source, without repairing its history.
+        jdbc.sql("UPDATE flyway_schema_history SET checksum = checksum + 1 WHERE version = '8'").update();
+        assertThatThrownBy(() -> migration("8").migrate()).hasMessageContaining("checksum mismatch");
+        assertThat(count("card_effects")).isEqualTo(20);
+    }
+
+    /** Audits known seeded equipment only; unrelated effect-free cards remain legitimate. */
+    private void assertCompleteEquipmentSeed() throws Exception {
+        JsonMapper json = JsonMapper.builder().build();
+        tools.jackson.databind.JsonNode expected;
+        try (var source = getClass().getResourceAsStream("/equipment-effects.json")) {
+            expected = json.readTree(source);
+        }
+        var identities = new java.util.ArrayList<String>();
+        for (String identity : expected.propertyNames()) identities.add(identity);
+        assertThat(identities).hasSize(15);
+        var actual = json.createObjectNode();
+        jdbc.sql("""
+                SELECT expansion.code || '|' || c.name AS card, e.code, ce.parameters::text AS parameters,
+                       ce.execution_order
+                FROM cards c JOIN expansions expansion ON expansion.id = c.id_expansion
+                JOIN card_types t ON t.id = c.id_type
+                JOIN card_effects ce ON ce.card_id = c.id JOIN effects e ON e.id = ce.effect_id
+                WHERE (expansion.code || '|' || c.name) IN (:cards) AND t.code = 'EQUIPMENT'
+                ORDER BY expansion.code, c.name, ce.execution_order
+                """).param("cards", identities).query((row, number) -> {
+                    String card = row.getString("card");
+                    var entries = actual.has(card) ? (tools.jackson.databind.node.ArrayNode) actual.get(card)
+                            : actual.putArray(card);
+                    assertThat(row.getInt("execution_order")).isEqualTo(entries.size() + 1);
+                    var entry = entries.addObject();
+                    entry.put("code", row.getString("code"));
+                    entry.set("parameters", json.readTree(row.getString("parameters")));
+                    return card;
+                }).list();
+        assertThat(actual).isEqualTo(expected);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM cards c JOIN expansions e ON e.id = c.id_expansion
+                JOIN card_types t ON t.id = c.id_type
+                WHERE (e.code || '|' || c.name) IN (:cards) AND t.code = 'EQUIPMENT'
+                  AND NOT EXISTS (SELECT 1 FROM card_effects ce WHERE ce.card_id = c.id)
+                """).param("cards", identities).query(Integer.class).single()).isZero();
     }
 
     private int cardId(String name) {

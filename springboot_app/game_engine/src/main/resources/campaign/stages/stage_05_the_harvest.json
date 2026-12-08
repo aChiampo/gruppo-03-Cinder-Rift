@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_05",
+  "stageNumber": 5,
+  "title": "The Harvest",
+  "description": "Face The Harvest with a 60-power deck.",
+  "enemyName": "The Harvest",
+  "enemyDeckPath": "campaign/decks/stage_05_the_harvest.json",
+  "tutorialHints": [],
+  "requiredEventCode": null
+}

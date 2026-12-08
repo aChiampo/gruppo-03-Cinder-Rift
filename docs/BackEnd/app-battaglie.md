@@ -42,14 +42,19 @@ L'API interna non autentica `challenger`: i suoi dati sono metadati, non una pro
 | `effects` | array, entrambi i tipi | Effetti ordinati; omesso equivale a `[]`, mentre `null` è rifiutato. Sostituisce i precedenti campi di bonus fissi. |
 | `effects[].effectId` | intero positivo | Identità database, mantenuta nello snapshot senza lookup locale. |
 | `effects[].code` | stringa | Codice che seleziona una classe Java esplicitamente registrata nel motore. |
-| `effects[].parameters` | oggetto | Parametri della classe; gli effetti attuali richiedono valori interi JSON, senza conversione da stringhe o decimali. |
+| `effects[].parameters` | oggetto | Parametri tipizzati della classe: interi JSON e, per i filtri di fazione, array di nomi enum. Nessuna conversione da stringhe o decimali a interi. |
 
 Il mapper controlla la struttura necessaria alla simulazione: ID positivi, nomi, destinazioni e presenza dei campi specifici, da 1 a 5 creature per round, esattamente 5 equipaggiamenti e massimo 30 voci. Questi controlli non sostituiscono F05: il backend applicativo applica la composizione completa di 25 creature e 5 equipaggiamenti e tutte le regole di giocabilità.
 
 | Stage | Identificativi | Mazzo e disponibilità |
 | --- | --- | --- |
-| Stage 1 | `1`, `stage_01`, `stage_01_mirror` | `mocks/mirror.json`, attivo per impostazione predefinita |
-| Stage 3 | `3`, `stage_03`, `stage_03_demo_event` | `mocks/demo.json`, richiede `BLOOD_MOON` attivo su H2 |
+| Stage 1 | `1`, `stage_01`, `stage_01_vance_meridian_consortium` | Vance-Meridian Consortium, 40 punti potenza |
+| Stage 2 | `2`, `stage_02`, `stage_02_sentinel` | SENTINEL, 45 punti potenza |
+| Stage 3 | `3`, `stage_03`, `stage_03_second_dawn` | Second Dawn, 50 punti potenza |
+| Stage 4 | `4`, `stage_04`, `stage_04_atomic_eclipse` | Atomic Eclipse, 55 punti potenza |
+| Stage 5 | `5`, `stage_05`, `stage_05_the_harvest` | The Harvest, 60 punti potenza |
+
+Configurazione aggiornata il **2026-12-06** su richiesta dell'utente: i cinque stage sostituiscono gli esempi mirror/evento e sono disponibili senza eventi richiesti. Ogni file in `campaign/stages/` mantiene lo schema `CampaignStage` e punta tramite `enemyDeckPath` al relativo snapshot `PlayerDeck` in `campaign/decks/`. Statistiche e parametri degli effetti derivano dai seed V5/V8; gli ID numerici dei bot sono identificativi locali, senza lookup nel database. Composizioni e budget sono descritti nel [README del motore](../../springboot_app/game_engine/README.md#campagna).
 
 Decisione dell'utente del **2026-11-22**: gli stage, incluso il tutorial, usano il mescolamento ordinario per entrambi i giocatori: equipaggiamenti all'inizio della partita e creature del relativo mazzetto all'inizio di ciascun round. Rimossa l'opzione di stage che imponeva l'ordine fisso; vale sia per l'API PvE sia per la campagna CLI.
 
@@ -62,12 +67,24 @@ Decisioni confermate dall'utente il **2026-11-20**: gli effetti si attivano quan
 | `ATTACK_BONUS` | `amount`, intero | `AttackBonusEffect`: modifica l'attacco della creatura ospite all'ingresso; dura finché quella creatura resta in campo. |
 | `STARTING_DEFENSE_MODIFIER` | `amount`, intero; `minimum`, intero positivo facoltativo, default 1 | `StartingDefenseModifierEffect`: modifica una sola volta la difesa iniziale corrente; applica il minimo dopo il modificatore. Non rigenera difesa negli scambi. |
 | `FIRST_EXCHANGE_ATTACK_BONUS` | `amount`, intero | `FirstExchangeAttackBonusEffect`: installa il bonus all'ingresso e lo rimuove dopo il primo scambio della singola creatura. |
+| `ATTACK_BONUS_AGAINST_FACTIONS` | `amount`, intero positivo; `factions`, array non vuoto di enum distinti | `AttackBonusAgainstFactionsEffect`: bonus contro la fazione della creatura avversaria attualmente attiva. |
+| `ATTACK_BONUS_WHEN_ENERGY_EQUAL` | `amount`, intero positivo | `AttackBonusWhenEnergyEqualEffect`: confronta gli `energyCost` delle due creature attive. |
+| `ATTACK_BONUS_WHEN_DEFENSE_LOW` | `amount` e `threshold`, interi positivi | `AttackBonusWhenDefenseLowEffect`: bonus quando `currentDef <= threshold`. |
+| `MINIMUM_ATTACK` | `minimum`, intero positivo | `MinimumAttackEffect`: minimo dell'attacco effettivo dopo tutti i modificatori, incluso il bonus di fazione. |
+
+Estensione F07/D03 approvata dall'utente il **2026-12-06**: le condizioni sono ricalcolate prima di ogni scambio, dopo le attivazioni all'ingresso e prima di entrambi i danni. Le contribuzioni condizionali non modificano il bonus persistente della creatura. Cambiare avversario o trasferire l'equipaggiamento comporta una nuova valutazione sullo stato corrente. Lastlight Bracers usa la difesa residua: passare da 4 a 3 durante uno scambio aumenta l'attacco dallo scambio successivo, se la creatura sopravvive.
+
+Formula: `max(minimum, baseAtk + attackModifier + factionBonus + conditionalBonus)`. Il minimo predefinito è 0; fra più effetti di minimo prevale il maggiore. `attackModifier` comprende anche i bonus del primo scambio ancora attivi. Containment Shell assegna +3 difesa una sola volta per nuova creatura, -1 attacco e minimo finale 1. I nomi di fazione nei parametri sono quelli dell'enum del motore, non i codici abbreviati del catalogo. Array e oggetti dei parametri sono copiati ricorsivamente per impedire modifiche condivise.
+
+V8 è aggiornata direttamente su richiesta dell'utente: sette codici e venti associazioni coprono tutti i quindici equipaggiamenti CR01–CR03, senza nuove colonne o migrazioni. Induction Sight usa +1 contro `CYBORG`/`ALIENI`; Arc Knuckles +2 contro `CULTISTI`/`MOSTRI_RADIOATTIVI`; Parity Coupler +2 a energia uguale; Lastlight Bracers +3 a difesa residua non superiore a 3. Containment Shell ordina difesa, penalità d'attacco e minimo. Il test di completezza confronta l'intero manifest dei quindici equipaggiamenti, parametri e ordine inclusi; non impone effetti alle altre carte.
+
+Compatibilità: questa riscrittura supporta installazioni nuove e cronologie che non hanno ancora applicato V8. Una V8 precedente già applicata non viene rieseguita e può causare un errore di checksum; conversione o ricreazione del database devono essere concordate separatamente. Nessun `repair`, reset del database applicativo o aggiornamento automatico della vecchia V8 è incluso. I nuovi handler devono essere distribuiti insieme alle associazioni, o prima di esse. Verifiche dell'attività: [report del 2026-12-06](../report/2026-12-06-effetti-equipaggiamenti.md).
 
 Il registro contiene solo implementazioni note; il database conserva descrizioni e configurazioni, senza nomi di classi da caricare dinamicamente. Una carta può riutilizzare le stesse classi con parametri diversi. Il mapper rifiuta codici non supportati, ID effetto non positivi e parametri mancanti, extra o di tipo errato con `422`: è un controllo di eseguibilità dello snapshot, non un confronto con un pool di carte. L'applicazione traduce questo errore interno in `502`, senza attribuire il difetto dello snapshot al mazzo inviato dal browser.
 
-I modificatori e il conteggio degli scambi appartengono all'istanza di battaglia della creatura: copie con lo stesso ID sono indipendenti, e lo snapshot originale non viene modificato. All'ingresso di una sostituta si riapplicano equipaggiamento e abilità proprie; i danni non passano alla sostituta. L'attacco effettivo include il bonus di fazione ed è almeno zero. Entrambi gli attacchi sono calcolati prima dell'applicazione simultanea dei danni; la scadenza del primo scambio è gestita successivamente dalla classe dell'effetto. Nessuna sostituta viene schierata se il round è già concluso.
+I modificatori e il conteggio degli scambi appartengono all'istanza di battaglia della creatura: copie con lo stesso ID sono indipendenti, e lo snapshot originale non viene modificato. All'ingresso di una sostituta si riapplicano equipaggiamento e abilità proprie; i danni non passano alla sostituta. L'attacco effettivo include il bonus di fazione ed è almeno zero, oppure il minimo specificato dagli effetti attivi. Entrambi gli attacchi sono calcolati prima dell'applicazione simultanea dei danni; la scadenza del primo scambio è gestita successivamente dalla classe dell'effetto. Nessuna sostituta viene schierata se il round è già concluso.
 
-Il resoconto conserva anche righe `[EFFECT]` con proprietario, fonte, creatura ospite, codice e attivazione o scadenza. Sono eventi della battaglia: l'adattatore applicativo mantiene queste righe quando rimuove il prefisso tutorial.
+Il resoconto conserva anche righe `[EFFECT]` di attivazione/scadenza e valutazione delle condizioni. Queste ultime includono fonte, creatura ospite, avversario, fazione, energie, difesa residua e contribuzione, anche quando il bonus condizionale è zero. Sono eventi della battaglia: l'adattatore applicativo mantiene queste righe quando rimuove il prefisso tutorial. Il formato delle righe `Scambio` resta invariato per il replay React.
 
 ### Esempio interno completo
 

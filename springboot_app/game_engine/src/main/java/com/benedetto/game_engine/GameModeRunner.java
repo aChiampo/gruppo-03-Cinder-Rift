@@ -19,7 +19,7 @@ import java.util.List;
 @ConditionalOnProperty(name = "game-engine.cli.enabled", havingValue = "true", matchIfMissing = true)
 public class GameModeRunner implements CommandLineRunner {
 
-    private static final String CAMPAIGN_STAGE = "campaign/stages/stage_01_mirror.json";
+    private static final String CAMPAIGN_STAGE = "campaign/stages/stage_01_vance_meridian_consortium.json";
 
     private final CardLoaderService cardLoaderService;
     private final CampaignService campaignService;
@@ -41,7 +41,7 @@ public class GameModeRunner implements CommandLineRunner {
     void run(BufferedReader input, PrintStream output) {
         while (true) {
             output.println("Scegli la modalità di gioco:");
-            output.println("1) Campagna - avvia il tutorial");
+            output.println("1) Campagna - Vance-Meridian Consortium");
             output.println("2) Scontro online - simulazione con mazzi mock");
             output.print("> ");
             output.flush();

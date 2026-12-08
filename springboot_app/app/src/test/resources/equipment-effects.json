@@ -1,0 +1,17 @@
+{
+  "CR01|Pulse Blade": [{"code":"ATTACK_BONUS","parameters":{"amount":1}}],
+  "CR01|Recovery Armor": [{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":2,"minimum":1}}],
+  "CR01|Breach Capacitor": [{"code":"FIRST_EXCHANGE_ATTACK_BONUS","parameters":{"amount":2}}],
+  "CR01|Overdrive Harness": [{"code":"ATTACK_BONUS","parameters":{"amount":2}},{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":-1,"minimum":1}}],
+  "CR01|Bastion Rig": [{"code":"ATTACK_BONUS","parameters":{"amount":1}},{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":2,"minimum":1}}],
+  "CR02|Salvage Blade": [{"code":"ATTACK_BONUS","parameters":{"amount":1}}],
+  "CR02|Slagproof Plate": [{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":2,"minimum":1}}],
+  "CR02|Induction Sight": [{"code":"ATTACK_BONUS_AGAINST_FACTIONS","parameters":{"amount":1,"factions":["CYBORG","ALIENI"]}}],
+  "CR02|Containment Shell": [{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":3,"minimum":1}},{"code":"ATTACK_BONUS","parameters":{"amount":-1}},{"code":"MINIMUM_ATTACK","parameters":{"minimum":1}}],
+  "CR02|Cobalt Accelerator": [{"code":"ATTACK_BONUS","parameters":{"amount":2}}],
+  "CR03|Arc Knuckles": [{"code":"ATTACK_BONUS_AGAINST_FACTIONS","parameters":{"amount":2,"factions":["CULTISTI","MOSTRI_RADIOATTIVI"]}}],
+  "CR03|Layered Aegis": [{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":1,"minimum":1}}],
+  "CR03|Breach Hammer": [{"code":"ATTACK_BONUS","parameters":{"amount":2}},{"code":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":-1,"minimum":1}}],
+  "CR03|Parity Coupler": [{"code":"ATTACK_BONUS_WHEN_ENERGY_EQUAL","parameters":{"amount":2}}],
+  "CR03|Lastlight Bracers": [{"code":"ATTACK_BONUS_WHEN_DEFENSE_LOW","parameters":{"amount":3,"threshold":3}}]
+}

@@ -2,10 +2,12 @@
 
 Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 resta da implementare. [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
 
+Aggiornamento backend del **2026-12-05**: aggiunti ricerca per prefisso nickname e invio delle richieste per nickname, mantenendo l’invio per `recipientId`. V1 definisce l’indice parziale `idx_users_nickname_lower_prefix`. V1 è stata modificata direttamente per vincolo esplicito; database che hanno già applicato V1 necessitano di un piano separato di riallineamento Flyway prima del deploy.
+
 ID funzionalità: **F13**; dipendenze: **F01** e **F06**.
 Perimetro: richieste e amicizie reciproche; contratto API definito e backend implementato, frontend e F06 da completare.
-Implementazione: **backend F13 e cleanup amicizie F01 disponibili nella copia di lavoro** del branch `feature/f13-friendships-backend`; frontend e F06 esclusi dall'attività su scelta dell'utente. Responsabile: **DA DEFINIRE**.
-Ultimo aggiornamento significativo: **2026-11-30**, approvato il futuro cleanup atomico F01/F13/F06; integrazione F06 non implementata. Il **2026-11-24**, migrazione amicizie V11. Il contratto API risale al **2026-11-20**; ruoli, errori, elenchi completi e requisiti F01/F06 al **2026-11-18**.
+Implementazione: backend F13, ricerca nickname e invio per nickname implementati; interfaccia frontend e F06 restano esclusi. Responsabile: **DA DEFINIRE**.
+Ultimo aggiornamento significativo: **2026-12-05**, ricerca utenti e invio per nickname. Il **2026-11-30** è stato approvato il cleanup atomico F01/F13/F06; integrazione F06 non implementata. Il **2026-11-24**, migrazione amicizie V11. Il contratto precedente risale al **2026-11-20**.
 Fonti dati e invarianti: [specifica canonica v1.1](Database/database-schema-v1.1.md) e [DBML](Database/db_schema-v1.1.dbml). V11 realizza i vincoli F13 del modello esistente.
 Aggiornamento implementativo: **2026-11-24**. Migrazione V11, API e cleanup atomico F01; verifiche e problemi dell'attività nel [report](../report/2026-11-22-implementazione-amicizie.md). Le evidenze precedenti restano storiche.
 
@@ -26,6 +28,8 @@ Questa pagina contiene il contratto canonico F13 e descrive il backend disponibi
 `USERS.id` è l'unico identificativo dell'utente, un `int` auto-incrementale usato anche nei riferimenti pubblici, nelle notifiche e per i destinatari degli scambi privati. Il client invia questo intero; non esistono `user_public_id` o un UUID pubblico separato. Il backend identifica l'attore dalla sessione autenticata, senza accettare dal client il suo ID o `requested_by` come autorità.
 
 Un account non eliminato ha `USERS.is_deleted = false`; lo schema non definisce un ulteriore stato di account attivo o una tabella di blocchi tra utenti. Conoscere un ID non autorizza l'accesso alle sue relazioni.
+
+`USERS.nickname` resta `varchar NOT NULL UNIQUE` e l’unicità di schema è sensibile a maiuscole/minuscole. La ricerca usa il prefisso case-insensitive e non include l’utente chiamante o account con `is_deleted = true`; V1 crea `idx_users_nickname_lower_prefix` su `LOWER(nickname) varchar_pattern_ops`, parziale con `WHERE NOT is_deleted`. La lunghezza massima di 50 caratteri è validata dall’applicazione. La risoluzione di `recipientNickname` è un match esatto case-insensitive.
 
 ### `FRIENDSHIPS`
 
@@ -72,7 +76,7 @@ Per «richiesta propria» si intende una richiesta che coinvolge l'attore: solta
 
 ### Invio
 
-1. A seleziona B tramite il suo intero `USERS.id`, rappresentato come `recipientId` nel payload.
+1. A cerca B tramite `GET /api/users/search` e seleziona un risultato; l’invio può identificare B con l’intero `USERS.id` (`recipientId`, retrocompatibile) oppure con il nickname (`recipientNickname`).
 2. Il backend ricava A dall'autenticazione e verifica le precondizioni.
 3. Calcola `user_a_id = min(A.id, B.id)` e `user_b_id = max(A.id, B.id)` con confronto numerico.
 4. Inserisce `requested_by = A.id`, `status = 'pending'` e `accepted_at = NULL`; `created_at` usa il default del database.
@@ -110,11 +114,12 @@ Dopo l'eliminazione si può inviare una nuova richiesta, con una nuova `created_
 
 ## Contratto tecnico condiviso
 
-Le rotte seguenti sono **implementate nel backend**. Si mantengono gli otto percorsi del contratto, con invio tramite `recipientId`, accettazione tramite `status: "accepted"` e un'unica eliminazione delle richieste per rifiuto o annullamento. `USER` e `ADMIN` operano solo sulle proprie relazioni. Le rotte seguono il prefisso `/api`, sostantivi plurali e parametri camelCase delle [convenzioni](../../Linee-Guida-e-Regole.md#convenzioni-per-gli-endpoint). Gli ID sono numeri interi positivi `USERS.id` nel dominio Java `int`, anche nei percorsi. Il corpo delle richieste `POST` e `PATCH` è un oggetto JSON con `Content-Type: application/json`; le altre rotte non richiedono corpo.
+Le rotte seguenti sono **implementate nel backend**. Il contratto comprende nove percorsi; l’invio accetta in alternativa `recipientId` o `recipientNickname`, l’accettazione usa `status: "accepted"` e resta un'unica eliminazione delle richieste per rifiuto o annullamento. `USER` e `ADMIN` operano solo sulle proprie relazioni. Le rotte seguono il prefisso `/api`, sostantivi plurali e parametri camelCase delle [convenzioni](../../Linee-Guida-e-Regole.md#convenzioni-per-gli-endpoint). Gli ID sono numeri interi positivi `USERS.id` nel dominio Java `int`, anche nei percorsi. Il corpo delle richieste `POST` e `PATCH` è un oggetto JSON con `Content-Type: application/json`; le altre rotte non richiedono corpo.
 
 | Metodo | Endpoint | Autenticazione | Cosa Fa | Codici HTTP | Ruoli Autorizzati | Payload Richiesta | Payload Risposta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/friend-requests` | Bearer JWT | Invia una richiesta per conto del chiamante. | `201`; errori `400`, `401`, `403`, `404`, `409`, `415`, `422` | `USER`, `ADMIN`; solo per sé | `{"recipientId":42}` | `Relazione`; errore applicativo `Errore` |
+| `GET` | `/api/users/search?nickname=Rift&limit=10` | Bearer JWT | Cerca utenti attivi per prefisso nickname case-insensitive; esclude il chiamante. `limit` opzionale, default `10`, massimo `20`. | `200`; errori `400`, `401` | `USER`, `ADMIN` | Query `nickname` obbligatoria (trim, 1–50 caratteri) e `limit` opzionale (`1`–`20`) | `{"items":[{"userId":42,"nickname":"RiftPlayer","iconUrl":null,"relationship":"none"}]}`; errore Problem Details standard Spring |
+| `POST` | `/api/friend-requests` | Bearer JWT | Invia una richiesta per conto del chiamante. | `201`; errori `400`, `401`, `403`, `404`, `409`, `415`, `422` | `USER`, `ADMIN`; solo per sé | Esattamente uno fra `{"recipientId":42}` e `{"recipientNickname":"RiftPlayer"}` | `Relazione`; errore applicativo `Errore` |
 | `GET` | `/api/me/friend-requests?direction=incoming` | Bearer JWT | Elenca tutte le richieste pendenti ricevute, senza paginazione. | `200`; errori `400`, `401`, `403`, `422` | `USER`, `ADMIN`; solo proprie | Nessun corpo; query `direction` | `ElencoRelazioni`; errore applicativo `Errore` |
 | `GET` | `/api/me/friend-requests?direction=outgoing` | Bearer JWT | Elenca tutte le richieste pendenti inviate, senza paginazione. | `200`; errori `400`, `401`, `403`, `422` | `USER`, `ADMIN`; solo proprie | Nessun corpo; query `direction` | `ElencoRelazioni`; errore applicativo `Errore` |
 | `PATCH` | `/api/friend-requests/{otherUserId}` | Bearer JWT | Accetta la richiesta pendente ricevuta dall'altro utente. | `200`; errori `400`, `401`, `403`, `404`, `409`, `415`, `422` | `USER`, `ADMIN`; solo destinatario | `{"status":"accepted"}` | `Relazione`; errore applicativo `Errore` |
@@ -127,10 +132,13 @@ I nomi `Relazione`, `ElencoRelazioni` ed `Errore` sono etichette descrittive del
 
 ### Richieste e risposte
 
-- Invio: `recipientId` è obbligatorio, non nullo e intero positivo nel dominio `int`. Il mittente è sempre ricavato dal JWT. Non si accetta una nuova relazione verso sé stessi.
+- Ricerca: `nickname` è obbligatorio, viene sottoposto a `trim()`, non deve essere blank e può contenere al massimo 50 caratteri; `limit` predefinito a 10, intero da 1 a 20. I caratteri `\`, `%` e `_` sono trattati letteralmente nel prefisso. I risultati sono ordinati prima con match esatto case-insensitive, poi per nickname case-insensitive e ID crescente. Ogni elemento contiene `userId`, `nickname`, `iconUrl` e `relationship`; i valori di quest’ultimo sono `none`, `incoming_pending`, `outgoing_pending` e `friends`.
+- Invio: è obbligatorio esattamente uno fra `recipientId` e `recipientNickname`. L’ID deve essere un intero positivo nel dominio `int`; il nickname viene sottoposto a `trim()` e risolto con match esatto case-insensitive fra gli account non eliminati. Campo mancante, entrambi i campi, nickname blank o oltre 50 caratteri restituiscono `400`; nickname senza utente attivo restituisce `404`. Il mittente è sempre ricavato dal JWT. Non si accetta una nuova relazione verso sé stessi.
 - Accettazione: `status` è obbligatorio, non nullo e deve essere esattamente la stringa `accepted`; solo il destinatario della richiesta può accettarla.
 - Elenco richieste: `direction` è obbligatorio e deve essere esattamente `incoming` oppure `outgoing`; non esiste un valore predefinito. Nessun altro filtro o ordinamento configurabile è previsto.
 - `Relazione` ha sempre i campi della tabella seguente, compresi quelli il cui valore è `null`. Invio riuscito restituisce `relationship = "outgoing"`; accettazione riuscita restituisce `"friends"`. Le liste includono lo stesso oggetto per ciascun altro utente.
+
+La risposta della ricerca usa anch’essa `{ "items": [...] }`, ma gli elementi sono profili compatti senza timestamp. Non espone email o altri dati privati.
 
 | Campo | Tipo JSON | Significato |
 | --- | --- | --- |

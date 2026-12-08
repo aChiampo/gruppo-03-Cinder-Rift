@@ -11,6 +11,8 @@ import com.benedetto.game_engine.battle.dto.PvpBattleResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -115,7 +117,7 @@ class BattleControllerTest {
                 .andExpect(jsonPath("$.stageNumber").value(1))
                 .andExpect(jsonPath("$.outcome").value(anyOf(is("VICTORY"), is("DEFEAT"), is("DRAW"))))
                 .andExpect(jsonPath("$.tutorialHints").isArray())
-                .andExpect(jsonPath("$.tutorialHints", not(empty())))
+                .andExpect(jsonPath("$.tutorialHints", empty()))
                 .andExpect(jsonPath("$.battleLog").isArray())
                 .andExpect(jsonPath("$.battleLog", not(empty())));
     }
@@ -138,7 +140,7 @@ class BattleControllerTest {
                 .andExpect(jsonPath("$.outcome").value(anyOf(is("VICTORY"), is("DEFEAT"), is("DRAW"))))
                 .andExpect(jsonPath("$.winner").isNotEmpty())
                 .andExpect(jsonPath("$.tutorialHints").isArray())
-                .andExpect(jsonPath("$.tutorialHints", not(empty())))
+                .andExpect(jsonPath("$.tutorialHints", empty()))
                 .andExpect(jsonPath("$.battleLog").isArray())
                 .andExpect(jsonPath("$.battleLog", not(empty())));
     }
@@ -177,7 +179,7 @@ class BattleControllerTest {
     void executeBattle_withInactiveStageEvent_returnsConflict() throws Exception {
         PveBattleRequest request = buildValidRequest();
 
-        mockMvc.perform(post("/api/battle/pve/3")
+        mockMvc.perform(post("/api/battle/pve/stage_event_test")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
@@ -197,6 +199,29 @@ class BattleControllerTest {
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "1, Vance-Meridian Consortium",
+            "2, SENTINEL",
+            "3, Second Dawn",
+            "4, Atomic Eclipse",
+            "5, The Harvest"
+    })
+    void executeBattle_loadsEachCampaignDeckWithoutAnEvent(int number, String name) throws Exception {
+        String stageId = "stage_%02d".formatted(number);
+        mockMvc.perform(post("/api/battle/pve/" + stageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildValidRequest())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stageId").value(stageId))
+                .andExpect(jsonPath("$.stageNumber").value(number))
+                .andExpect(jsonPath("$.stageTitle").value(name))
+                .andExpect(jsonPath("$.enemyName").value(name))
+                .andExpect(jsonPath("$.tutorialHints", empty()))
+                .andExpect(jsonPath("$.outcome").value(anyOf(is("VICTORY"), is("DEFEAT"), is("DRAW"))))
+                .andExpect(jsonPath("$.battleLog", not(empty())));
     }
 
     private PvpBattleRequest buildValidPvpRequest() {

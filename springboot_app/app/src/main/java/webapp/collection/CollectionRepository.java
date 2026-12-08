@@ -12,13 +12,26 @@ import webapp.card.CardReference;
 import webapp.card.CardSearchCriteria;
 import webapp.card.CardSearchSql;
 
-/** Reads collection rows only for the authenticated owner. */
+/** Reads and updates collection rows only for the authenticated owner. */
 @Repository
 public class CollectionRepository {
     private final JdbcClient jdbc;
 
     public CollectionRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public boolean isActiveOwner(int ownerId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = :id AND NOT is_deleted)")
+                .param("id", ownerId).query(Boolean.class).single();
+    }
+
+    public int updateTradableReplica(int ownerId, int cardId, int cardArtId, int quantity) {
+        return jdbc.sql("""
+                UPDATE collections SET tradable_replica = :quantity
+                WHERE id_user = :owner AND id_card = :card AND id_card_art = :art
+                """).param("quantity", quantity).param("owner", ownerId)
+                .param("card", cardId).param("art", cardArtId).update();
     }
 
     public long count(int ownerId, CardSearchCriteria criteria) {

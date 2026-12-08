@@ -1,8 +1,10 @@
 # Catalogo e collezione delle carte
 
+Aggiornamento **2026-12-07**, su richiesta dell'utente: disponibile il PATCH della scambiabilità della propria variante. Il principal determina il proprietario; quantità fra zero e possesso, hold F06 preservati e lock comuni non attendenti. Il client React resta di sola lettura per questo contatore. Contratto nella sezione [Aggiornamento della scambiabilità](#aggiornamento-della-scambiabilita).
+
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: **2026-11-30**, la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. Il contratto HTTP backend resta invariato. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+Ultimo aggiornamento significativo: **2026-12-07**, PATCH della scambiabilità della propria variante su richiesta dell'utente. Il **2026-11-30** la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. I payload di lettura restano invariati; il PATCH aggiunge la scrittura del solo contatore scambiabile. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
 
 Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici script SQL in ordine, confrontati i dati delle 60 nuove carte con i JSON sorgente e verificati 90 asset WebP, collezione dimostrativa di 90 carte, 13 associazioni effetto e i pool dei due pacchetti. Verificata anche un’installazione con nomi preesistenti e salti nelle sequenze. Flyway, test Java, API e PostgreSQL 18 non eseguiti. Schema: [database v1.1](Database/database-schema-v1.1.md).
 
@@ -15,7 +17,7 @@ Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici scrip
 - Filtri concordati: nome, fazione, rarità, tipo, espansione e intervalli inclusivi di energia, attacco, difesa e punti potenza.
 - Ordinamenti concordati: nome, fazione, rarità, energia, attacco, difesa e punti potenza, con direzione crescente o decrescente.
 - Le rotte di consultazione richiedono un bearer token valido secondo F01. La scrittura del catalogo è amministrativa e descritta nel contratto [F10](gestione-amministrativa.md).
-- La collezione non espone scritture dirette: le copie sono gestite dai flussi di dominio, non dal client.
+- Il client può impostare soltanto `tradableReplica` delle proprie varianti tramite il PATCH sotto; il possesso resta gestito dai flussi di dominio.
 - Pianificazione F03 del **2026-11-26**: la [proposta di apertura differita](acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP) prevede accrediti aggregati per carta/arte, lotto atomico e lock non attendente sul possesso; le carte sono restituite direttamente senza persistere il risultato della pesca. Su annotazione dell’utente, le copie estratte incrementano solo `ownedReplica`: `tradableReplica` resta invariato su righe esistenti ed è `0` su righe nuove, anche per duplicati. Le scritture di apertura sono implementate dal 2026-11-27: incremento atomico del solo possesso, in ordine carta/arte, senza cambiare la scambiabilità.
 
 ## Contratto HTTP condiviso
@@ -26,6 +28,7 @@ Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici scrip
 | `GET /api/cards/{cardId}` | Bearer richiesto | Dettaglio di una carta attiva con tutte le varianti grafiche; `404` se non disponibile. |
 | `GET /api/users/me/collections` | Bearer richiesto | Collezione dell'utente autenticato, filtrata e paginata per carta e variante grafica. |
 | `GET /api/users/me/collections/{cardId}/{cardArtId}` | Bearer richiesto | Singola variante posseduta dal chiamante; `404` se assente. |
+| `PATCH /api/users/me/collections/{cardId}/{cardArtId}` | Bearer `USER` o `ADMIN`, solo proprietario | Imposta `tradableReplica`; `200 CollectionItem` con la variante aggiornata. |
 
 Le risposte degli elenchi hanno forma `CardPage<T>`: `items`, `page`, `size`, `totalElements`, `totalPages`. Gli ID sono interi. Nessun parametro di percorso o query seleziona il proprietario della collezione.
 
@@ -118,7 +121,53 @@ Esempio illustrativo:
 }
 ```
 
-`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. Su decisione dell’utente del **2026-11-30**, l’aggiornamento di tale contatore compete alla collezione ed è assunto disponibile come dipendenza F06; la funzione manca nel codice corrente e non è implementata da questa attività. Il futuro scrittore usa il medesimo lock esclusivo utente e rifiuta riduzioni sotto gli hold vivi; questa nota non introduce endpoint di scrittura o nuove regole di incremento. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
+`tradableReplica` è il contatore salvato in `COLLECTIONS`; non sottrae gli hold attivi di F06 e non rappresenta, da solo, la disponibilità netta agli scambi. L'aggiornamento compete alla collezione, come deciso il **2026-11-30**, ed è disponibile dal **2026-12-07** tramite il PATCH seguente. Una collezione vuota restituisce `200` con `items: []` e conteggi a zero.
+
+### Aggiornamento della scambiabilita
+
+```http
+PATCH /api/users/me/collections/{cardId}/{cardArtId}
+Authorization: Bearer <access-token>
+Content-Type: application/json
+```
+
+```json
+{"tradableReplica": 2}
+```
+
+- `tradableReplica` è obbligatorio ed è l'unico campo ammesso: un numero JSON intero nel dominio `int`, non una stringa o un booleano. Il valore sostituisce il contatore, non rappresenta un incremento.
+- Solo il proprietario autenticato può cambiare la propria riga `(id_user, id_card, id_card_art)`. `USER` e `ADMIN` hanno questo stesso permesso sulla propria collezione; nessun ruolo può indicare un altro proprietario. Varianti non possedute, arti non corrispondenti e carte eliminate logicamente restituiscono `404`; il PATCH non crea possesso.
+- Il valore deve rispettare `0 <= tradableReplica <= ownedReplica`. Zero disabilita lo scambio delle copie non prenotate. Le copie già riservate impongono il limite inferiore: la quantità richiesta non può scendere sotto la somma degli hold vivi della precisa variante, anche su più trattative.
+- La transazione `READ COMMITTED` acquisisce guard catalogo condiviso, lock esclusivo dell'utente e lock di inventario/collezione nello stesso ordine dei servizi F06. Ricontrolla l'account attivo dopo il lock utente, valida gli hold con un unico cutoff e aggiorna soltanto `tradable_replica`. I writer di hold condividono il lock utente; non vengono modificati hold o consensi. Hold scaduti esclusi, storage incoerente rifiutato, nessun retry automatico.
+- `200` restituisce la stessa rappresentazione `CollectionItem` della GET di dettaglio, inclusi `ownedReplica` invariato e `tradableReplica` aggiornato. Saldi, possesso, altre varianti e collezioni altrui restano invariati. La richiesta richiede il Bearer; non usa cookie di autenticazione o un token CSRF aggiuntivo.
+
+| Stato PATCH | Condizione |
+| --- | --- |
+| `400` | JSON malformato, corpo mancante, campo mancante o nullo, tipo non intero, campi aggiuntivi o ID di percorso non validi. |
+| `401` | Bearer assente/non valido oppure account non più attivo. |
+| `403` | Ruolo diverso da `USER`/`ADMIN`. |
+| `404` | Variante attiva non posseduta dal principal. |
+| `409` | `TRADABLE_COPIES_RESERVED`: quantità inferiore alle prenotazioni vive. |
+| `415` | Content-Type non supportato. |
+| `422` | Valore negativo, oltre il dominio `int` o maggiore di `ownedReplica`. |
+| `500` | Hold incoerenti (`RESERVATION_STATE_INVALID`) o errore interno. |
+| `503` | Lock occupato o storage delle prenotazioni incompleto: `TEMPORARILY_UNAVAILABLE`. |
+
+## Verifica PATCH del 2026-12-07
+
+Su richiesta dell'utente, implementato il PATCH del solo proprietario nella copia locale `web`, base `c21eff5`, senza migrazioni o dipendenze aggiuntive. Windows, JDK **21.0.11**, PostgreSQL **18.6** (`postgres:18-alpine`) in container temporaneo `cinder-collection-patch-20261207`, database/ruolo `collection_test`, porta solo loopback `127.0.0.1:55436`. Password e chiave JWT casuali, Compose automatico e scheduler token disabilitati. Applicate e validate le **16 migrazioni** V1–V8, V11–V16, V18 e V19; database applicativo non usato.
+
+Con `JAVA_HOME`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `APP_SECURITY_JWT_SECRET` Base64 e `SPRING_DOCKER_COMPOSE_ENABLED=false` configurati per l'ambiente temporaneo, da `springboot_app/app/`:
+
+```powershell
+.\mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" "-Dtest=CollectionTradabilityDatabaseTests,CardCollectionControllerDatabaseTests,TradeReadDatabaseTests,TransactionLocksDatabaseTests" test
+```
+
+Esito finale **BUILD SUCCESS: 137 test superati**, zero fallimenti, errori o casi saltati: **27** nuovi casi [CollectionTradabilityDatabaseTests](../../springboot_app/app/src/test/java/webapp/collection/CollectionTradabilityDatabaseTests.java), **14** di catalogo/collezione, **72** query F06 e **24** lock comuni. La prima compilazione dei test aveva individuato un accesso della nuova fixture a un servizio F01 non pubblico; corretta la fixture usando la registrazione HTTP con CSRF e JWT reali. Nessuna modifica alla visibilità del servizio F01.
+
+I nuovi casi usano MockMvc con sicurezza reale, transazioni committate e connessioni PostgreSQL indipendenti per la contesa: quantità zero/intermedie/massime, GET successiva, proprietà esclusiva anche per ADMIN, stessa variante posseduta da utenti diversi, Bearer assente/non valido, campi aggiuntivi o JSON malformato, negativi/overflow/quantità oltre possesso, varianti assenti e arte errata, hold vivi singoli e aggregati, scadenze, storage incoerente e account già eliminato al ricontrollo. Un caso imposta la scambiabilità via PATCH, avvia una trattativa pubblica, rifiuta una riduzione sotto l'hold, permette il limite esatto e completa tramite l'accettazione F06, verificando possesso e scambiabilità finali di entrambi.
+
+Fixture e utenti di prova rimossi dopo ogni caso; container e volume dati temporanei eliminati a fine verifica. Controllati i collegamenti relativi dei documenti modificati e `git diff --check`. Suite backend completa, browser, frontend e motore di gioco non rieseguiti. Questa verifica non certifica l'intera matrice dei flussi F06.
 
 ## Errori e persistenza
 
