@@ -71,6 +71,7 @@ class TradeReadDatabaseTests {
         jdbc.sql("DELETE FROM current_negotiations WHERE publisher_id IN (:ids) OR responder_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM original_announces WHERE publisher_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM trades_completed WHERE publisher_id IN (:ids) OR responder_id IN (:ids)").param("ids", ids).update();
+        jdbc.sql("DELETE FROM decks WHERE id_user IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM collections WHERE id_user IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM refresh_tokens WHERE id_user IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM inventory WHERE id_user IN (:ids)").param("ids", ids).update();

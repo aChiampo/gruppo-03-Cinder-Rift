@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 
 /** Real PostgreSQL commits, locks and rollbacks in an isolated, disposable schema. */
@@ -121,7 +122,8 @@ class PasswordResetDatabaseTests {
         transactions.registerBean("transactionManager", DataSourceTransactionManager.class,
                 () -> new DataSourceTransactionManager(isolated));
         transactions.registerBean(AuthenticationService.class, () -> new AuthenticationService(
-                accounts, passwords, jwtEncoder, clock, Duration.ofMinutes(15), Duration.ofDays(14)));
+                accounts, mock(StartingResourcesService.class), passwords, jwtEncoder, clock,
+                Duration.ofMinutes(15), Duration.ofDays(14)));
         transactions.refresh();
         authentication = transactions.getBean(AuthenticationService.class);
     }

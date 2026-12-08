@@ -42,6 +42,11 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import webapp.AppApplication;
+import webapp.deck.CardCatalogRepository;
+import webapp.deck.DeckRepository;
+import webapp.deck.DeckService;
+import webapp.deck.DeckValidator;
+import webapp.locking.TransactionLocks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,6 +120,10 @@ class AccountDeletionDatabaseTests {
         context.register(DeletionTestConfiguration.class);
         context.addBeanFactoryPostProcessor(factory -> {
             factory.registerSingleton("accounts", accounts);
+            var locks = new TransactionLocks(jdbc);
+            var decks = new DeckService(new DeckRepository(jdbc), new CardCatalogRepository(jdbc),
+                    application.getBean(DeckValidator.class), locks);
+            factory.registerSingleton("startingResources", new StartingResourcesService(jdbc, locks, decks));
             factory.registerSingleton("transactionManager", new DataSourceTransactionManager(isolated));
         });
         context.refresh();
@@ -460,9 +469,10 @@ class AccountDeletionDatabaseTests {
     @Import({SecurityConfiguration.class, AuthController.class})
     static class DeletionTestConfiguration {
         @Bean
-        AuthenticationService authentication(AccountRepository accounts, PasswordEncoder passwords,
+        AuthenticationService authentication(AccountRepository accounts, StartingResourcesService startingResources,
+                PasswordEncoder passwords,
                 JwtEncoder jwtEncoder, Clock clock) {
-            return new AuthenticationService(accounts, passwords, jwtEncoder, clock,
+            return new AuthenticationService(accounts, startingResources, passwords, jwtEncoder, clock,
                     Duration.ofMinutes(15), Duration.ofDays(14));
         }
     }

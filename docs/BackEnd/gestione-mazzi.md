@@ -1,5 +1,7 @@
 # Gestione e validazione dei mazzi
 
+Aggiornamento F01/F04/F05/D03 del **2026-12-07**: la registrazione crea un `Starting Deck` completo e già sfidabile, con 30 copie possedute e potenza totale 42. Le creature 1-5 della lista iniziale vanno a ROUND1, 6-10 a ROUND2, fino a 21-25 a ROUND5; gli equipaggiamenti vanno in EQUIPMENT. La [dotazione iniziale F01](accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-07) definisce lista, ordine e atomicità. Creazione e validazione completa usano `DeckService`; le API F05 restano invariate.
+
 - Aggiornamento backend del **2026-12-05**: `decks.name` è modificabile in creazione, sostituzione `PUT` e rinomina `PATCH`; V3 è stata modificata direttamente per vincolo esplicito, senza aggiungere file SQL. I database che hanno già applicato V3 richiedono un piano separato di riallineamento Flyway prima del deploy: non usare `repair` per nascondere la differenza di checksum.
 - ID: F05 · Perimetro: confermato; specifica in approfondimento.
 - Implementazione: persistenza, validazione e API REST backend implementate; [editor React con collezione visiva F04](../FrontEnd/gestione-mazzi.md) disponibile. Responsabile: DA DEFINIRE (Software Developer).
