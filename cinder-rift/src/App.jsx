@@ -15,7 +15,6 @@ import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
 import { useToast } from "./hooks/useToast.js";
 import { useAuth } from "./context/AuthContext.jsx";
 import { useChallenges } from "./hooks/useChallenges.js";
-import { processDue } from "./services/challengeStore.js";
 import LandingScreen from "./screens/LandingScreen.jsx";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
@@ -64,22 +63,6 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  // Gli avversari rispondono alle sfide inviate (anche mentre sei in un'altra pagina)
-  useEffect(() => {
-    if (!user) return;
-    const t = setInterval(() => {
-      processDue().forEach((e) =>
-        toast(
-          e.type === "accepted"
-            ? `${e.name} ha accettato la sfida: ${OUTCOME_TXT[e.outcome]}! Vedi lo Storico.`
-            : e.type === "unavailable"
-              ? `La sfida con ${e.name} è stata annullata: seleziona un mazzo sfidabile e inviala di nuovo.`
-              : `${e.name} ha rifiutato la tua sfida.`,
-        ),
-      );
-    }, 1000);
-    return () => clearInterval(t);
-  }, [user, toast]);
 
   // Dopo il logout (o a sessione scaduta) al prossimo accesso si riparte dalla Home
   useEffect(() => {
@@ -151,7 +134,7 @@ export default function App() {
     <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
       <Header page={navPage} setPage={(p) => go(p)} credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)} />
       {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
-      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} />}
+      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} onResult={(result) => { setBattle(result); go("risultato-battaglia") }} />}
       {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
       {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
       {page === "gioca" && (
@@ -161,6 +144,7 @@ export default function App() {
           initial={pageParams}
           go={go}
           toast={toast}
+          onResult={(result) => { setBattle(result); go("risultato-battaglia") }}
         />
       )}
       {page === "campagna" && (
@@ -180,6 +164,7 @@ export default function App() {
           settings={page === "impostazioni"}
           go={go}
           credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
+          onResult={(result) => { setBattle(result); go("risultato-battaglia") }}
         />
       )}
       {page === "negozio" && <ShopScreen onBalance={setShopBalance} />}

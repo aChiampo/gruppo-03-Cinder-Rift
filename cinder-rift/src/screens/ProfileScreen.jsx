@@ -4,8 +4,8 @@ import {
   Music2, Pencil, Settings, Shield, Swords, Trash2, Trophy, UserRound, Volume2,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useChallenges } from '../hooks/useChallenges.js'
 import { getPublicProfile, updateProfile } from '../services/authService.js'
+import { getBattleHistory, toBattleResult } from '../services/pvpService.js'
 import Panel from '../components/ui/Panel.jsx'
 import RequestState from '../components/ui/RequestState.jsx'
 import '../styles/profile.css'
@@ -97,7 +97,7 @@ function ProfileOverview({ user, stats, onSelect, onLogout }) {
           <Stat value={stats.total} label="Partite totali" />
           <Stat value={stats.total ? `${Math.round(stats.wins / stats.total * 100)}%` : '—'} label="Percentuale vittorie" />
         </div>
-        <p className="profile-footnote">Statistiche calcolate dallo storico locale delle sfide concluse; non sono sincronizzate con un servizio statistiche backend.</p>
+        <p className="profile-footnote">Statistiche calcolate dallo storico reale delle partite dell’account.</p>
       </Panel>
 
       <Panel icon={UserRound} title="GESTIONE ACCOUNT">
@@ -121,15 +121,21 @@ function Stat({ value, label }) {
   return <div className="profile-stat"><strong>{value}</strong><span>{label}</span></div>
 }
 
-function ProfileSection({ section, user, token, stats, credits, go, onDelete }) {
+function ProfileSection({ section, user, token, stats, credits, history, historyError, historyLoading, go, onDelete, onResult }) {
   const [values, setValues] = useState({ nickname: user.nickname, email: user.email, iconUrl: user.iconUrl ?? '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
-  const { challenges } = useChallenges()
-  const completed = useMemo(() => challenges.filter((challenge) => challenge.status === 'completed' && RESULT_LABELS[challenge.result?.outcome]), [challenges])
   const { updateUser } = useAuth()
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const completed = useMemo(() => history.map((record) => ({
+    ...record,
+    id: record.id,
+    opponentName: record.opponentName,
+    mode: record.mode,
+    resolvedAt: record.createdAt,
+    result: { outcome: historyOutcome(record, user.id), rewards: record.rewards?.find((reward) => reward.resourceType === 'COBALT_SHARDS') },
+  })), [history, user.id])
 
   const submit = async (event) => {
     event.preventDefault()
@@ -190,7 +196,9 @@ function ProfileSection({ section, user, token, stats, credits, go, onDelete }) 
             <Stat value={stats.draws} label="Pareggi" /><Stat value={stats.total} label="Partite totali" />
             <Stat value={stats.total ? `${Math.round(stats.wins / stats.total * 100)}%` : '—'} label="Percentuale vittorie" />
           </div>
-          <p className="profile-footnote">Lo storico è salvato localmente in questo browser e non proviene da un’API backend.</p>
+          <p className="profile-footnote">
+            {historyLoading ? 'Caricamento dello storico real…' : historyError ? `Storico non disponibile: ${historyError.message}` : 'Statistiche calcolate dallo storico reale delle partite dell’account.'}
+          </p>
           {completed.length ? (
             <div className="match-history">
               {completed.map((challenge) => (
@@ -198,14 +206,14 @@ function ProfileSection({ section, user, token, stats, credits, go, onDelete }) 
                   <span className={`result-dot result-${challenge.result.outcome}`} />
                   <span className="match-history-copy">
                     <strong>{RESULT_LABELS[challenge.result.outcome]}</strong>
-                    <small>Contro {challenge.opponent.name} · {challenge.mode === 'ranked' ? 'Classificata' : 'Amichevole'}</small>
-                    {Number.isFinite(challenge.result.wins?.a) && Number.isFinite(challenge.result.wins?.b) && <small>Round vinti: {challenge.result.wins.a} – {challenge.result.wins.b}{Number.isFinite(challenge.result.rounds) ? ` · ${challenge.result.rounds} round` : ''}</small>}
+                    <small>Contro {challenge.opponentName} · {challenge.mode === 'RANKED' ? 'PVP' : challenge.mode === 'FRIENDLY' ? 'Amichevole' : 'Campagna'}</small>
                   </span>
                   <time>{formatRegistrationDate(challenge.resolvedAt || challenge.createdAt)}</time>
+                  {onResult && <button className="btn-outline" onClick={() => onResult(toBattleResult(challenge, user, challenge.opponentName, challenge.opponentAvatar))}>DETTAGLI</button>}
                 </div>
               ))}
             </div>
-          ) : <p className="empty profile-empty">Non ci sono ancora partite concluse nello storico locale.</p>}
+          ) : <p className="empty profile-empty">Non hai ancora completato nessuna sfida.</p>}
         </>
       )}
       {section === 'achievements' && <StatusNotice icon={Trophy} title="Obiettivi non collegati" text="Il progetto non dispone ancora di un catalogo o di progressi degli obiettivi da mostrare." />}
@@ -213,16 +221,16 @@ function ProfileSection({ section, user, token, stats, credits, go, onDelete }) 
         <>
           <div className="credit-balance"><Coins size={27} /><span><small>Saldo mostrato dall’interfaccia attuale</small><strong>{Number.isFinite(credits) ? credits.toLocaleString('it-IT') : 'Non disponibile'}</strong></span></div>
           <p className="profile-footnote">Il saldo attuale deriva dai dati esposti dall’interfaccia e dalle ricompense locali delle partite; non è disponibile un saldo/registro crediti backend dedicato.</p>
-          {completed.some((challenge) => Number.isFinite(challenge.result?.rewards?.credits)) ? (
+          {completed.some((challenge) => Number.isFinite(challenge.result?.rewards?.amount)) ? (
             <div className="match-history">
-              {completed.filter((challenge) => Number.isFinite(challenge.result?.rewards?.credits)).map((challenge) => (
+              {completed.filter((challenge) => Number.isFinite(challenge.result?.rewards?.amount)).map((challenge) => (
                 <div className="match-history-row" key={challenge.id}>
-                  <Coins size={17} className="credit-row-icon" /><span className="match-history-copy"><strong>Ricompensa partita</strong><small>{challenge.opponent.name}</small></span>
-                  <b>+{challenge.result.rewards.credits.toLocaleString('it-IT')}</b>
+                  <Coins size={17} className="credit-row-icon" /><span className="match-history-copy"><strong>Ricompensa partita</strong><small>{challenge.opponentName}</small></span>
+                  <b>+{challenge.result.rewards.amount.toLocaleString('it-IT')}</b>
                 </div>
               ))}
             </div>
-          ) : <p className="empty profile-empty">Nessuna ricompensa registrata nello storico locale. Lo storico delle spese non è disponibile.</p>}
+          ) : <p className="empty profile-empty">Nessuna ricompensa registrata nello storico reale. Lo storico delle spese non è disponibile.</p>}
         </>
       )}
       {section === 'privacy' && (
@@ -325,21 +333,65 @@ function formatRegistrationDate(value) {
   return Number.isNaN(date.getTime()) ? 'Non disponibile' : date.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-export default function ProfileScreen({ settings = false, go = () => {}, credits = null }) {
+function historyOutcome(record, userId) {
+  if (record.mode === 'PVE') {
+    return record.outcome === 'VICTORY' ? 'win' : record.outcome === 'DEFEAT' ? 'loss' : record.outcome === 'DRAW' ? 'draw' : null
+  }
+  if (record.outcome === 'DRAW') return 'draw'
+  const isPlayerA = record.playerAId === userId
+  if (record.outcome === 'PLAYER_A_WIN') return isPlayerA ? 'win' : 'loss'
+  if (record.outcome === 'PLAYER_B_WIN') return isPlayerA ? 'loss' : 'win'
+  return null
+}
+
+export default function ProfileScreen({ settings = false, go = () => {}, credits = null, onResult }) {
   const { user, token, updateUser, logout, deleteOwnAccount } = useAuth()
-  const { challenges } = useChallenges()
   const [section, setSection] = useState('overview')
   const [publicProfile, setPublicProfile] = useState(null)
+  const [history, setHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState(null)
   const [dateError, setDateError] = useState(null)
   const [dateLoading, setDateLoading] = useState(false)
   const preferences = useLocalPreferences()
   const stats = useMemo(() => {
-    const completed = challenges.filter((challenge) => challenge.status === 'completed')
-    const wins = completed.filter((challenge) => challenge.result?.outcome === 'win').length
-    const losses = completed.filter((challenge) => challenge.result?.outcome === 'loss').length
-    const draws = completed.filter((challenge) => challenge.result?.outcome === 'draw').length
+    const outcomes = history.map((record) => historyOutcome(record, user?.id)).filter(Boolean)
+    const wins = outcomes.filter((outcome) => outcome === 'win').length
+    const losses = outcomes.filter((outcome) => outcome === 'loss').length
+    const draws = outcomes.filter((outcome) => outcome === 'draw').length
     return { wins, losses, draws, total: wins + losses + draws }
-  }, [challenges])
+  }, [history, user?.id])
+
+  useEffect(() => {
+    if (!token || !user?.id) return
+    const controller = new AbortController()
+    setHistoryLoading(true)
+    setHistoryError(null)
+    getBattleHistory(token, controller.signal).then(async (records) => {
+      if (controller.signal.aborted) return
+      const enriched = await Promise.all(records.map(async (record) => {
+        let opponentName = record.mode === 'PVE' ? 'Campagna' : 'Avversario non disponibile'
+        let opponentAvatar = null
+        if (record.mode !== 'PVE') {
+          const opponentId = record.playerAId === user.id ? record.playerBId : record.playerAId
+          if (Number.isInteger(opponentId) && opponentId > 0) {
+            try {
+              const profile = await getPublicProfile(opponentId, token, controller.signal)
+              opponentName = profile.nickname
+              opponentAvatar = profile.iconUrl
+            } catch { /* keep neutral label when profile is unavailable */ }
+          }
+        }
+        return { ...record, opponentName, opponentAvatar }
+      }))
+      if (!controller.signal.aborted) setHistory(enriched)
+    }).catch((error) => {
+      if (!controller.signal.aborted) setHistoryError(error)
+    }).finally(() => {
+      if (!controller.signal.aborted) setHistoryLoading(false)
+    })
+    return () => controller.abort()
+  }, [token, user?.id])
 
   useEffect(() => {
     if (settings || !user?.id || !token || user.registrationDate) return
@@ -365,7 +417,19 @@ export default function ProfileScreen({ settings = false, go = () => {}, credits
           {dateError && <p className="profile-date-error">Data di registrazione non disponibile: {dateError.message}</p>}
         </>
       ) : (
-        <ProfileSection section={section} user={profileUser} token={token} stats={stats} credits={credits} go={setSection} onDelete={deleteOwnAccount} />
+        <ProfileSection
+          section={section}
+          user={profileUser}
+          token={token}
+          stats={stats}
+          credits={credits}
+          history={history}
+          historyError={historyError}
+          historyLoading={historyLoading}
+          go={setSection}
+          onDelete={deleteOwnAccount}
+          onResult={onResult}
+        />
       )}
     </main>
   )

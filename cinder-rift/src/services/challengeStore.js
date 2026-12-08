@@ -12,18 +12,11 @@ import { packDeck, unpackDeck, opponentDeckFor, playerByName, players } from '..
 const KEY = 'cinder-rift.sfide.v1'
 const HOUR = 3600 * 1000
 
-const seedState = () => {
-  const now = Date.now()
-  const mk = (id, name, mode, hoursAgo) => {
-    const p = playerByName(name)
-    return { id, direction: 'received', mode, opponent: { name: p.name, avatar: p.avatar, faction: p.faction }, status: 'pending', createdAt: now - hoursAgo * HOUR, seed: 1000 + id * 17 }
-  }
-  return {
-    seq: 4,
-    earned: { credits: 0, points: 0 },
-    challenges: [mk(1, 'Luca_Storm', 'ranked', 2), mk(2, 'ShadowPlayer', 'friendly', 5), mk(3, 'ZeroMind', 'ranked', 26)],
-  }
-}
+const seedState = () => ({
+  seq: 1,
+  earned: { credits: 0, points: 0 },
+  challenges: [],
+})
 
 function load() {
   try {
@@ -153,4 +146,4 @@ export const timeAgo = (ts) => {
   return d === 1 ? '1 giorno fa' : `${d} giorni fa`
 }
 export const formatDate = (ts) => new Date(ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })
-export const modeLabel = (m) => (m === 'ranked' ? 'Classificata' : 'Amichevole')
+export const modeLabel = (m) => (m === 'ranked' ? 'PVP' : 'Amichevole')

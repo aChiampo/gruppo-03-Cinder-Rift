@@ -17,9 +17,9 @@ ID funzionalità e contratto. Stato corrente nell'[indice generale](../README.md
 - [F04 — Consultazione della collezione](collezione-carte.md)
 - [F05 — Composizione dei mazzi](gestione-mazzi.md)
 - [F06 — Scambi privati e marketplace](scambi-mercato.md)
-- [F07 — Sfide tra utenti](sfide-simulazione.md) — PvE integrato; API Ranked e Amichevoli backend senza client React.
+- [F07 — Sfide tra utenti](sfide-simulazione.md) — PvE integrato; PVP con matchmaking, amici reali, inviti amichevoli e storico reale integrati nel frontend. Stato online e dettaglio round non sono esposti dalle API disponibili.
 - [F07 — Endpoint e payload PvE](../BackEnd/app-battaglie-api.md) — endpoint applicativo e chiamata React implementati; risultato con round, scambi e replay locale. Comportamento server descritto esclusivamente nell'area BackEnd.
-- [F08 — Consultazione dello storico](storico-partite.md) — endpoint backend per partite PvP; chiamata e interfaccia React da realizzare.
+- [F08 — Consultazione dello storico](storico-partite.md) — Home e profilo consultano lo storico reale; un account nuovo mostra uno stato vuoto.
 - [F09 — Pagine informative](pagine-informative.md) — DA DEFINIRE
 - [F10 — Interfaccia di backoffice](gestione-amministrativa.md)
 - [F11 — Accessibilità e interfacce responsive](accessibilita-responsive.md)

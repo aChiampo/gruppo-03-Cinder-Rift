@@ -1,7 +1,7 @@
 # Sfide tra utenti
 
 ID: F07 · Perimetro: confermato; flusso PvE client implementato, client PvP da realizzare.
-Implementazione: React usa il backend PvE e conserva l'ultimo report in memoria; il backend espone coda Ranked e sfide Amichevoli, ma il frontend non ha ancora chiamate o schermate PvP. Responsabile: DA DEFINIRE (Web Developer).
+Implementazione: React usa il backend PvE e conserva l'ultimo report in memoria; il frontend integra ora coda Ranked/PVP, sfide Amichevoli dirette e storico F08. Responsabile: DA DEFINIRE (Web Developer).
 Ultimo aggiornamento significativo: **2026-11-27**, flussi client documentati in base al contratto backend corrente.
 
 ## Integrazione PvE implementata
@@ -10,7 +10,7 @@ Per endpoint, header, payload, codici di errore e vincoli temporali usare esclus
 
 La schermata carica i mazzi dell'utente, richiede lo stage, mostra l'attesa e impedisce un nuovo avvio dalla stessa schermata. Al successo apre `BattleResultScreen`; il report mostrato è navigabile e riproducibile localmente, ma la schermata non consulta lo storico F08. Il backend conserva l'esito PvE e attribuisce il premio; la lettura dello storico resta separata e il client non ha ancora un flusso F08.
 
-## Flusso client PvP da implementare
+## Flusso client PvP implementato
 
 Le API richiedono Bearer JWT F01 e derivano l'utente dal token. Il browser chiama l'applicazione, mai direttamente `game_engine`. Le sequenze seguenti descrivono il contratto disponibile; non attestano componenti React esistenti. Per payload e codici autorevoli vedere [contratto BackEnd F07](../BackEnd/sfide-simulazione.md).
 
@@ -40,7 +40,7 @@ Il polling è HTTP; il backend non dichiara un intervallo o una strategia di bac
 
 Il report PvP è contenuto in `battle` ed è una voce F08 con `mode`, `playerAId`, `playerBId`, `winnerId`, `outcome`, `deckASnapshot`, `deckBSnapshot`, `battleLog`, `rankingDelta` e `createdAt` (oltre all'ID). Per Ranked l'oggetto include anche `rewards`; per Friendly la proprietà è assente e non vengono accreditate Scaglie. `rankingDelta` è fisso a `0`, senza Elo o classifica.
 
-Il client F08 resta da implementare. L'API `GET /api/battles/history` restituisce un array per l'utente autenticato, con filtro facoltativo `mode` e senza paginazione; il contratto canonico è in [Storico F08](../BackEnd/storico-partite.md). Il backend include anche i record PvE con `rewards`; il risultato React corrente non mostra ancora lo storico persistito né `shardsAwarded`.
+L'interfaccia React carica `GET /api/battles/history` per la Home e la sezione statistiche del profilo. Un account senza partite mostra uno stato vuoto; per i record esistenti usa esito, modalità, data e profili pubblici reali disponibili. L'API non espone punteggio round di una partita né nome dell'avversario PvE, quindi il frontend non li inventa. Il contratto è canonico in [Storico F08](../BackEnd/storico-partite.md). Non esiste un indicatore backend dello stato online: la schermata PVP mostra esclusivamente «ricerca in corso» o «avversario trovato» dopo un match reale.
 
 ## Risultato PvE della sessione
 

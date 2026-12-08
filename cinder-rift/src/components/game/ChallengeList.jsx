@@ -1,15 +1,22 @@
 import { useMemo, useState } from 'react'
 import { Inbox, Send, History, Swords, Clock, ChevronRight, X, Trophy } from 'lucide-react'
 import { timeAgo, formatDate, modeLabel } from '../../services/challengeStore.js'
+import RequestState from '../ui/RequestState.jsx'
 
 const TABS = [
   { id: 'received', label: 'Ricevute', icon: Inbox },
   { id: 'sent', label: 'Inviate', icon: Send },
   { id: 'history', label: 'Storico', icon: History },
 ]
-const OUTCOME = { win: ['VITTORIA', 'win'], loss: ['SCONFITTA', 'loss'], draw: ['PAREGGIO', 'draw'] }
+const OUTCOME = {
+  win: ['VITTORIA', 'win'],
+  loss: ['SCONFITTA', 'loss'],
+  draw: ['PAREGGIO', 'draw'],
+  unknown: ['ESITO NON DISPONIBILE', 'muted'],
+}
+const historyModeLabel = (mode) => ({ RANKED: 'PVP', FRIENDLY: 'Amichevole', PVE: 'Campagna' }[mode] ?? 'Partita')
 
-export default function ChallengeList({ challenges, onOpen, onNew, onCancel, onSimulate, onReset }) {
+export default function ChallengeList({ challenges, history = [], historyStatus = 'ready', historyError, onRetryHistory, onOpen, onNew, onCancel }) {
   const [tab, setTab] = useState('received')
 
   const lists = useMemo(() => {
@@ -17,9 +24,9 @@ export default function ChallengeList({ challenges, onOpen, onNew, onCancel, onS
     return {
       received: challenges.filter((c) => c.direction === 'received' && c.status === 'pending').sort(byDate),
       sent: challenges.filter((c) => c.direction === 'sent' && c.status === 'pending').sort(byDate),
-      history: challenges.filter((c) => c.status !== 'pending').sort(byDate),
+      history: [...history].sort(byDate),
     }
-  }, [challenges])
+  }, [challenges, history])
   const items = lists[tab]
 
   return (
@@ -36,7 +43,11 @@ export default function ChallengeList({ challenges, onOpen, onNew, onCancel, onS
         <button className="btn-primary gp-new" onClick={onNew}><Swords size={20} /> NUOVA SFIDA</button>
       </div>
 
-      {items.length === 0 && (
+      {tab === 'history' && historyStatus !== 'ready' && (
+        <RequestState status={historyStatus} error={historyError} retry={onRetryHistory} />
+      )}
+
+      {items.length === 0 && (tab !== 'history' || historyStatus === 'ready') && (
         <div className="gp-empty">
           <Swords size={38} />
           <p>{tab === 'received' ? 'Nessuna sfida in attesa di risposta.' : tab === 'sent' ? 'Non hai sfide inviate in attesa.' : 'Non hai ancora giocato nessuna sfida.'}</p>
@@ -46,21 +57,25 @@ export default function ChallengeList({ challenges, onOpen, onNew, onCancel, onS
 
       <ul className="gp-rows">
         {items.map((c) => {
-          const done = c.status === 'completed'
-          const [label, cls] = done ? OUTCOME[c.result.outcome] : [{ declined: 'RIFIUTATA', cancelled: 'ANNULLATA' }[c.status], 'muted']
+          const done = tab === 'history' || c.status === 'completed'
+          const [label, cls] = done
+            ? OUTCOME[tab === 'history' ? c.outcome : c.result?.outcome] ?? OUTCOME.unknown
+            : [{ declined: 'RIFIUTATA', cancelled: 'ANNULLATA' }[c.status], 'muted']
           return (
             <li key={c.id} className="gp-row">
               <img className="avatar" src={c.opponent.avatar} alt="" />
               <div className="grow">
                 <strong>{c.opponent.name}</strong>
                 <small>
-                  {c.direction === 'sent' ? 'Inviata a' : 'Ricevuta da'} {c.opponent.name} • {modeLabel(c.mode)} •{' '}
-                  {c.status === 'pending' ? timeAgo(c.createdAt) : formatDate(c.resolvedAt ?? c.createdAt)}
+                  {tab === 'history'
+                    ? `Contro ${c.opponent.name} • ${historyModeLabel(c.mode)} • ${Number.isFinite(c.createdAt) ? formatDate(c.createdAt) : 'Data non disponibile'}`
+                    : <>{c.direction === 'sent' ? 'Inviata a' : 'Ricevuta da'} {c.opponent.name} • {modeLabel(c.mode)} •{' '}
+                      {c.status === 'pending' ? timeAgo(c.createdAt) : formatDate(c.resolvedAt ?? c.createdAt)}</>}
                 </small>
               </div>
 
               {tab === 'history' && <span className={`gp-badge ${cls}`}>{label}</span>}
-              {tab === 'history' && done && <span className="gp-score"><Trophy size={15} /> {c.result.wins.a} - {c.result.wins.b}</span>}
+              {tab === 'history' && c.score && <span className="gp-score"><Trophy size={15} /> {c.score[0]} - {c.score[1]}</span>}
 
               {tab === 'received' && <button className="btn-outline" onClick={() => onOpen(c)}>RISPONDI <ChevronRight size={14} /></button>}
               {tab === 'sent' && (
@@ -75,10 +90,6 @@ export default function ChallengeList({ challenges, onOpen, onNew, onCancel, onS
         })}
       </ul>
 
-      <div className="gp-foot">
-        <button className="link" onClick={onSimulate}>Simula sfida in arrivo</button>
-        <button className="link" onClick={onReset}>Ripristina dati demo</button>
-      </div>
     </section>
   )
 }

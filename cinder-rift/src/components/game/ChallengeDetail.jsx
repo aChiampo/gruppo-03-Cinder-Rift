@@ -43,7 +43,7 @@ export default function ChallengeDetail({ challenge: c, user, onAccept, onDeclin
       <div className="gp-versus">
         <div className="gp-who"><img className="avatar lg cyan" src={user.avatar} alt="" /><strong>{user.name}</strong><small>{user.rankingPoints ?? 0} punti</small></div>
         <div className="gp-vs">VS</div>
-        <div className="gp-who"><img className="avatar lg red" src={c.opponent.avatar} alt="" /><strong>{c.opponent.name}</strong><small>{factionById[c.opponent.faction].label} • {timeAgo(c.createdAt)}</small></div>
+        <div className="gp-who"><img className="avatar lg red" src={c.opponent.avatar} alt="" /><strong>{c.opponent.name}</strong><small>{c.opponent.faction && factionById[c.opponent.faction] ? factionById[c.opponent.faction].label : 'Amico'} • {timeAgo(c.createdAt)}</small></div>
       </div>
 
       <ul className="gp-facts">
