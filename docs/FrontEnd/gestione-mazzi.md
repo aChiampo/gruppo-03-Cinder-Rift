@@ -1,7 +1,7 @@
 # Composizione dei mazzi
 
 ID: F05 · Perimetro: confermato; specifica in approfondimento.
-Implementazione frontend: editor React con CRUD F05 e selezione visiva dalla collezione privata F04. Il backend espone le rotte HTTP F05 documentate nel [contratto BackEnd](../BackEnd/gestione-mazzi.md#api-http-implementate). Responsabile: DA DEFINIRE (Web Developer).
+Implementazione frontend: editor React con CRUD F05, nome del mazzo collegato alle API di creazione/rinomina e selezione visiva dalla collezione privata F04. Il backend espone le rotte HTTP F05 documentate nel [contratto BackEnd](../BackEnd/gestione-mazzi.md#api-http-implementate). Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
 Ultimo aggiornamento significativo: **2026-11-22**, su richiesta dell'utente di mostrare le carte possedute e aggiungerle agli slot tramite clic o trascinamento, ridurre le carte del selettore, unificare la selezione di round ed equipaggiamenti e filtrare le creature per energia. I controlli server di energia e potenza restano quelli del contratto F05.
@@ -20,6 +20,7 @@ Ultimo aggiornamento significativo: **2026-11-22**, su richiesta dell'utente di 
 - La disponibilità conta le copie della precisa variante già presenti nell'intero mazzo corrente. Rimuovere una copia libera lo slot e ripristina la disponibilità. Il server resta responsabile della validazione completa, compresi energia, potenza, rarità e limiti delle copie per carta.
 - Il riepilogo mostra copie ed energia per destinazione nell'ordine ROUND1, ROUND2, ROUND3, ROUND4, ROUND5, EQUIPMENT, indipendentemente dall'ordine delle proprietà restituite dal server (correzione del **2026-11-22**, su richiesta dell'utente).
 - Selezionare o creare un mazzo abilita l'inserimento dopo il caricamento. Caricamento, errore con riprova e collezione senza risultati hanno messaggi distinti; durante le scritture l'editor è disabilitato. Le aggiunte sono annunciate con uno stato accessibile e gli errori con un avviso.
+- Il campo **Nome del mazzo** accetta da 1 a 60 caratteri. Per un nuovo mazzo il nome viene inviato nel `POST /api/users/me/decks`; per un mazzo esistente viene aggiornato con `PATCH /api/decks/{deckId}` senza modificare le carte. Il salvataggio/verifica dell'editor mantiene il flusso F05 già esistente.
 - Il salvataggio conserva il payload F05 esistente. Le posizioni degli slot sono stato locale di editing: il contratto persiste copie e destinazioni, senza un indice di posizione. Al caricamento e dopo il salvataggio le copie vengono mostrate in slot consecutivi; i vuoti intermedi non sono persistiti. Le copie prive di metadati F04 restano visibili tramite identificativi e rimovibili.
 
 ## Verifiche e limiti

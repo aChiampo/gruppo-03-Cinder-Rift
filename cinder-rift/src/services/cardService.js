@@ -46,6 +46,25 @@ export const getCatalog = (params = {}, options = {}) => readPage(ENDPOINTS.card
 /** GET /api/users/me/collections; the owner is always determined by the Bearer token. */
 export const getCollection = (params = {}, options = {}) => readPage(ENDPOINTS.collection, params, options, false)
 
+/** PATCH /api/users/me/collections/{cardId}/{cardArtId}; updates only the owner's tradable count. */
+export async function updateCollectionTradability(cardId, cardArtId, tradableReplica, options = {}) {
+  if (!positiveId(cardId) || !positiveId(cardArtId) || !count(tradableReplica)) {
+    throw new ApiError('Quantità scambiabile non valida.', 400)
+  }
+  const item = await apiFetch(ENDPOINTS.collectionItem(cardId, cardArtId), {
+    ...options,
+    method: 'PATCH',
+    body: { tradableReplica },
+  })
+  return cardPage({
+    items: [item],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1,
+  }, false).items[0]
+}
+
 /** Read all collection pages for the deck picker, retaining each owned artwork row. */
 export async function getDeckCollection(options = {}) {
   const cards = []

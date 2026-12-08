@@ -1,4 +1,5 @@
-import { Swords, Shield, Gem, Zap, Sparkles, Timer, Layers } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Swords, Shield, Gem, Zap, Sparkles, Timer, Layers, Repeat2 } from 'lucide-react'
 import Hex from '../ui/Hex.jsx'
 import FactionIcon from '../ui/FactionIcon.jsx'
 import CardArt from './CardArt.jsx'
@@ -12,7 +13,67 @@ function Row({ icon, label, children }) {
   )
 }
 
-export default function CardDetail({ card }) {
+function TradableCopiesControl({ card, onSave }) {
+  const [value, setValue] = useState(String(card.tradable))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const numericValue = Number(value)
+  const valid = /^\d+$/.test(value) && Number.isSafeInteger(numericValue) &&
+    numericValue >= 0 && numericValue <= card.owned
+  const changed = valid && numericValue !== card.tradable
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!changed || busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await onSave(card, numericValue)
+      setValue(String(updated.tradable))
+      setNotice('Copie scambiabili aggiornate.')
+    } catch (cause) {
+      setError(cause?.message || 'Impossibile aggiornare le copie scambiabili.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="tradability-control" onSubmit={submit}>
+      <label htmlFor={`tradable-copies-${card.id}`}>Copie da rendere scambiabili</label>
+      <div className="tradability-control__actions">
+        <input
+          id={`tradable-copies-${card.id}`}
+          type="number"
+          min="0"
+          max={card.owned}
+          step="1"
+          inputMode="numeric"
+          value={value}
+          disabled={busy}
+          aria-describedby={`tradable-hint-${card.id}`}
+          onChange={(event) => {
+            setValue(event.target.value)
+            setError('')
+            setNotice('')
+          }}
+        />
+        <button type="submit" className="btn-primary small" disabled={!changed || busy}>
+          <Check size={16} /> {busy ? 'SALVATAGGIO…' : 'SALVA'}
+        </button>
+      </div>
+      <small id={`tradable-hint-${card.id}`}>
+        Da 0 a {card.owned}. Le copie già riservate in uno scambio non possono essere rimosse dalla disponibilità.
+      </small>
+      {error && <p className="tradability-control__error" role="alert">{error}</p>}
+      {notice && <p className="tradability-control__notice" role="status">{notice}</p>}
+    </form>
+  )
+}
+
+export default function CardDetail({ card, onUpdateTradability }) {
   const color = cardColor(card)
   const rarity = rarityById[card.rarity]
   const isCreature = card.type === 'creature'
@@ -52,6 +113,7 @@ export default function CardDetail({ card }) {
         <Row icon={<Zap size={17} />} label="Costo energia">{card.energy}</Row>
         <Row icon={<Sparkles size={17} />} label="Punti potenza">{card.power}</Row>
         {card.owned !== undefined && <Row icon={<Layers size={17} />} label="Copie possedute">{card.owned}</Row>}
+        {card.tradable !== undefined && <Row icon={<Repeat2 size={17} />} label="Copie scambiabili">{card.tradable}</Row>}
         {isCreature ? (
           <>
             <Row icon={<Swords size={17} />} label="Attacco">{card.attack}</Row>
@@ -61,6 +123,10 @@ export default function CardDetail({ card }) {
           <Row icon={<Timer size={17} />} label="Durata">{card.duration}</Row>
         )}
       </ul>
+
+      {card.owned !== undefined && onUpdateTradability && (
+        <TradableCopiesControl key={card.id} card={card} onSave={onUpdateTradability} />
+      )}
 
       {(isCreature ? card.flavor || card.lore : card.effect || card.flavor) && (
       <blockquote className="detail-quote">

@@ -15,7 +15,7 @@ import { useDeckCollection } from '../hooks/useDeckCollection.js'
 import { cardKey } from '../models/cards.js'
 import { toBuilderCard, FACTION_LABEL, RARITY_LABEL } from '../models/cardApi.js'
 import { cardFitsDestination, availableCopies, SLOTS_PER_GROUP } from '../models/deckBuilder.js'
-import { createDeck, getDeck, saveDeck, deleteDeck } from '../services/deckService.js'
+import { createDeck, getDeck, saveDeck, renameDeck, deleteDeck } from '../services/deckService.js'
 
 const ROUNDS = [1, 2, 3, 4, 5]
 const factionOptions = ['Tutte', ...Object.values(FACTION_LABEL)]
@@ -37,6 +37,8 @@ export default function DeckScreen({ initial, toast = () => {} }) {
   const collection = useDeckCollection()
 
   const [deckId, setDeckId] = useState(() => asDeckId(initial?.editDeckId)) // null = mazzo nuovo, non ancora salvato
+  const [deckName, setDeckName] = useState('Mazzo')
+  const [nameDirty, setNameDirty] = useState(false)
   const [entries, setEntries] = useState([]) // [{ cardId, cardArtId, destination }]
   const [challengeable, setChallengeable] = useState(false)
   const [validation, setValidation] = useState(null) // risposta del server all'ultimo caricamento/salvataggio
@@ -75,6 +77,8 @@ export default function DeckScreen({ initial, toast = () => {} }) {
   const apply = (value) => {
     loadedId.current = value.id
     setDeckId(value.id)
+    setDeckName(value.name)
+    setNameDirty(false)
     setEntries(value.entries.map(entryOf))
     setChallengeable(value.isChallengeable)
     setValidation(value.validation)
@@ -155,37 +159,54 @@ export default function DeckScreen({ initial, toast = () => {} }) {
     lock.current = true; setBusy(true); setError(null)
     try { await operation() } catch (err) { setError(err) } finally { lock.current = false; setBusy(false) }
   }
-  const confirmDiscard = () => !dirty || window.confirm('Scartare le modifiche non salvate?')
+  const confirmDiscard = () => (!dirty && !nameDirty) || window.confirm('Scartare le modifiche non salvate?')
 
   const startNew = () => {
     if (!confirmDiscard()) return
     loadedId.current = null
-    setDeckId(null); setEntries([]); setChallengeable(false); setValidation(null); setDirty(false); setError(null); setLoading(false)
+    setDeckId(null); setDeckName('Mazzo'); setNameDirty(false); setEntries([]); setChallengeable(false); setValidation(null); setDirty(false); setError(null); setLoading(false)
   }
   const selectDeck = (value) => {
     if (!confirmDiscard()) return
     if (value === '') return startNew()
     loadedId.current = null
-    setDeckId(Number(value)); setEntries([]); setValidation(null); setDirty(false)
+    setDeckId(Number(value)); setDeckName(''); setNameDirty(false); setEntries([]); setValidation(null); setDirty(false)
   }
   // Un mazzo nuovo si crea (POST /api/users/me/decks) e poi si salva (PUT /api/decks/{id}) con le sue carte
   const save = () => run(async () => {
     let id = deckId
-    if (id === null) {
-      id = (await createDeck(tokenRef.current)).id
+    const creating = id === null
+    const renaming = nameDirty
+    if (creating) {
+      const created = await createDeck(tokenRef.current, deckName)
+      id = created.id
       loadedId.current = id
       setDeckId(id)
+      setDeckName(created.name)
+      setNameDirty(false)
+      setValidation(created.validation)
+      setDirty(true)
+    } else if (renaming) {
+      const renamed = await renameDeck(id, deckName, tokenRef.current)
+      setDeckName(renamed.name)
+      setNameDirty(false)
+      if (!dirty) setValidation(renamed.validation)
     }
-    const saved = await saveDeck(id, entries, challengeable, tokenRef.current)
-    apply(saved)
-    decks.retry()
-    toast(saved.isChallengeable ? 'Mazzo salvato e verificato: SFIDABILE.' : 'Mazzo salvato: NON SFIDABILE.')
+    if (creating || dirty) {
+      const saved = await saveDeck(id, entries, challengeable, tokenRef.current)
+      apply(saved)
+      decks.retry()
+      toast(saved.isChallengeable ? 'Mazzo salvato e verificato: SFIDABILE.' : 'Mazzo salvato: NON SFIDABILE.')
+    } else if (renaming) {
+      decks.retry()
+      toast('Nome del mazzo aggiornato.')
+    }
   })
   const remove = () => run(async () => {
     if (!window.confirm(`Eliminare il Mazzo #${deckId}? L’operazione non si può annullare.`)) return
     await deleteDeck(deckId, tokenRef.current)
     loadedId.current = null
-    setDeckId(null); setEntries([]); setChallengeable(false); setValidation(null); setDirty(false)
+    setDeckId(null); setDeckName('Mazzo'); setNameDirty(false); setEntries([]); setChallengeable(false); setValidation(null); setDirty(false)
     decks.retry()
     toast('Mazzo eliminato.')
   })
@@ -193,6 +214,14 @@ export default function DeckScreen({ initial, toast = () => {} }) {
   const editingDisabled = busy || loading
   const myDecks = decks.data ?? []
   const savedChallengeable = myDecks.find((deck) => deck.id === deckId)?.isChallengeable
+  const validName = deckName.trim().length > 0 && deckName.trim().length <= 60
+  const saveLabel = busy
+    ? 'SALVATAGGIO E VERIFICA…'
+    : deckId === null
+      ? 'CREA E SALVA MAZZO'
+      : nameDirty && !dirty
+        ? 'SALVA NOME'
+        : 'Salva e verifica'
 
   return (
     <div className="deck-builder-page">
@@ -247,6 +276,19 @@ export default function DeckScreen({ initial, toast = () => {} }) {
             </label>
             <button type="button" className="deck-switcher__new" onClick={startNew} disabled={busy}><Plus size={15} /> Nuovo</button>
           </div>
+          <label className="deck-name-field" htmlFor="deck-name">
+            <span>Nome del mazzo</span>
+            <input
+              id="deck-name"
+              type="text"
+              value={deckName}
+              maxLength={60}
+              placeholder="Inserisci un nome"
+              disabled={editingDisabled}
+              onChange={(event) => { setDeckName(event.target.value); setNameDirty(true) }}
+            />
+            <small>Da 1 a 60 caratteri. Il nome viene salvato con il mazzo.</small>
+          </label>
           {decks.status === 'error' && <RequestState status="error" error={decks.error} retry={decks.retry} />}
 
           {error && <RequestState status="error" error={error} retry={deckId !== null && loadedId.current !== deckId ? () => setRevision((n) => n + 1) : undefined} />}
@@ -279,12 +321,12 @@ export default function DeckScreen({ initial, toast = () => {} }) {
           <DeckSummary
             validation={summary}
             onVerify={save}
-            verifyLabel={busy ? 'SALVATAGGIO E VERIFICA…' : 'Salva e verifica'}
-            verifyDisabled={busy || loading || (deckId !== null && !dirty)}
+            verifyLabel={saveLabel}
+            verifyDisabled={busy || loading || !validName || (deckId !== null && !dirty && !nameDirty)}
           />
           <DeckValidation validation={serverResult} />
-          <div className={`deck-automatic-status ${dirty ? 'pending' : savedChallengeable ? 'valid' : 'invalid'}`} role="status">
-            {dirty ? 'STATO: DA VERIFICARE' : savedChallengeable ? 'STATO: SFIDABILE' : 'STATO: NON SFIDABILE'}
+          <div className={`deck-automatic-status ${dirty || nameDirty ? 'pending' : savedChallengeable ? 'valid' : 'invalid'}`} role="status">
+            {dirty ? 'STATO: DA VERIFICARE' : nameDirty ? 'NOME: DA SALVARE' : savedChallengeable ? 'STATO: SFIDABILE' : 'STATO: NON SFIDABILE'}
           </div>
           <label className="deck-challengeable">
             <input type="checkbox" checked={challengeable} disabled={editingDisabled} onChange={(e) => { setChallengeable(e.target.checked); setDirty(true) }} />
