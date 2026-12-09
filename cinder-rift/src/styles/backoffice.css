@@ -79,27 +79,7 @@
   box-shadow: 0 0 16px #44c3f42e;
 }
 
-/* Banner info / warning / error */
-.bo-preview-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 16px;
-  border: 1px solid #44c3f477;
-  border-radius: 8px;
-  background: #44c3f414;
-  color: #bcecff;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.bo-preview-banner svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--cyan);
-}
-
-.bo-preview-banner code,
+/* Banner warning / error */
 .bo-notice code,
 .bo-section-hint code,
 .bo-modal code {

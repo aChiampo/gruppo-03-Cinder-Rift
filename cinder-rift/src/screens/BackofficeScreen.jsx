@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Info, Layers, Package, Shield } from 'lucide-react'
+import { Layers, Package, Shield } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { fetchCardCatalogLookups } from '../services/adminService.js'
-import { isDevAdminPreview } from '../utils/adminAccess.js'
 import CardManagementTab from '../components/backoffice/CardManagementTab.jsx'
 import PackManagementTab from '../components/backoffice/PackManagementTab.jsx'
 import AdminErrorBanner from '../components/backoffice/AdminErrorBanner.jsx'
@@ -20,7 +19,6 @@ export default function BackofficeScreen({ toast }) {
   const [lookups, setLookups] = useState(EMPTY_LOOKUPS)
   const [lookupsLoading, setLookupsLoading] = useState(true)
   const [lookupsError, setLookupsError] = useState(null)
-  const devPreview = isDevAdminPreview(user)
 
   const refreshLookups = useCallback(async (signal) => {
     if (!token) return
@@ -77,15 +75,6 @@ export default function BackofficeScreen({ toast }) {
           </button>
         </div>
       </header>
-
-      {devPreview && (
-        <div className="bo-preview-banner" role="status">
-          <Info size={18} />
-          <span>
-            <strong>Modalità anteprima sviluppo attiva (<code>?adminPreview=1</code>):</strong> stai visualizzando il backoffice con ruolo <code>{user?.role || 'OSPITE'}</code>. Le letture pubbliche funzionano, mentre le scritture su <code>/api/admin/**</code> richiedono un account <code>ADMIN</code> reale (altrimenti il backend risponderà <code>HTTP 403</code>).
-          </span>
-        </div>
-      )}
 
       {lookupsError && (
         <AdminErrorBanner error={lookupsError} onDismiss={() => setLookupsError(null)} />
