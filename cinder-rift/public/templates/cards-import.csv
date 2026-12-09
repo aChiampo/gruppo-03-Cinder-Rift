@@ -1,0 +1,3 @@
+name,description,typeId,energyCost,power,rarityId,attack,defense,factionId,expansionId,standardImageUrl,extendedArtImageUrl,fullArtImageUrl,alternateArtImageUrl
+Example Scout,"Example description, with a comma",,1,1,,3,2,,,,,,
+Example Shield,Example equipment,,1,1,,0,2,,,,,,
