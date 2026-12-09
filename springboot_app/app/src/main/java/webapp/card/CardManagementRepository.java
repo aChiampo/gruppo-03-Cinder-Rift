@@ -5,14 +5,18 @@ import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
+import webapp.effect.CardEffectWriteRequest;
 
 /** Writes catalog cards and protects existing collection and deck references. */
 @Repository
 public class CardManagementRepository {
     private final JdbcClient jdbc;
+    private final JsonMapper json;
 
-    public CardManagementRepository(JdbcClient jdbc) {
+    public CardManagementRepository(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public int create(CardWriteRequest card) {
@@ -40,6 +44,7 @@ public class CardManagementRepository {
                 .query(Integer.class)
                 .single();
         replaceArtworks(cardId, card.artworks());
+        replaceEffects(cardId, card.effects());
         return cardId;
     }
 
@@ -93,6 +98,7 @@ public class CardManagementRepository {
                 .param("expansionId", card.expansionId())
                 .update();
         replaceArtworks(cardId, card.artworks());
+        replaceEffects(cardId, card.effects());
     }
 
     public void softDelete(int cardId) {
@@ -156,6 +162,25 @@ public class CardManagementRepository {
                     .param("cardId", cardId)
                     .param("artCode", artwork.artCode())
                     .param("imageUrl", artwork.imageUrl())
+                    .update();
+        }
+    }
+
+    private void replaceEffects(int cardId, List<CardEffectWriteRequest> effects) {
+        jdbc.sql("DELETE FROM card_effects WHERE card_id = :cardId")
+                .param("cardId", cardId)
+                .update();
+        for (int index = 0; index < effects.size(); index++) {
+            CardEffectWriteRequest effect = effects.get(index);
+            int executionOrder = effect.executionOrder() == null ? index + 1 : effect.executionOrder();
+            jdbc.sql("""
+                    INSERT INTO card_effects (card_id, effect_id, parameters, execution_order)
+                    VALUES (:cardId, :effectId, CAST(:parameters AS jsonb), :executionOrder)
+                    """)
+                    .param("cardId", cardId)
+                    .param("effectId", effect.effectId())
+                    .param("parameters", json.writeValueAsString(effect.parameters()))
+                    .param("executionOrder", executionOrder)
                     .update();
         }
     }

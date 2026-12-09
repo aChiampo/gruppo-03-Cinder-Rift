@@ -8,16 +8,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
+import webapp.effect.CardEffectItem;
 
 /** Reads cards not logically deleted and all their artwork variants with bounded queries. */
 @Repository("cardApiCatalogRepository")
 public class CardCatalogRepository {
     private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+    @Autowired
+    public CardCatalogRepository(JdbcClient jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
 
     public CardCatalogRepository(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+        this(jdbc, JsonMapper.builder().build());
     }
 
     public long count(CardSearchCriteria criteria) {
@@ -47,10 +57,12 @@ public class CardCatalogRepository {
             return List.of();
         }
         Map<Integer, List<CardArtwork>> artworks = findArtworks(rows.stream().map(CardCatalogRow::id).toList());
+        Map<Integer, List<CardEffectItem>> effects = findEffects(rows.stream().map(CardCatalogRow::id).toList());
         return rows.stream()
                 .map(row -> new CardCatalogItem(row.id(), row.name(), row.faction(), row.rarity(),
                         row.energyCost(), row.attack(), row.defense(), row.power(), row.type(),
-                        row.expansion(), artworks.getOrDefault(row.id(), List.of())))
+                        row.expansion(), artworks.getOrDefault(row.id(), List.of()),
+                        effects.getOrDefault(row.id(), List.of())))
                 .toList();
     }
 
@@ -73,7 +85,8 @@ public class CardCatalogRepository {
         CardCatalogRow row = rows.getFirst();
         return Optional.of(new CardCatalogItem(row.id(), row.name(), row.faction(), row.rarity(),
                 row.energyCost(), row.attack(), row.defense(), row.power(), row.type(), row.expansion(),
-                findArtworks(List.of(cardId)).getOrDefault(cardId, List.of())));
+                findArtworks(List.of(cardId)).getOrDefault(cardId, List.of()),
+                findEffects(List.of(cardId)).getOrDefault(cardId, List.of())));
     }
 
     private Map<Integer, List<CardArtwork>> findArtworks(List<Integer> cardIds) {
@@ -92,6 +105,29 @@ public class CardCatalogRepository {
                 .forEach(entry -> artworks.computeIfAbsent(entry.getKey(), ignored -> new ArrayList<>())
                         .add(entry.getValue()));
         return artworks;
+    }
+
+    private Map<Integer, List<CardEffectItem>> findEffects(List<Integer> cardIds) {
+        Map<Integer, List<CardEffectItem>> effects = new HashMap<>();
+        if (cardIds.isEmpty()) return effects;
+        jdbc.sql("""
+                SELECT ce.card_id, ce.id, ce.effect_id, e.code, e.description,
+                       ce.parameters::text AS parameters, ce.execution_order
+                FROM card_effects ce
+                JOIN effects e ON e.id = ce.effect_id
+                WHERE ce.card_id IN (:cardIds)
+                ORDER BY ce.card_id, ce.execution_order
+                """)
+                .param("cardIds", cardIds)
+                .query((row, rowNumber) -> Map.entry(row.getInt("card_id"),
+                        new CardEffectItem(row.getInt("id"), row.getInt("effect_id"),
+                                row.getString("code"), row.getString("description"),
+                                json.readTree(row.getString("parameters")),
+                                row.getInt("execution_order"))))
+                .list()
+                .forEach(entry -> effects.computeIfAbsent(entry.getKey(), ignored -> new ArrayList<>())
+                        .add(entry.getValue()));
+        return effects;
     }
 
     private static CardCatalogRow mapCard(ResultSet row, int rowNumber) throws SQLException {
