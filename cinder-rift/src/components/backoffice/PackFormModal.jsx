@@ -238,9 +238,9 @@ function CatalogCardPicker({ activeSlotKey, token, onSelect, onClose }) {
   )
 }
 
-function buildCreateState(catalogLookups, packLookups) {
+function buildCreateState(catalogLookups, packLookups, slotPullTypes) {
   const defaultCardNumber = 5
-  const defaultSlotId = packLookups.slotPullTypes[0]?.id ? String(packLookups.slotPullTypes[0].id) : ''
+  const defaultSlotId = slotPullTypes[0]?.id ? String(slotPullTypes[0].id) : ''
   const defaultArtRateId = packLookups.artworkPullRates[0]?.id ? String(packLookups.artworkPullRates[0].id) : ''
   const defaultRarityCode = catalogLookups.rarities[0]?.code || 'COMMON'
   const bestRarityCode = catalogLookups.rarities[catalogLookups.rarities.length - 1]?.code || 'LEGENDARY'
@@ -304,6 +304,7 @@ export default function PackFormModal({
   packId,
   catalogLookups,
   packLookups,
+  slotPullTypes = [],
   token,
   onSaved,
   onClose,
@@ -312,7 +313,7 @@ export default function PackFormModal({
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState(null)
   const [loadedPack, setLoadedPack] = useState(null)
-  const [form, setForm] = useState(() => buildCreateState(catalogLookups, packLookups))
+  const [form, setForm] = useState(() => buildCreateState(catalogLookups, packLookups, slotPullTypes))
   const [fallbackFilters, setFallbackFilters] = useState({
     allowed_factions: '',
     allowed_types: '',
@@ -370,14 +371,14 @@ export default function PackFormModal({
   }, [packLookups.artworkPullRates, loadedPack])
 
   const slotTypeOptions = useMemo(() => {
-    const map = new Map(packLookups.slotPullTypes.map((item) => [item.id, item]))
+    const map = new Map(slotPullTypes.map((item) => [item.id, item]))
     if (Array.isArray(loadedPack?.slot_pull_types)) {
       for (const slot of loadedPack.slot_pull_types) {
         if (slot?.id && !map.has(slot.id)) map.set(slot.id, slot)
       }
     }
     return [...map.values()].sort((a, b) => a.id - b.id)
-  }, [packLookups.slotPullTypes, loadedPack])
+  }, [slotPullTypes, loadedPack])
 
   const rarityCodeOptions = useMemo(() => {
     const set = new Set(catalogLookups.rarities.map((r) => r.code).filter(Boolean))
