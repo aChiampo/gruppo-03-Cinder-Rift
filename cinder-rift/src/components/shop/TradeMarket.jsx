@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, Bell, Check, ChevronLeft, ChevronRight,
-  Clock3, Megaphone, RefreshCw, Search, UserRound, Users, X,
+  Clock3, FileText, Megaphone, RefreshCw, Search, Trash2, UserRound, Users, X,
 } from 'lucide-react'
 import { getPublicProfile } from '../../services/authService.js'
 import { ApiError } from '../../services/api.js'
 import {
-  acceptNegotiation, getFullCardCatalog, getMarketplaceAnnouncements,
+  acceptNegotiation, cancelAnnouncement, getFullCardCatalog, getMarketplaceAnnouncements, getMyAnnouncements,
   getMyNegotiations, getNegotiation, getOwnTradableCards,
   publishPublicAnnouncement, rejectNegotiation, replaceNegotiationOffer,
   startPublicNegotiation,
@@ -171,12 +171,24 @@ function requestStatus(negotiation, userId) {
   return 'Consensi registrati'
 }
 
+function announcementStatusLabel(status) {
+  return {
+    PUBLISHED: 'Pubblicato',
+    PENDING: 'In trattativa',
+    EXPIRED: 'Scaduto',
+    COMPLETED: 'Completato',
+    CANCELLED: 'Annullato',
+  }[status] || status
+}
+
 export default function TradeMarket({ token, user }) {
   const [section, setSection] = useState('announcements')
   const [marketPage, setMarketPage] = useState(0)
+  const [myAnnouncementPage, setMyAnnouncementPage] = useState(0)
   const [requestPage, setRequestPage] = useState(0)
   const [requestFilter, setRequestFilter] = useState('all')
   const [marketReload, setMarketReload] = useState(0)
+  const [myAnnouncementReload, setMyAnnouncementReload] = useState(0)
   const [requestReload, setRequestReload] = useState(0)
   const [resourceReload, setResourceReload] = useState(0)
   const [detailReload, setDetailReload] = useState(0)
@@ -185,6 +197,7 @@ export default function TradeMarket({ token, user }) {
   const [catalogState, setCatalogState] = useState({ status: 'loading', cards: [], error: null })
   const [tradableState, setTradableState] = useState({ status: 'loading', cards: [], error: null })
   const [marketState, setMarketState] = useState({ status: 'idle', data: null, profiles: {}, error: null })
+  const [myAnnouncementState, setMyAnnouncementState] = useState({ status: 'idle', data: null, error: null })
   const [requestState, setRequestState] = useState({ status: 'idle', data: null, profiles: {}, error: null })
   const [offered, setOffered] = useState({})
   const [requested, setRequested] = useState({})
@@ -233,6 +246,20 @@ export default function TradeMarket({ token, user }) {
       })
     return () => controller.abort()
   }, [section, token, marketPage, marketReload])
+
+  useEffect(() => {
+    if (section !== 'my-announcements') return undefined
+    const controller = new AbortController()
+    setMyAnnouncementState((current) => ({ ...current, status: 'loading', error: null }))
+    getMyAnnouncements(token, myAnnouncementPage, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setMyAnnouncementState({ status: 'ready', data, error: null })
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setMyAnnouncementState((current) => ({ ...current, status: 'error', error }))
+      })
+    return () => controller.abort()
+  }, [section, token, myAnnouncementPage, myAnnouncementReload])
 
   useEffect(() => {
     if (section !== 'requests') return undefined
@@ -377,6 +404,32 @@ export default function TradeMarket({ token, user }) {
       setCounterOffer(null)
       setNotice('Richiesta inviata: la trattativa è visibile nella sezione Richieste.')
       setSection('requests')
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const cancelOwnAnnouncement = async (announcement) => {
+    if (busy || !['PUBLISHED', 'PENDING'].includes(announcement.status)) return
+    if (!window.confirm(`Annullare l’annuncio #${announcement.id}? Non sarà più visibile nel marketplace.`)) return
+    setBusy(`cancel-announcement-${announcement.id}`)
+    setActionError(null)
+    setNotice('')
+    try {
+      const result = await cancelAnnouncement(announcement.id, token)
+      setMyAnnouncementReload((value) => value + 1)
+      setMarketReload((value) => value + 1)
+      setRequestReload((value) => value + 1)
+      if (announcement.negotiationId === selectedNegotiationId ||
+        detailState.negotiation?.announcementId === announcement.id) {
+        setSelectedNegotiationId(null)
+        setDetailState({ status: 'idle', negotiation: null, trade: null, error: null })
+      }
+      setNotice(result.announcement.status === 'CANCELLED'
+        ? 'Annuncio annullato.'
+        : 'L’annuncio era già scaduto; lo stato è stato aggiornato.')
     } catch (error) {
       setActionError(error)
     } finally {
@@ -579,6 +632,7 @@ export default function TradeMarket({ token, user }) {
         </div>
         <button className="btn-outline trade-refresh" onClick={() => {
           if (section === 'announcements') setMarketReload((value) => value + 1)
+          if (section === 'my-announcements') setMyAnnouncementReload((value) => value + 1)
           if (section === 'requests') {
             setRequestReload((value) => value + 1)
             if (selectedNegotiationId !== null) setDetailReload((value) => value + 1)
@@ -592,6 +646,9 @@ export default function TradeMarket({ token, user }) {
       <nav className="trade-tabs" aria-label="Sezioni scambi">
         <button className={section === 'announcements' ? 'active' : ''} aria-pressed={section === 'announcements'} onClick={() => setSection('announcements')}>
           <Users size={20} /> Annunci
+        </button>
+        <button className={section === 'my-announcements' ? 'active' : ''} aria-pressed={section === 'my-announcements'} onClick={() => setSection('my-announcements')}>
+          <FileText size={20} /> I miei annunci
         </button>
         <button className={section === 'publish' ? 'active' : ''} aria-pressed={section === 'publish'} onClick={() => setSection('publish')}>
           <Megaphone size={20} /> Pubblica
@@ -653,6 +710,70 @@ export default function TradeMarket({ token, user }) {
                   <PageControls data={marketState.data} onPageChange={setMarketPage} />
                 </>
               )}
+        </section>
+      )}
+
+      {section === 'my-announcements' && (
+        <section className="trade-panel" aria-label="I miei annunci">
+          <div className="trade-panel__heading">
+            <h2>I MIEI ANNUNCI</h2>
+            <p>Le tue pubblicazioni e il loro stato aggiornato dal server.</p>
+          </div>
+          {myAnnouncementState.status !== 'ready'
+            ? <RequestState
+              status={myAnnouncementState.status === 'idle' ? 'loading' : myAnnouncementState.status}
+              error={myAnnouncementState.error}
+              retry={() => setMyAnnouncementReload((value) => value + 1)}
+            />
+            : catalogState.status !== 'ready'
+              ? <RequestState status={catalogState.status} error={catalogState.error} retry={loadResources} />
+              : myAnnouncementState.data.items.length === 0
+                ? <RequestState empty emptyMessage="Non hai ancora pubblicato annunci." />
+                : <>
+                  <ul className="trade-own-announcement-list">
+                    {myAnnouncementState.data.items.map((announcement) => {
+                      const canCancel = ['PUBLISHED', 'PENDING'].includes(announcement.status)
+                      const cancelBusy = busy === `cancel-announcement-${announcement.id}`
+                      return (
+                        <li className="trade-own-announcement" key={announcement.id}>
+                          <header className="trade-own-announcement__header">
+                            <div>
+                              <strong>Annuncio #{announcement.id}</strong>
+                              <span className={`trade-own-announcement__status status-${announcement.status.toLowerCase()}`}>
+                                {announcementStatusLabel(announcement.status)}
+                              </span>
+                            </div>
+                            <div className="trade-own-announcement__facts">
+                              <span>{announcement.isPrivate ? 'Privato' : 'Pubblico'}</span>
+                              <span><Clock3 size={15} /> Scade {new Date(announcement.expiresAt).toLocaleString('it-IT')}</span>
+                            </div>
+                          </header>
+                          <div className="trade-own-announcement__offers">
+                            <TradeOfferSummary title="La tua offerta" offer={announcement.originalPublisherOffer} cardsByArt={cardsByArt} />
+                            <TradeOfferSummary title="Carte richieste" offer={announcement.originalResponderOffer} cardsByArt={cardsByArt} />
+                          </div>
+                          <footer className="trade-own-announcement__footer">
+                            <small>
+                              Pubblicato il {new Date(announcement.createdAt).toLocaleString('it-IT')}
+                              {announcement.isNegotiable ? ' · Controproposte accettate' : ''}
+                            </small>
+                            {canCancel && (
+                              <button
+                                type="button"
+                                className="btn-outline trade-announcement-cancel"
+                                disabled={busy !== null}
+                                onClick={() => cancelOwnAnnouncement(announcement)}
+                              >
+                                {cancelBusy ? 'ANNULLAMENTO…' : <><Trash2 size={16} /> ANNULLA ANNUNCIO</>}
+                              </button>
+                            )}
+                          </footer>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <PageControls data={myAnnouncementState.data} onPageChange={setMyAnnouncementPage} />
+                </>}
         </section>
       )}
 

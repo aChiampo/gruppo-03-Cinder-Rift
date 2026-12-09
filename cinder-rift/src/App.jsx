@@ -17,6 +17,7 @@ import { useAuth } from "./context/AuthContext.jsx";
 import { useChallenges } from "./hooks/useChallenges.js";
 import { getPlayerInventory } from "./services/shopService.js";
 import LandingScreen from "./screens/LandingScreen.jsx";
+import { ChevronRight } from "lucide-react";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
 const KNOWN_PAGES = [
@@ -44,6 +45,7 @@ export default function App() {
   const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
   const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
   const [showLanding, setShowLanding] = useState(true); // true all'avvio: prima si vede la landing
+  const [showWelcome, setShowWelcome] = useState(false);
   const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
   const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
   const [shopBalance, setShopBalance] = useState(null);
@@ -164,7 +166,17 @@ export default function App() {
         />
       );
     }
-    return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />;
+    return (
+      <LoginScreen
+        key={authMode}
+        mode={authMode}
+        onMode={setAuthMode}
+        onRegistered={() => {
+          setShowWelcome(true);
+          go("home");
+        }}
+      />
+    );
   }
 
   // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
@@ -173,46 +185,72 @@ export default function App() {
 
   return (
     <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
-      <Header
-        page={navPage}
-        setPage={(p) => go(p)}
-        credits={shopBalance}
-        balanceError={balanceError}
-        onRefreshBalance={() => { void refreshBalance(); }}
-      />
-      {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
-      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} onResult={handleBattleResult} />}
-      {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
-      {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
-      {page === "gioca" && (
-        <GameScreen
-          key={JSON.stringify(pageParams)}
-          user={user}
-          initial={pageParams}
-          go={go}
-          toast={toast}
-          onResult={handleBattleResult}
-        />
+      {showWelcome ? (
+        <div className="welcome-overlay">
+          <section className="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+            <img className="welcome-logo" src="/img/logo-cinder-rift-bianco.png" alt="Cinder-Rift" />
+            <h1 id="welcome-title">BENVENUTO IN CINDER-RIFT, SOPRAVVISSUTO!</h1>
+            <div className="login-divider"><i /></div>
+            <p>Il mondo che conoscevi non esiste più. Dalle ceneri dell'Eclisse Atomica ha inizio la tua storia.</p>
+            <p className="welcome-lead">Per affrontare le prime sfide, hai ricevuto gratuitamente:</p>
+            <ul className="welcome-rewards">
+              <li><strong>500 Scaglie di Cobalt</strong> per aprire i tuoi primi pacchetti e arricchire la tua collezione.</li>
+              <li><strong>Uno Starter Deck</strong> pronto all'uso per iniziare la campagna e mettere alla prova le tue abilità strategiche.</li>
+            </ul>
+            <p>Raccogli risorse, potenzia il tuo mazzo e dimostra di saper sopravvivere in un mondo in rovina.</p>
+            <p className="welcome-goodluck"><em>Buona fortuna, Sopravvissuto. Il tuo destino è nelle tue carte.</em></p>
+            <button className="btn-primary welcome-continue" type="button" autoFocus onClick={() => {
+              setShowWelcome(false);
+              go("home");
+            }}>
+              <span>Inizia la tua avventura !</span><ChevronRight size={22} />
+            </button>
+          </section>
+        </div>
+      ) : (
+        <>
+          <Header
+            page={navPage}
+            setPage={(p) => go(p)}
+            credits={shopBalance}
+            balanceError={balanceError}
+            onRefreshBalance={() => { void refreshBalance(); }}
+          />
+          {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
+          {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} recentBattle={battle} onResult={handleBattleResult} />}
+          {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
+          {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
+          {page === "gioca" && (
+            <GameScreen
+              key={JSON.stringify(pageParams)}
+              user={user}
+              initial={pageParams}
+              go={go}
+              toast={toast}
+              onResult={handleBattleResult}
+            />
+          )}
+          {page === "campagna" && (
+            <BattleScreen
+              result={battle}
+              onResult={handleBattleResult}
+              go={go}
+            />
+          )}
+          {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
+          {(page === "profilo" || page === "impostazioni") && (
+            <ProfileScreen
+              key={page}
+              settings={page === "impostazioni"}
+              go={go}
+              credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
+              onResult={handleBattleResult}
+            />
+          )}
+          {page === "negozio" && <ShopScreen onBalance={handleBalanceUpdate} />}
+          {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
+        </>
       )}
-      {page === "campagna" && (
-        <BattleScreen
-          result={battle}
-          onResult={handleBattleResult}
-          go={go}
-        />
-      )}
-      {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
-      {(page === "profilo" || page === "impostazioni") && (
-        <ProfileScreen
-          key={page}
-          settings={page === "impostazioni"}
-          go={go}
-          credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
-          onResult={handleBattleResult}
-        />
-      )}
-      {page === "negozio" && <ShopScreen onBalance={handleBalanceUpdate} />}
-      {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
       <Toast message={message} />
     </div>
   );

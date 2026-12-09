@@ -43,7 +43,17 @@ function resultFor(record, userId) {
   return 'RISULTATO NON DISPONIBILE'
 }
 
-export default function HomeScreen({ go, onResult }) {
+function matchingCurrentPveStage(record, recentBattle) {
+  if (record.mode !== 'PVE' || !recentBattle?.stageId ||
+    typeof recentBattle.stageTitle !== 'string' || !recentBattle.stageTitle.trim() ||
+    !Array.isArray(record.battleLog) || !Array.isArray(recentBattle.battleLog) ||
+    record.battleLog.length !== recentBattle.battleLog.length) return null
+  return record.battleLog.every((line, index) => line === recentBattle.battleLog[index])
+    ? recentBattle.stageTitle.trim()
+    : null
+}
+
+export default function HomeScreen({ go, onResult, recentBattle }) {
   const { user, token } = useAuth()
   const [pending, setPending] = useState([])
   const [match, setMatch] = useState(undefined)
@@ -93,15 +103,21 @@ export default function HomeScreen({ go, onResult }) {
         }
       }
       const battleResult = toBattleResult(last, user, opponent?.nickname || (last.mode === 'PVE' ? 'Avversario PvE' : 'Avversario'), opponent?.iconUrl)
+      const stageTitle = matchingCurrentPveStage(last, recentBattle)
+      if (stageTitle) {
+        battleResult.stageId = recentBattle.stageId
+        battleResult.stageTitle = stageTitle
+      }
       const report = parseBattleReport(battleResult)
+      const campaignLabel = stageTitle ? `Campagna - ${stageTitle}` : 'Campagna'
       if (!controller.signal.aborted) setMatch({
         me: { name: user.name, avatar: user.avatar || '/img/avatar-cyborg.jpg' },
         opponent: opponent
           ? { name: opponent.nickname, avatar: opponent.iconUrl || '/img/avatar-cyborg.jpg' }
-          : { name: last.mode === 'PVE' ? 'Campagna' : 'Avversario non disponibile', avatar: '/img/avatar-cyborg.jpg' },
+          : { name: last.mode === 'PVE' ? campaignLabel : 'Avversario non disponibile', avatar: '/img/avatar-cyborg.jpg' },
         result: resultFor(last, user.id),
         date: formatMatchDate(last.createdAt),
-        mode: last.mode === 'RANKED' ? 'PVP' : last.mode === 'FRIENDLY' ? 'Amichevole' : 'Campagna',
+        mode: last.mode === 'RANKED' ? 'PVP' : last.mode === 'FRIENDLY' ? 'Amichevole' : campaignLabel,
         score: report.score ? `${report.score[0]} - ${report.score[1]}` : null,
         rounds: report.score ? null : null,
         battleResult,
@@ -111,7 +127,7 @@ export default function HomeScreen({ go, onResult }) {
     })
 
     return () => controller.abort()
-  }, [token, user?.id, user?.name, user?.avatar])
+  }, [token, user?.id, user?.name, user?.avatar, recentBattle])
 
   return (
     <main className="grid">

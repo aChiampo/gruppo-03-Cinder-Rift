@@ -79,6 +79,15 @@ export async function getMarketplaceAnnouncements(token, page = 0, signal) {
   return validatePage(data, validAnnouncement)
 }
 
+export async function getMyAnnouncements(token, page = 0, signal) {
+  const query = pageQuery(page)
+  query.set('scope', 'mine')
+  query.set('sort', 'createdAt')
+  query.set('direction', 'desc')
+  const data = await apiFetch(`${ENDPOINTS.announcements}?${query}`, { token, signal })
+  return validatePage(data, validAnnouncement)
+}
+
 export async function getMyNegotiations(token, { page = 0, role, isPrivate, awaitingMyAcceptance, signal } = {}) {
   const query = pageQuery(page)
   query.set('scope', 'mine')
@@ -172,6 +181,20 @@ export async function startPublicNegotiation(announcementId, token) {
   })
   const result = validActionResult(data)
   if (!result.negotiation || result.trade) throw new ApiError('Risposta di avvio scambio non valida.', 502)
+  return result
+}
+
+export async function cancelAnnouncement(announcementId, token) {
+  if (!positiveId(announcementId)) throw new ApiError('Annuncio non valido.', 400)
+  const data = await apiFetch(ENDPOINTS.announcementCancellations(announcementId), {
+    method: 'POST',
+    token,
+  })
+  const result = validActionResult(data)
+  if (result.announcement.id !== announcementId || result.negotiation || result.trade ||
+    !['CANCELLED', 'EXPIRED'].includes(result.announcement.status)) {
+    throw new ApiError('Risposta di annullamento annuncio non valida.', 502)
+  }
   return result
 }
 
