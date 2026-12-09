@@ -33,11 +33,11 @@ public class CompositionLimitsRule implements DeckValidationRule {
                             : "At most 1 copy of an equipment card is allowed in a deck", entry));
             String rarity = card.rarityCode() == null ? "" : card.rarityCode();
             int[] range = POWER_RANGES.get(rarity);
-            if (range == null) {
+            if (rarity.isBlank()) {
                 violations.add(DeckViolation.card("INVALID_RARITY", "Card rarity is missing or unsupported", entry));
             } else {
                 (creature ? creatures : equipment).merge(rarity, 1, Integer::sum);
-                if (card.power() != null && (card.power() < range[0] || card.power() > range[1]))
+                if (range != null && card.power() != null && (card.power() < range[0] || card.power() > range[1]))
                     violations.add(DeckViolation.card("RARITY_POWER_OUT_OF_RANGE",
                             "Card power must be between " + range[0] + " and " + range[1] + " for " + rarity, entry));
             }

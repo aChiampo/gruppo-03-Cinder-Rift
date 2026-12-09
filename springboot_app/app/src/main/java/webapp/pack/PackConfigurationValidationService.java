@@ -98,7 +98,7 @@ public class PackConfigurationValidationService {
             case "RARE" -> 1;
             case "EPIC" -> 2;
             case "LEGENDARY" -> 3;
-            default -> throw invalid("Mercy requires the configured Common, Rare, Epic, Legendary rarity order.");
+            default -> 4;
         };
     }
 

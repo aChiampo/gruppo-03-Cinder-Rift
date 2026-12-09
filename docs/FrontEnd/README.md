@@ -1,6 +1,6 @@
 # Area FrontEnd
 
-Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Aggiornamento sorgenti: **2026-12-07**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. F03 integra negozio, acquisto, pacchetti posseduti e apertura con rivelazione delle carte; F06 integra marketplace pubblico, pubblicazione, avvio e dettaglio delle trattative attive, con azioni di consenso, rifiuto e controproposta basate sulle API esistenti. Trattative private e storico completo F06 restano da integrare. Il visualizzatore PvE resta in memoria. Non esiste una modalità mock.
+Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Aggiornamento sorgenti: **2026-12-09**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. F03 integra negozio, acquisto, pacchetti posseduti e apertura con rivelazione delle carte, oltre alla gestione backoffice dei profili slot. F10 integra nel backoffice catalogo carte, lookup completi, creazione di espansioni e rarità, assegnazione effetti e gestione utenti. F06 integra marketplace pubblico, pubblicazione, avvio e dettaglio delle trattative attive, con azioni di consenso, rifiuto e controproposta basate sulle API esistenti. Trattative private e storico completo F06 restano da integrare. Il visualizzatore PvE resta in memoria. Non esiste una modalità mock.
 
 Nell’app autenticata, le schermate aggiornano il frammento URL (per esempio `#gioca` o `#collezione`) e supportano la navigazione indietro/avanti del browser. Gli anchor informativi della landing restano invariati finché l’utente non accede.
 
@@ -21,7 +21,7 @@ ID funzionalità e contratto. Stato corrente nell'[indice generale](../README.md
 - [F07 — Endpoint e payload PvE](../BackEnd/app-battaglie-api.md) — endpoint applicativo e chiamata React implementati; risultato con round, scambi e replay locale. Comportamento server descritto esclusivamente nell'area BackEnd.
 - [F08 — Consultazione dello storico](storico-partite.md) — Home e profilo consultano lo storico reale; un account nuovo mostra uno stato vuoto.
 - [F09 — Pagine informative](pagine-informative.md) — DA DEFINIRE
-- [F10 — Interfaccia di backoffice](gestione-amministrativa.md)
+- [F10 — Interfaccia di backoffice](gestione-amministrativa.md) — lookup catalogo, creazione espansioni/rarità, effetti carta e gestione utenti integrati; la gestione pacchetti F03 include la creazione dei profili slot.
 - [F11 — Accessibilità e interfacce responsive](accessibilita-responsive.md)
 - [F12 — SEO e prestazioni](seo-prestazioni.md)
 - [F13 — Richieste e amicizie reciproche](amicizie.md) — contratto API definito il **2026-11-20**: azioni personali per entrambi i ruoli, Bearer JWT ed elenchi completi dal più recente con nickname, icona e timestamp. UI in approfondimento; implementazione e verifiche non iniziate.
