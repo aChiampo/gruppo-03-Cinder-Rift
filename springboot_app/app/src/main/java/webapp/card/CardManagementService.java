@@ -57,7 +57,7 @@ public class CardManagementService {
         management.softDelete(cardId);
     }
 
-    private void validate(CardWriteRequest request, Integer cardId) {
+    void validate(CardWriteRequest request, Integer cardId) {
         requireReference(request.typeId(), management::typeExists, "typeId");
         requireReference(request.rarityId(), management::rarityExists, "rarityId");
         requireReference(request.factionId(), management::factionExists, "factionId");
