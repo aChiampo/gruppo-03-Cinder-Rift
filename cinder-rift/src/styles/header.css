@@ -12,6 +12,9 @@
 .profile small { color: var(--muted); font-size: 14px; }
 .credits { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); }
 .credits b { font-size: 18px; margin-right: 6px; }
+.credits-error { color: var(--orange); font-size: 11px; white-space: nowrap; }
+.credits-retry { display: grid; place-items: center; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--orange); }
+.credits-retry:hover { color: #fff; background: var(--panel-2); }
 .plus { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
 .plus:hover, .icon-btn:hover { border-color: var(--cyan); color: var(--cyan); }
 .icon-btn { padding: 6px; border-radius: 8px; border: 1px solid transparent; color: #CCD7DE; }

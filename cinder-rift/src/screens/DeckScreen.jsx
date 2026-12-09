@@ -101,15 +101,25 @@ export default function DeckScreen({ initial, toast = () => {} }) {
     [entries, byKey],
   )
   const selectedEquipment = useMemo(() => entries.filter((e) => e.destination === 'EQUIPMENT').map(show), [entries, byKey])
+  const availableEquipments = useMemo(
+    () => equipments.filter((card) => {
+      const row = byKey.get(card.id)
+      return row && availableCopies(row, entries) > 0
+    }),
+    [equipments, byKey, entries],
+  )
 
   const filteredCards = useMemo(() => {
     const source = selectedType === 'creature' ? creatures : equipments
-    return source.filter((card) =>
-      card.name.toLowerCase().includes(search.toLowerCase()) &&
-      (factionFilter === 'Tutte' || card.faction === factionFilter) &&
-      (rarityFilter === 'Tutte' || card.rarity === rarityFilter) &&
-      (energyFilter === 'Tutte' || String(card.energy) === energyFilter))
-  }, [selectedType, creatures, equipments, search, factionFilter, rarityFilter, energyFilter])
+    return source.filter((card) => {
+      const row = byKey.get(card.id)
+      return row && availableCopies(row, entries) > 0 &&
+        card.name.toLowerCase().includes(search.toLowerCase()) &&
+        (factionFilter === 'Tutte' || card.faction === factionFilter) &&
+        (rarityFilter === 'Tutte' || card.rarity === rarityFilter) &&
+        (energyFilter === 'Tutte' || String(card.energy) === energyFilter)
+    })
+  }, [selectedType, creatures, equipments, search, factionFilter, rarityFilter, energyFilter, byKey, entries])
 
   // Conteggi mostrati nel riepilogo (le regole le applica il server)
   const summary = useMemo(() => {
@@ -312,7 +322,7 @@ export default function DeckScreen({ initial, toast = () => {} }) {
           />
 
           <AvailableEquipment
-            equipment={equipments}
+            equipment={availableEquipments}
             onSelect={(card) => { if (editingDisabled) return; setSelectedType('equipment'); addCard(card) }}
           />
         </section>

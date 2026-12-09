@@ -12,6 +12,13 @@ const rarityColor = (rarity) => ({
   LEGENDARY: '#ffb629',
 }[rarity?.code] || '#44C3F4')
 
+const packDescription = (pack) => {
+  const description = pack?.pack_description?.pack_description
+  return typeof description === 'string'
+    ? description.replace(/\s*Disponibile solo con un pool completo\.$/i, '').trim()
+    : ''
+}
+
 function PackArt({ pack, size = 'md' }) {
   return (
     <span className={`api-pack-art api-pack-${size}`} style={{ '--pack-url': pack.pack_image_url ? `url("${pack.pack_image_url}")` : 'none' }}>
@@ -129,7 +136,6 @@ export default function ShopScreen({ onBalance }) {
         <div className="shop-balances">
           <span><Coins size={18} /> SCAGLIE</span><b>{inventory?.cobaltShards?.toLocaleString('it-IT') ?? 0}</b>
           <span>NUCLEI RIFT</span><b>{inventory?.riftCores?.toLocaleString('it-IT') ?? 0}</b>
-          <span>ROTAMI</span><b>{inventory?.scraps?.toLocaleString('it-IT') ?? 0}</b>
         </div>
       </aside>
 
@@ -144,7 +150,7 @@ export default function ShopScreen({ onBalance }) {
                 <li className="pack-card" key={pack.id}>
                   <button className="pack-open-area" onClick={() => { setSelected(pack); setQuantity(1) }} aria-label={`Dettagli ${pack.pack_name}`}><PackArt pack={pack} /></button>
                   <h3>{pack.pack_name}</h3>
-                  <p className="pack-tag">{pack.pack_description?.pack_description || 'Pacchetto di carte'}</p>
+                  <p className="pack-tag">{packDescription(pack) || 'Pacchetto di carte'}</p>
                   <div className="pack-price"><Coins size={20} /><b>{pack.pack_price?.toLocaleString('it-IT')}</b></div>
                   <button className="pack-btn" onClick={() => { setSelected(pack); setQuantity(1) }}>VEDI DETTAGLI <ArrowRight size={16} /></button>
                 </li>
@@ -158,7 +164,7 @@ export default function ShopScreen({ onBalance }) {
               : <ul className="mypacks">{owned.map((item) => (
                 <li className="mypack" key={item.packId}>
                   <PackArt pack={item.pack} size="sm" />
-                  <div className="mypack-info"><h3>{item.pack.pack_name}</h3><p>{item.pack.pack_description?.pack_description}</p></div>
+                  <div className="mypack-info"><h3>{item.pack.pack_name}</h3><p>{packDescription(item.pack)}</p></div>
                   <span className="mypack-qty">× {item.quantity}</span>
                   <button className="btn-primary small" disabled={busy} onClick={() => openOwned(item, 1)}><PackageOpen size={18} /> APRI 1</button>
                 </li>
@@ -174,7 +180,7 @@ export default function ShopScreen({ onBalance }) {
             <section className="modal-left">
               <PackArt pack={selected} size="lg" />
               <h2>{selected.pack_name}</h2>
-              <p className="modal-desc">{selected.pack_description?.pack_description}</p>
+              <p className="modal-desc">{packDescription(selected)}</p>
               <label className="shop-quantity">Quantità
                 <input type="number" min="1" max="2147483647" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} />
               </label>
