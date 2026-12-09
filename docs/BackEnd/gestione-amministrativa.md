@@ -4,19 +4,39 @@ Aggiornamento F03 del **2026-11-26**: PUT e DELETE sono consentiti anche con pos
 
 Aggiornamento del **2026-11-27**: POST/PUT e apertura usano il validatore delle pescate condiviso. PUT/DELETE si coordinano con l’apertura tramite il lock della definizione, secondo il [contratto di concorrenza F03](acquisto-pacchetti.md#Lock%20semplice%20sulle%20aperture%20concorrenti). Le verifiche effettive sono riportate nel [README backend](../../springboot_app/app/README.md#verifica-dellapertura-f03-del-2026-11-27); acquisto e seed commerciale restano esclusi.
 
+## Gestione amministrativa utenti F01
+
+Aggiornamento del **2026-12-09**: implementate le rotte amministrative di ricerca, modifica ruolo e cancellazione account sotto `/api/admin/users`. Richiedono Bearer JWT con ruolo `ADMIN`; non richiedono CSRF. La cancellazione riusa il flusso transazionale F01, inclusi revoca delle sessioni e cleanup F01/F13/F06. Non sono state aggiunte o modificate migrazioni.
+
+| Metodo e percorso | Comportamento | Esito |
+| --- | --- | --- |
+| `GET /api/admin/users` | Cerca e filtra gli account con paginazione | `200` con `CardPage<AdminUserItem>` |
+| `PATCH /api/admin/users/{userId}/role` | Imposta il ruolo `USER` o `ADMIN` di un account attivo | `200` con `AdminUserItem` aggiornato |
+| `DELETE /api/admin/users/{userId}` | Cancella logicamente un account attivo tramite F01 | `204` |
+
+`GET` accetta `query` facoltativa (massimo 100 caratteri, ricerca case-insensitive per sottostringa su nickname o email), `role` facoltativo (`USER` o `ADMIN`), `includeDeleted` (default `false`), `page` (default `0`, minimo `0`) e `size` (default `20`, intervallo `1..100`). Il filtro `query` tratta `%`, `_` e `\` come caratteri letterali. I risultati sono ordinati per ID crescente; la pagina contiene `items`, `page`, `size`, `totalElements` e `totalPages`.
+
+Ogni `AdminUserItem` espone `id`, `nickname`, `email`, `role`, `rankingPoints`, `iconUrl`, `registrationDate` e `deleted`. `registrationDate` deriva da `users.registration_date`; gli account cancellati sono esclusi salvo `includeDeleted=true`.
+
+Il PATCH riceve `{"role":"ADMIN"}` o `{"role":"USER"}`. `userId` deve essere positivo; body mancante, ruolo vuoto o diverso dai due codici ammessi restituisce `400`. Account inesistente o cancellato restituisce `404`. La modifica del proprio ruolo e la retrocessione dell'ultimo amministratore attivo restituiscono `409`; una richiesta che mantiene il ruolo corrente è un no-op e restituisce il profilo attuale.
+
+Il DELETE restituisce `404` se l'account manca o è già cancellato e `409` se la cancellazione rimuoverebbe l'ultimo amministratore attivo. L'operazione non elimina fisicamente l'account. Il servizio F01 esegue nella stessa transazione il soft delete, la revoca dei token, la rimozione dei token di recupero e il cleanup di amicizie, premi e scambi aperti. Il `DELETE /api/auth/users/{userId}` F01 mantiene il proprio contratto distinto; questo endpoint amministrativo aggiunge la protezione dell'ultimo ADMIN.
+
+Verifica del **2026-12-09**: `./mvnw test-compile` è terminato con `BUILD SUCCESS`; `./mvnw -Dtest=AdminUserControllerDatabaseTests test` ha superato **4 test** senza fallimenti, errori o casi saltati. Java 21.0.13.1 e PostgreSQL 18.7 in un container temporaneo isolato; Flyway ha validato le **16 migrazioni esistenti** fino a V19. Verificati autorizzazione, ricerca/filtro/paginazione, ruoli, auto-modifica, ultimo ADMIN e cancellazione Bearer senza CSRF. [Test d'integrazione](../../springboot_app/app/src/test/java/webapp/auth/AdminUserControllerDatabaseTests.java). La suite completa e il client non sono stati verificati.
+
 ID: F10 · Perimetro: confermato; specifica in approfondimento.
-Implementazione: API CRUD dei cataloghi carte e pacchetti disponibili; altre funzioni di backoffice non implementate.
+Implementazione: API CRUD dei cataloghi carte e pacchetti disponibili; la gestione utenti è implementata nel perimetro F01.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo il **2026-11-30**: il contratto F10 è allineato al backend consolidato. `./mvnw test` ha superato **633 test** senza fallimenti, errori o casi saltati su PostgreSQL 18.7 isolato, applicando le 14 migrazioni correnti; la classe d'integrazione carte ha inoltre superato 13 test mirati. Il **2026-11-26** sono state confermate visibilità e riconciliazione del CRUD pacchetti F03; il **2026-11-24** 244 test e il JAR avevano verificato il CRUD pacchetti/artwork su PostgreSQL 18.7 isolato, con [ambito e limiti](acquisto-pacchetti.md#Tipi%20e%20probabilit%C3%A0%20degli%20artwork). Le decisioni su permessi, dati e regolamento sono documentate nelle sezioni pertinenti. Altre funzioni di backoffice restano da verificare.
+Ultimo aggiornamento significativo F10 il **2026-11-30**: il contratto F10 è allineato al backend consolidato. `./mvnw test` ha superato **633 test** senza fallimenti, errori o casi saltati su PostgreSQL 18.7 isolato, applicando le 14 migrazioni allora correnti; la classe d'integrazione carte ha inoltre superato 13 test mirati. Il **2026-11-26** sono state confermate visibilità e riconciliazione del CRUD pacchetti F03; il **2026-11-24** 244 test e il JAR avevano verificato il CRUD pacchetti/artwork su PostgreSQL 18.7 isolato, con [ambito e limiti](acquisto-pacchetti.md#Tipi%20e%20probabilit%C3%A0%20degli%20artwork). Le decisioni su permessi, dati e regolamento sono documentate nelle sezioni pertinenti. Altre funzioni di backoffice restano da verificare. L'aggiornamento F01 utenti e la verifica relativa sono del **2026-12-09**.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#dettaglio-struttura-delle-carte).
 
 Aggiornamento del **2026-11-21**: importate le API CRUD del catalogo da `feature/api-collezione-catalogo`; 8 test API superati il 2026-11-21 su JDK 21.0.11/PostgreSQL 18.6 isolato; JAR prodotto. Le prove non verificano il browser o le nuove immagini Compose.
 
 ## Obiettivo e decisioni note
 
-- Dal **2026-11-13**, su approvazione dell’utente, `ADMIN` può cancellare qualsiasi account, incluso se stesso e altri amministratori, attraverso il servizio F01. API, transazione e revoca dei token sono descritte nel [contratto di cancellazione account](accesso-utenti.md#cancellazione-account).
-- In [F13](amicizie.md#attori-autorizzazioni-e-precondizioni), `ADMIN` gestisce soltanto le proprie richieste e amicizie, con gli stessi permessi di `USER`; nessuna rotta di eliminazione amministrativa delle relazioni altrui è prevista. Il potere distinto di cancellare account F01 resta invariato. La [pulizia F13/F06 al soft delete](accesso-utenti.md#integrazione-prevista-con-f13-e-f06) è un requisito futuro del servizio account, non un privilegio diretto sulle amicizie: non è implementata dalla presente revisione.
+- Dal **2026-11-13**, `ADMIN` può usare `DELETE /api/auth/users/{userId}` per cancellare account attraverso F01. Dal **2026-12-09**, `DELETE /api/admin/users/{userId}` applica inoltre il vincolo di conservare almeno un amministratore attivo. Entrambi usano il flusso transazionale descritto nel [contratto di cancellazione account](accesso-utenti.md#cancellazione-account).
+- In [F13](amicizie.md#attori-autorizzazioni-e-precondizioni), `ADMIN` gestisce soltanto le proprie richieste e amicizie, con gli stessi permessi di `USER`; nessuna rotta di eliminazione amministrativa delle relazioni altrui è prevista. Il potere distinto di cancellare account F01 non concede privilegi sulle amicizie. La pulizia F13/F06 al soft delete è integrata nella transazione di cancellazione account; non è una modifica diretta delle relazioni da parte dell'amministratore.
 - Backoffice per il catalogo delle carte e dei pacchetti.
 - Prezzo e configurazione del singolo pacchetto sono gestibili dal backoffice; ogni offerta contiene una sola unità, secondo il contratto canonico F03.
 - Le operazioni F10 descritte in questa pagina sono riservate ad `ADMIN`; `USER` non può accedere a `/api/admin/**`. I permessi per eventuali altre operazioni di backoffice restano **DA DEFINIRE**. [Ruoli F01](accesso-utenti.md#attori-autorizzazioni-e-precondizioni).
@@ -37,6 +57,10 @@ I pacchetti richiedono la FK diretta `id_artwork_pull_rates` e restituiscono la 
 ## Separazione dei servizi
 
 F04 mantiene catalogo e collezione in package separati. `CardCatalogService` gestisce la consultazione; `CardManagementService` gestisce le scritture F10; `CollectionService` espone soltanto letture della collezione autenticata. Il controllo `ADMIN` è applicato dal namespace `/api/admin/**`.
+
+## API utenti amministrative implementate
+
+Le rotte utente richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono `401`, con ruolo `USER` rispondono `403`. Per paginazione, filtri, campi risposta e vincoli di modifica si applica il contratto F01 descritto sopra. Una contesa con una modifica concorrente dei ruoli è serializzata sulla riga del ruolo `ADMIN`; questo coordinamento non introduce schema o migrazioni.
 
 ## API del catalogo implementate
 
@@ -72,12 +96,12 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 - Matrice dei permessi e operazioni consentite su cataloghi già utilizzati.
 - Eventuali altre funzioni amministrative.
 - Compatibilità e versionamento delle modifiche con mazzi, partite e flussi futuri, in coordinamento con F03, F05, F06 e F07.
-- Altri endpoint amministrativi e compatibilità dei futuri acquisti/aperture con la riconciliazione del CRUD F03; modifica e rimozione con possesso o mercy sono ora consentite secondo il contratto canonico.
+- Altri endpoint amministrativi oltre a quelli utenti F01 e catalogo F03/F10; compatibilità dei futuri acquisti/aperture con la riconciliazione del CRUD F03.
 
 ## Fuori dal perimetro F10
 
 - Interfaccia UI di amministrazione.
-- Gestione amministrativa di utenti o ruoli; le operazioni account F01 restano nel rispettivo contratto e non ampliano F10.
+- Gestione utenti e ruoli F01, documentata separatamente e non parte del perimetro F10.
 - Accrediti manuali di risorse o saldi.
 - CRUD HTTP delle probabilità artwork o delle distribuzioni: il catalogo pacchetti referenzia configurazioni esistenti in sola lettura.
 

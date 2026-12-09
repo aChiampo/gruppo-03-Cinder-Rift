@@ -146,6 +146,25 @@ class AuthenticationService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteAccount(UserProfile caller, int userId) {
+        deleteAccount(caller, userId, false);
+    }
+
+    /**
+     * Soft-deletes an account through the F01 cleanup flow without removing the last active administrator.
+     *
+     * @param caller the authenticated administrator
+     * @param userId the target account ID
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void deleteAccountPreservingLastAdmin(UserProfile caller, int userId) {
+        if (userId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID must be positive");
+        }
+        accounts.lockAdministratorRole();
+        deleteAccount(caller, userId, true);
+    }
+
+    private void deleteAccount(UserProfile caller, int userId, boolean preserveLastAdmin) {
         if (userId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID must be positive");
         }
@@ -163,6 +182,14 @@ class AuthenticationService {
         }
         if (locked.stream().noneMatch(account -> account.id() == userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+        }
+        var target = locked.stream().filter(account -> account.id() == userId).findFirst().orElseThrow();
+        if (preserveLastAdmin && target.deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+        }
+        if (preserveLastAdmin && "ADMIN".equals(target.role())
+                && accounts.countActiveAdministrators() <= 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The last active administrator cannot be deleted");
         }
         Instant now = clock.instant();
         accounts.revokeAllRefreshTokens(userId, now);

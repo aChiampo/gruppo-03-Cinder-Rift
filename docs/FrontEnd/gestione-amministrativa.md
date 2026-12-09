@@ -1,19 +1,35 @@
 # Interfaccia di backoffice
 
 ID: F10 · Perimetro: confermato; specifica in approfondimento.
-Implementazione: non iniziata. Responsabile: DA DEFINIRE (Web Developer).
+Implementazione: il backoffice amministrativo in `cinder-rift/` ([BackofficeScreen](../../cinder-rift/src/screens/BackofficeScreen.jsx)) espone le schede **Gestione Carte** (`F10`), **Gestione Pacchetti** (`F03`) e **Gestione Utenti** (`F01`, integrata il **2026-12-09** su `/api/admin/users` tramite [UserManagementTab](../../cinder-rift/src/components/backoffice/UserManagementTab.jsx) e [adminUserService](../../cinder-rift/src/services/adminUserService.js)). Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo: **2026-11-18**, propagazione dei confini F13 e dei requisiti di cleanup account su richiesta dell'utente. L'allineamento al regolamento Versione 2.1 risale al 2026-11-09; la decisione F03 del 2026-11-04 conferma un solo pacchetto per offerta. Verifiche applicative: non eseguite.
+Ultimo aggiornamento significativo: **2026-12-09**, integrata nel client React la terza scheda **Gestione Utenti** collegata alle API `/api/admin/users` con verifica della build di produzione Vite (`npm run build`); verifiche end-to-end su browser e backend live non eseguite. La propagazione dei confini F13 e dei requisiti di cleanup account risale al 2026-11-18; l'allineamento al regolamento Versione 2.1 al 2026-11-09; la decisione F03 del 2026-11-04 conferma un solo pacchetto per offerta.
 
-Aggiornamento del **2026-11-24**: il backend dispone del [CRUD pacchetti F03](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api), riservato ad `ADMIN`; l’interfaccia resta da implementare. Formato della descrizione, anteprime complete F04, validazioni e rifiuto di modifiche ai pacchetti utilizzati seguono quel contratto. Acquisto, apertura e seed restano esclusi.
+Aggiornamento del **2026-11-24**: il backend dispone del [CRUD pacchetti F03](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api), riservato ad `ADMIN`; l’interfaccia amministrativa è presente in `cinder-rift/`. Formato della descrizione, anteprime complete F04, validazioni e rifiuto di modifiche ai pacchetti utilizzati seguono quel contratto.
 
 ## Obiettivo e decisioni note
 
-- Interfacce di gestione delle carte e dei pacchetti.
+- Interfacce di gestione delle carte, dei pacchetti e degli account utente (`F01`).
 - Consentire agli utenti autorizzati di gestire prezzo e configurazione del singolo pacchetto, secondo i contratti canonici BackEnd di F03/F10; ogni offerta contiene un solo pacchetto.
 - Il backend riserva il namespace amministrativo ad `ADMIN`, come indicato nel [contratto F10](../BackEnd/gestione-amministrativa.md#obiettivo-e-decisioni-note). Il client deve gestire `401` e `403`; nascondere le funzioni nell’interfaccia non sostituisce il controllo server. Allineamento documentale: **2026-11-12**, su richiesta dell’utente.
-- Le [amicizie F13](amicizie.md) restano funzioni personali anche per `ADMIN`: non è prevista un'interfaccia per eliminare richieste o amicizie tra altri utenti. La cancellazione account F01 mantiene i propri permessi distinti; gli effetti futuri su amicizie e scambi seguono il [contratto F01](../BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06), ancora da integrare e verificare.
+- Le API F01 per elenco, filtro, cambio ruolo e cancellazione amministrativa sono descritte nel [contratto backend](../BackEnd/gestione-amministrativa.md#gestione-amministrativa-utenti-f01). Per cambio ruolo e cancellazione amministrativa il client invia Bearer JWT senza CSRF; l'ultimo amministratore attivo non può essere retrocesso o cancellato.
+- Le [amicizie F13](amicizie.md) restano funzioni personali anche per `ADMIN`: non è prevista un'interfaccia per eliminare richieste o amicizie tra altri utenti. La cancellazione account F01 mantiene i propri permessi distinti; il cleanup F13/F06 è integrato nella stessa transazione server-side.
+
+## Scheda Gestione Utenti (F01)
+
+La terza tab **GESTIONE UTENTI** in [BackofficeScreen](../../cinder-rift/src/screens/BackofficeScreen.jsx) è accessibile esclusivamente agli account con ruolo `ADMIN` (`canAccessBackoffice`) e utilizza il client reale senza modalità mock:
+
+- **Ricerca, filtri e paginazione:** barra di ricerca testuale su `nickname` o `email` (max 100 caratteri, con debounce a 300 ms e invio immediato tramite pulsante `Cerca` o tasto Invio), filtro ruolo (`Tutti i ruoli`, `USER`, `ADMIN`), opzione `Mostra account eliminati` (`includeDeleted`), pulsante `Reset`, pulsante `Aggiorna` e paginazione tramite il componente condiviso `Pagination` (20 elementi per pagina, mappati su `page` 0-based verso il backend).
+- **Elenco utenti:** mostra per ciascun record `#id`, avatar (`iconUrl` con fallback), `nickname`, `email`, badge ruolo (`ADMIN` evidenziato rispetto a `USER`), badge stato (`Attivo` / `Eliminato` da `deleted`), `rankingPoints`, `registrationDate` formattata secondo la locale `it-IT` e il contrassegno `Account corrente` quando `item.id === user?.id`.
+- **Azioni amministrative e conferme:** per gli account attivi (`deleted === false`) espone `Promuovi ad ADMIN` / `Retrocedi a USER` e `Elimina account`; sugli account eliminati (`deleted === true`) le azioni sono nascoste, mentre sull’account attualmente autenticato (`item.id === user?.id`) restano disabilitate con spiegazione. Entrambe le mutazioni richiedono conferma tramite finestra modale accessibile (`role="dialog"`, `aria-modal="true"`), evidenziando per la cancellazione la revoca immediata delle sessioni e dei token di recupero nonché il cleanup di amicizie e annunci/trattative aperti.
+- **Stati UI e feedback:** caricamento, elenco vuoto ed errori HTTP (`403`, `404`, `409` da `ProblemDetail`) sono resi tramite `RequestState` e `AdminErrorBanner`; promozioni, retrocessioni ed eliminazioni riuscite mostrano una notifica `Toast` e ricaricano l’elenco.
+
+Per payload, parametri ammessi, vincoli di sicurezza e codici di errore fa fede il [contratto canonico BackEnd](../BackEnd/gestione-amministrativa.md#gestione-amministrativa-utenti-f01).
+
+## Verifiche
+
+- **2026-12-09**: `npm --prefix cinder-rift run build` (`vite build`) completato con esito positivo (`1592 modules transformed`, bundle aggiornato in `cinder-rift/dist/`). Non sono stati eseguiti test automatizzati di componente o verifiche integrate in browser contro un backend avviato.
 
 ## Implicazioni della proposta di regolamento
 

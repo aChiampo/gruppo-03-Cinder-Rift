@@ -11,11 +11,13 @@ import BattleScreen from "./screens/BattleScreen.jsx";
 import BattleResultScreen from "./screens/BattleResultScreen.jsx";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
 import ShopScreen from "./screens/ShopScreen.jsx";
+import BackofficeScreen from "./screens/BackofficeScreen.jsx";
 import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
 import { useToast } from "./hooks/useToast.js";
 import { useAuth } from "./context/AuthContext.jsx";
 import { useChallenges } from "./hooks/useChallenges.js";
 import { getPlayerInventory } from "./services/shopService.js";
+import { canAccessBackoffice } from "./utils/adminAccess.js";
 import LandingScreen from "./screens/LandingScreen.jsx";
 
 const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
@@ -30,12 +32,15 @@ const KNOWN_PAGES = [
   "profilo",
   "impostazioni",
   "negozio",
+  "backoffice",
 ];
 const ROUTABLE_PAGES = new Set(KNOWN_PAGES);
 
-function pageFromHash() {
+function pageFromHash(user = null) {
   const hash = window.location.hash.slice(1).split("?")[0];
-  return ROUTABLE_PAGES.has(hash) ? hash : "home";
+  if (!ROUTABLE_PAGES.has(hash)) return "home";
+  if (hash === "backoffice" && !canAccessBackoffice(user)) return "home";
+  return hash;
 }
 
 export default function App() {
@@ -53,7 +58,7 @@ export default function App() {
   const { earned } = useChallenges();
 
   const refreshBalance = useCallback(async (signal) => {
-    if (!token) return;
+    if (!token || user?.role === "ADMIN") return;
     const requestId = ++balanceRequest.current;
     try {
       const inventory = await getPlayerInventory(token, signal);
@@ -64,7 +69,7 @@ export default function App() {
       if (signal?.aborted || requestId !== balanceRequest.current) return;
       setBalanceError(error);
     }
-  }, [token]);
+  }, [token, user]);
 
   const handleBalanceUpdate = useCallback((balance) => {
     setShopBalance(balance);
@@ -78,7 +83,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!user || !token) {
+    if (!user || !token || user.role === "ADMIN") {
       balanceRequest.current++;
       setShopBalance(null);
       setBalanceError(null);
@@ -92,11 +97,12 @@ export default function App() {
 
   // Navigazione con parametri opzionali: go('gioca', { open: 3 })
   const go = (target, params = null) => {
-    setPageParams(params);
-    setPage(target);
-    const url = `${window.location.pathname}${window.location.search}#${target}`;
-    const state = { page: target, pageParams: params };
-    if (window.location.hash === `#${target}`) {
+    const safeTarget = target === "backoffice" && !canAccessBackoffice(user) ? "home" : target;
+    setPageParams(safeTarget === target ? params : null);
+    setPage(safeTarget);
+    const url = `${window.location.pathname}${window.location.search}#${safeTarget}`;
+    const state = { page: safeTarget, pageParams: safeTarget === target ? params : null };
+    if (window.location.hash === `#${safeTarget}`) {
       window.history.replaceState(state, "", url);
     } else {
       window.history.pushState(state, "", url);
@@ -120,9 +126,9 @@ export default function App() {
     if (!user) return;
 
     const syncPageFromHistory = (event) => {
-      const target = pageFromHash();
+      const target = pageFromHash(user);
       setPage(target);
-      setPageParams(event.state?.pageParams ?? null);
+      setPageParams(target === "home" && !canAccessBackoffice(user) ? null : (event?.state?.pageParams ?? null));
       if (window.location.hash.slice(1).split("?")[0] !== target) {
         const url = `${window.location.pathname}${window.location.search}#${target}`;
         window.history.replaceState({ page: target, pageParams: null }, "", url);
@@ -130,14 +136,18 @@ export default function App() {
       window.scrollTo(0, 0);
     };
 
-    const initialTarget = pageFromHash();
+    const initialTarget = pageFromHash(user);
     setPage(initialTarget);
     if (window.location.hash.slice(1).split("?")[0] !== initialTarget) {
       const url = `${window.location.pathname}${window.location.search}#${initialTarget}`;
       window.history.replaceState({ page: initialTarget, pageParams: null }, "", url);
     }
     window.addEventListener("popstate", syncPageFromHistory);
-    return () => window.removeEventListener("popstate", syncPageFromHistory);
+    window.addEventListener("hashchange", syncPageFromHistory);
+    return () => {
+      window.removeEventListener("popstate", syncPageFromHistory);
+      window.removeEventListener("hashchange", syncPageFromHistory);
+    };
   }, [user]);
 
   // Ricaricamento della pagina: la sessione si ripristina col cookie di rinnovo (POST /api/auth/session-renewals)
@@ -212,6 +222,7 @@ export default function App() {
         />
       )}
       {page === "negozio" && <ShopScreen onBalance={handleBalanceUpdate} />}
+      {page === "backoffice" && canAccessBackoffice(user) && <BackofficeScreen toast={toast} />}
       {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
       <Toast message={message} />
     </div>
