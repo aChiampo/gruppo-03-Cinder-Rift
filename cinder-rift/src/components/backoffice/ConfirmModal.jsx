@@ -42,7 +42,7 @@ export default function ConfirmModal({
 
         <div className="bo-confirm-body">
           <p>{message}</p>
-          {warning && <div className="bo-notice bo-notice-danger">{warning}</div>}
+          {warning && <div className={`bo-notice ${danger ? 'bo-notice-danger' : 'bo-notice-warn'}`}>{warning}</div>}
           <AdminErrorBanner error={error} />
         </div>
 

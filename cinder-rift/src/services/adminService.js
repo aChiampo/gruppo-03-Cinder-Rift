@@ -212,7 +212,7 @@ export function formatAdminError(error) {
   if (status === 403) {
     return {
       title: 'Operazione non autorizzata (HTTP 403): è richiesto un account con ruolo ADMIN reale.',
-      detail: rawDetail && rawDetail !== error.message ? rawDetail : null,
+      detail: rawDetail || null,
       status,
       code,
     }
@@ -244,7 +244,7 @@ export function formatAdminError(error) {
       }
     }
     return {
-      title: 'Conflitto durante il salvataggio (HTTP 409).',
+      title: 'Operazione rifiutata per conflitto (HTTP 409).',
       detail: rawDetail || null,
       status,
       code,

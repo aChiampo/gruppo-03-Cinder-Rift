@@ -196,6 +196,14 @@
   gap: 12px;
 }
 
+.bo-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 240px;
+}
+
 .bo-search-box {
   display: flex;
   align-items: center;
@@ -238,6 +246,16 @@
   background: var(--bg);
   color: var(--text);
   font: inherit;
+}
+
+.bo-filter-check {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .bo-toolbar-actions {
@@ -330,7 +348,8 @@
 }
 
 .bo-card-list,
-.bo-pack-list {
+.bo-pack-list,
+.bo-user-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -342,7 +361,8 @@
 }
 
 .bo-card-row,
-.bo-pack-row {
+.bo-pack-row,
+.bo-user-row {
   display: grid;
   align-items: center;
   gap: 14px;
@@ -361,9 +381,58 @@
   grid-template-columns: 68px minmax(0, 1fr) auto;
 }
 
+.bo-user-row {
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+}
+
+.bo-user-row.is-deleted {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
 .bo-card-row:hover,
-.bo-pack-row:hover {
+.bo-pack-row:hover,
+.bo-user-row:hover {
   border-color: var(--line);
+}
+
+.bo-user-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--line-soft);
+  background: var(--panel);
+}
+
+.bo-user-avatar-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.bo-user-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bo-user-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.bo-user-sub span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .bo-card-thumb {
@@ -439,7 +508,8 @@
   font-weight: 700;
 }
 
-.bo-status-badge.acquirable {
+.bo-status-badge.acquirable,
+.bo-status-badge.active {
   border: 1px solid #34d39977;
   background: #34d3991a;
   color: #6ee7b7;
@@ -449,6 +519,46 @@
   border: 1px solid #94a3b866;
   background: #94a3b81a;
   color: #cbd5e1;
+}
+
+.bo-status-badge.deleted {
+  border: 1px solid #ef596888;
+  background: #ef59681a;
+  color: #ff8a96;
+}
+
+.bo-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.bo-role-badge.admin {
+  border: 1px solid var(--cyan);
+  background: linear-gradient(180deg, #165dd944, #44c3f422);
+  color: var(--cyan);
+  box-shadow: 0 0 12px #44c3f426;
+}
+
+.bo-role-badge.user {
+  border: 1px solid var(--line-soft);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.bo-self-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #165dd9aa;
+  background: #165dd929;
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .bo-card-sub {
@@ -524,8 +634,14 @@
 
 .bo-row-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.bo-row-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Modals */
@@ -1135,8 +1251,12 @@
     grid-template-columns: 58px minmax(0, 1fr);
   }
   .bo-card-stats,
+  .bo-user-stats,
   .bo-row-actions {
     grid-column: 1 / -1;
+  }
+  .bo-user-row {
+    grid-template-columns: 52px minmax(0, 1fr);
   }
   .bo-pack-row {
     grid-template-columns: 68px minmax(0, 1fr);
@@ -1147,7 +1267,17 @@
 }
 
 @media (max-width: 640px) {
-  .bo-toolbar-actions {
+  .bo-filter-check {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bo-toolbar-actions {
     margin-left: 0;
     width: 100%;
     justify-content: space-between;
