@@ -56,9 +56,9 @@ services:
     # `build` configures image creation from a Dockerfile.
     build:
       # `context` is the directory sent to Docker during the build.
-      context: ./springboot_app/app # Relative path from this Compose file
+      context: . # Include build-time Git metadata; the Dockerfile-specific ignore file limits inputs.
       # `dockerfile` selects the Dockerfile within the context.
-      dockerfile: Dockerfile 
+      dockerfile: springboot_app/app/Dockerfile
     
     
     # `image` names the locally built backend image.
@@ -86,6 +86,15 @@ services:
       APP_SECURITY_SESSION_TOKEN_CLEANUP_ZONE: ${APP_SECURITY_SESSION_TOKEN_CLEANUP_ZONE:-UTC}
       APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_CRON: ${APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_CRON:-0 0 3 * * *}
       APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_ZONE: ${APP_SECURITY_PASSWORD_RESET_TOKEN_CLEANUP_ZONE:-UTC}
+      # Backups start with Compose and share the existing cleanup timezone.
+      APP_DATABASE_BACKUP_ENABLED: ${APP_DATABASE_BACKUP_ENABLED:-true}
+      APP_DATABASE_BACKUP_ZONE: ${APP_SECURITY_SESSION_TOKEN_CLEANUP_ZONE:-UTC}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-cinder_rift}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGCONNECT_TIMEOUT: "15"
       # Disables Spring Boot's Docker Compose integration inside the container.
       SPRING_DOCKER_COMPOSE_ENABLED: "false" # Quoted string prevents YAML boolean conversion.
     
@@ -112,6 +121,12 @@ services:
       start_period: 30s 
     # `read_only` makes the container root filesystem read-only.
     read_only: true 
+    volumes:
+      - type: bind
+        source: ${POSTGRES_BACKUP_DIR:-../cinder-rift-backups}
+        target: /backups
+        bind:
+          create_host_path: true
     # `tmpfs` provides a writable temporary filesystem.
     tmpfs: 
       - /tmp # Temporary mount target
@@ -238,4 +253,4 @@ volumes: # Top-level Compose mapping
   # `postgres_data` is the persistent PostgreSQL volume.
   postgres_data: # Named-volume key
     # `name` sets the actual Docker volume name.
-    name: cinder-rift-postgres-data # Explicit volume name
+    name: ${POSTGRES_VOLUME_NAME:-cinder-rift-postgres-data} # Override only for a deliberate recovery cutover.

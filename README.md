@@ -181,6 +181,14 @@ e al medesimo contratto. Gli ID attività non sostituiscono l'ID della funzional
 
 ## Avvio e verifica
 
+La [strategia di recupero PostgreSQL](docs/BackEnd/Database/recovery-strategy.md)
+si attiva con il normale `docker compose up --build --wait`: Spring avvia i backup
+locali alle 01:00 UTC, con sette giorni di giornalieri e otto settimane di settimanali.
+Destinazione predefinita `../cinder-rift-backups`, esterna al repository e al volume
+dati. Commit ricavato automaticamente durante la build; nessun cron host da installare.
+Backup non cifrati su richiesta di Chiampo del 2026-12-09. Con il backend fermo anche
+i backup si fermano, come accettato dall'utente. Ripristino e verifiche nella guida.
+
 Per il primo utilizzo esegui [set-up-windows.bat](set-up-windows.bat) o [set-up-macos.command](set-up-macos.command): preparano Git e Docker Desktop e clonano `dev` sul Desktop. Dopo aver completato le eventuali installazioni e rilanciato il set-up, usa [start-up-windows.bat](start-up-windows.bat) o [start-up-macos.command](start-up-macos.command) dalla cartella clonata: aggiornano il progetto, preparano `.env` e la chiave JWT e ricostruiscono i container. [Procedura completa e destinazioni](guida-avvio.md#preparare-il-computer-e-scaricare-il-progetto). Modifica documentale del **2026-11-17**, su richiesta dell’utente di separare preparazione e avvio.
 
 Per l’avvio manuale, configura la chiave JWT e segui la procedura Flyway per un database nuovo o esistente, poi esegui dalla radice:

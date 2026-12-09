@@ -6,6 +6,12 @@ Guida aggiornata il **2026-11-23**, su richiesta dell'utente, per allineare lo s
 
 ## Configurazione dei servizi Compose
 
+L'avvio Compose abilita anche i [backup PostgreSQL automatici](docs/BackEnd/Database/recovery-strategy.md)
+alle 01:00 UTC. Il percorso host predefinito `../cinder-rift-backups` è esterno al
+repository e al volume dati; Compose lo prepara automaticamente. Il commit è
+registrato durante la build senza variabili manuali. I backup si fermano insieme
+al backend. La guida dedicata descrive export immediato, conservazione e ripristino.
+
 Il primo build richiede Internet per scaricare immagini, pacchetti npm e dipendenze Maven. Non servono Java o Node.js installati sul computer per usare Compose. Gli script `start-up` preparano automaticamente la chiave JWT locale; per l’avvio manuale configurala come descritto nel [README backend](springboot_app/app/README.md#configurazione-f01).
 
 
