@@ -1,6 +1,6 @@
 # Riepilogo degli endpoint backend
 
-Ultimo aggiornamento documentale: **2026-12-07**, su richiesta dell'utente, confrontando i controller, i servizi, la sicurezza e le migrazioni della copia locale `dev`, base `6cf9805`, inclusi i cambi locali F04 della scambiabilità. Revisione del solo backend: questa guida non classifica né descrive le implementazioni del client. Non sono stati rieseguiti test applicativi in questa revisione documentale.
+Ultimo aggiornamento documentale: **2026-12-09**. Aggiunti i mapping amministrativi di lookup, espansioni, rarità, profili slot ed effetti, oltre all’esposizione degli effetti assegnati alle carte. Revisione del solo backend: questa guida non classifica né descrive le implementazioni del client.
 
 ## Perimetro e stato
 
@@ -9,7 +9,7 @@ Ogni voce distingue metodo HTTP e percorso. I parametri di query riportati nel p
 - **BE Implemented**: mapping e comportamento presenti nel backend corrente; lo stato non certifica la copertura di test o il completamento della funzionalità.
 - **Planned**: proposta documentata senza mapping implementato; nessuna voce attuale ha questo stato.
 
-Riepilogo: **71 voci BE Implemented**, corrispondenti a **69 coppie univoche metodo/percorso**, **0 Planned**. Le due voci aggiuntive distinguono `scope=marketplace`/`scope=mine` per gli annunci e `direction=incoming`/`direction=outgoing` per le richieste di amicizia.
+Riepilogo: **81 voci BE Implemented**, corrispondenti a **79 coppie univoche metodo/percorso**, **0 Planned**. Le due voci aggiuntive distinguono `scope=marketplace`/`scope=mine` per gli annunci e `direction=incoming`/`direction=outgoing` per le richieste di amicizia.
 
 La catena corrente comprende **16 migrazioni Flyway**: V1–V8, V11–V16, V18 e V19. V16 inizializza nove prodotti acquistabili e il mercy pesato; V18 crea le cinque tabelle F06; V19 vincola il ranking non negativo e aggiunge i delta per giocatore allo storico.
 
@@ -81,8 +81,16 @@ I codici elencati evidenziano esiti applicativi e principali errori HTTP; non so
 | `GET /api/users/me/collections` | Consulta la collezione privata con filtri e paginazione | BE Implemented | Bearer JWT | `200`, `400`, `401`, `503` | `USER`, `ADMIN`; propria collezione | [F04 - Collezione](collezione-carte.md#contratto-http-condiviso) |
 | `GET /api/users/me/collections/{cardId}/{cardArtId}` | Legge una variante posseduta dal chiamante | BE Implemented | Bearer JWT | `200`, `400`, `401`, `404`, `503` | `USER`, `ADMIN`; propria collezione | [F04 - Collezione](collezione-carte.md#contratto-http-condiviso) |
 | `PATCH /api/users/me/collections/{cardId}/{cardArtId}` | Imposta tradableReplica della propria variante senza cambiare il possesso o intaccare hold vivi | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409`, `415`, `422`, `500`, `503` | `USER`, `ADMIN`; solo proprietario, senza override amministrativo | [F04 — Scambiabilità](collezione-carte.md#aggiornamento-della-scambiabilita) |
-| `POST /api/admin/cards` | Crea una carta e le varianti grafiche | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `409`, `415`, `503` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
-| `PUT /api/admin/cards/{cardId}` | Sostituisce una carta non usata da collezioni, mazzi o offerte aperte non scadute | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409`, `415`, `503` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/admin/catalog-lookups` | Restituisce tutti i riferimenti attivi per i form amministrativi | BE Implemented | Bearer JWT | `200`, `401`, `403` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/admin/expansions` | Elenca espansioni attive | BE Implemented | Bearer JWT | `200`, `401`, `403` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `POST /api/admin/expansions` | Crea un’espansione | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `409`, `415` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/admin/rarities` | Elenca rarità attive e `orderIndex` | BE Implemented | Bearer JWT | `200`, `401`, `403` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `POST /api/admin/rarities` | Crea una rarità | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `409`, `415` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/admin/slot-pull-types` | Elenca tutti i profili slot e le probabilità per rarità | BE Implemented | Bearer JWT | `200`, `401`, `403` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `POST /api/admin/slot-pull-types` | Crea un profilo slot con somma probabilità `100.0000` | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `415` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `GET /api/admin/effects` | Elenca effetti e specifiche dei parametri supportati | BE Implemented | Bearer JWT | `200`, `401`, `403` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `POST /api/admin/cards` | Crea una carta, artwork ed effetti assegnati | BE Implemented | Bearer JWT | `201`, `400`, `401`, `403`, `409`, `415`, `503` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
+| `PUT /api/admin/cards/{cardId}` | Sostituisce carta, artwork ed effetti non usati da collezioni, mazzi o offerte aperte non scadute | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409`, `415`, `503` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
 | `DELETE /api/admin/cards/{cardId}` | Cancella logicamente una carta non usata da collezioni, mazzi o offerte aperte non scadute | BE Implemented | Bearer JWT | `204`, `400`, `401`, `403`, `404`, `409`, `503` | `ADMIN` | [F10 - Catalogo](gestione-amministrativa.md) |
 | `GET /api/admin/users` | Cerca e filtra gli account con paginazione | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403` | `ADMIN` | [F01/F10 — Gestione utenti](gestione-amministrativa.md#gestione-amministrativa-utenti-f01) |
 | `PATCH /api/admin/users/{userId}/role` | Imposta il ruolo `USER` o `ADMIN` di un account attivo | BE Implemented | Bearer JWT | `200`, `400`, `401`, `403`, `404`, `409` | `ADMIN` | [F01/F10 — Gestione utenti](gestione-amministrativa.md#gestione-amministrativa-utenti-f01) |
@@ -122,8 +130,8 @@ I codici elencati evidenziano esiti applicativi e principali errori HTTP; non so
 
 ## Ambito della verifica documentale
 
-Confrontati tutti i mapping dei controller applicativi, i ruoli e il CSRF configurati in Spring Security, i servizi delle rotte aggiunte, i DTO coinvolti, il gestore comune degli errori e i 16 script Flyway. Controllati conteggi, unicità, corrispondenza bidirezionale fra tabella e controller, collegamenti relativi e ancore; eseguito `git diff --check` sulla guida.
+Per questo aggiornamento sono stati confrontati i nuovi mapping con controller, servizi, DTO e regole SQL esistenti. Riconteggiate le voci e gli endpoint univoci; eseguito `git diff --check`. `./mvnw test-compile` è passato e i test mirati amministrativi/F05 hanno superato 34 casi su PostgreSQL 18.7 temporaneo isolato. La suite completa non è stata eseguita; nessuna migrazione Flyway è stata modificata.
 
-Questa revisione verifica la corrispondenza con i sorgenti, senza attestare nuove prove di esecuzione o deploy. Le evidenze applicative già disponibili restano nelle pagine canoniche e nei report storici, tra cui [PATCH F04](collezione-carte.md#verifica-patch-del-2026-12-07) e [cleanup F01/F06/F13](../report/2026-11-30-cleanup-account-scambi.md).
+La verifica riguarda i test mirati e i sorgenti della copia di lavoro, non un deploy. Le evidenze storiche delle altre aree restano nei report dedicati, tra cui [PATCH F04](collezione-carte.md#verifica-patch-del-2026-12-07) e [cleanup F01/F06/F13](../report/2026-11-30-cleanup-account-scambi.md).
 
 Le API interne PvE/PvP del motore sono separate dalle rotte applicative: il chiamante usa il backend applicativo, che costruisce gli snapshot. L'autenticazione con token di servizio app→motore resta assente. [Contratto interno](app-battaglie.md#api-interna-del-motore-implementata) · [Salute del motore](../../springboot_app/game_engine/README.md#avvio-con-docker-compose) · [Indice BackEnd](README.md).

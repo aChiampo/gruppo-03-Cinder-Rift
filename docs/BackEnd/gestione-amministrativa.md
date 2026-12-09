@@ -62,7 +62,9 @@ F04 mantiene catalogo e collezione in package separati. `CardCatalogService` ges
 
 Le rotte utente richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono `401`, con ruolo `USER` rispondono `403`. Per paginazione, filtri, campi risposta e vincoli di modifica si applica il contratto F01 descritto sopra. Una contesa con una modifica concorrente dei ruoli è serializzata sulla riga del ruolo `ADMIN`; questo coordinamento non introduce schema o migrazioni.
 
-## API del catalogo implementate
+## API amministrative dei cataloghi implementate
+
+Aggiornamento del **2026-12-09**: lookup di catalogo, gestione di espansioni/rarità e profili slot, lettura degli effetti e assegnazione degli effetti alle carte. Le API continuano a usare lo schema esistente, senza nuove migrazioni.
 
 Le rotte richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono `401`, con ruolo `USER` rispondono `403`.
 
@@ -71,12 +73,24 @@ Le rotte richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono 
 | `POST /api/admin/cards` | Crea una carta con le varianti indicate | `201` con dettaglio F04 e header `Location` |
 | `PUT /api/admin/cards/{cardId}` | Sostituisce la definizione e le varianti di una carta attiva non utilizzata | `200` con dettaglio F04 |
 | `DELETE /api/admin/cards/{cardId}` | Cancella logicamente una carta attiva non utilizzata | `204` |
+| `GET /api/admin/catalog-lookups` | Restituisce fazioni, tipi, rarità ed espansioni attive per i form amministrativi | `200` con `{factions, types, rarities, expansions}` di `CardReference` |
+| `GET /api/admin/expansions` | Elenca le espansioni attive | `200` con ID, codice, nome e metadati disponibili |
+| `POST /api/admin/expansions` | Crea un’espansione | `201` con `CardReference`; `409` per codice o nome duplicato |
+| `GET /api/admin/rarities` | Elenca le rarità attive in ordine di `orderIndex`, poi ID | `200` con ID, codice, nome e `orderIndex` |
+| `POST /api/admin/rarities` | Crea una rarità; se `orderIndex` manca usa il massimo attuale più uno | `201` con rarità; `409` per codice o nome duplicato |
+| `GET /api/admin/slot-pull-types` | Elenca tutti i profili, inclusi quelli non associati a pacchetti, con le probabilità per rarità | `200` con `SlotPullType[]` |
+| `POST /api/admin/slot-pull-types` | Crea atomicamente un profilo e le sue probabilità | `201` con `SlotPullType`; `400` per rarità inattive/duplicate o somma diversa da `100.0000` |
+| `GET /api/admin/effects` | Elenca effetti e specifiche dei parametri supportati dal motore | `200` con `EffectDefinition[]` |
 
 La lettura delle carte riusa `GET /api/cards` e `GET /api/cards/{cardId}` del contratto [F04](collezione-carte.md): ricerca e dettaglio espongono soltanto carte attive. Non esiste un endpoint GET amministrativo duplicato. Le operazioni di scrittura delle carte sono riservate ad `ADMIN`.
 
-La riscrittura del **2026-11-27** non modifica il payload amministrativo. `cards.code`, `transfer_and_discard` e `duration` non erano campi del contratto; `flavor_text` resta persistito ma non è gestibile tramite queste rotte.
+Il payload carta comprende `effects`, facoltativo e sostituito integralmente da PUT insieme alle varianti artwork. Ogni elemento contiene `effectId`, `parameters` (oggetto JSON, predefinito `{}`) e `executionOrder` facoltativo; se assente, l’ordine è quello 1-based della lista. GET catalogo, dettaglio, POST e PUT includono `effects` ordinati per `executionOrder`, ciascuno con ID dell’associazione, `effectId`, codice, descrizione, parametri e ordine.
 
-POST e PUT ricevono `name`, `description`, `typeId`, `energyCost`, `power`, `rarityId`, `attack`, `defense`, `factionId`, `expansionId` e `artworks`. `name` è obbligatorio e non vuoto; `artworks` è obbligatorio e può essere vuoto. Ogni variante contiene `artCode` obbligatorio, con uno dei soli valori esatti `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, e `imageUrl` facoltativo. Il backend e il `CHECK` SQL rifiutano gli altri codici; una carta ha al massimo una variante per tipo. Showcase ed effetti speciali sovrapposti sono esclusi. Gli ID di riferimento facoltativi devono essere positivi e riferirsi a voci esistenti non cancellate. Il payload non modifica gli effetti delle carte.
+POST e PUT ricevono `name`, `description`, `typeId`, `energyCost`, `power`, `rarityId`, `attack`, `defense`, `factionId`, `expansionId`, `artworks` ed `effects`. `name` è obbligatorio e non vuoto; `artworks` è obbligatorio e può essere vuoto. Ogni variante contiene `artCode` obbligatorio, con uno dei soli valori esatti `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, e `imageUrl` facoltativo. Il backend e il `CHECK` SQL rifiutano gli altri codici; una carta ha al massimo una variante per tipo. Showcase ed effetti speciali sovrapposti sono esclusi. Gli ID di riferimento facoltativi devono essere positivi e riferirsi a voci esistenti non cancellate.
+
+Gli effetti assegnabili sono quelli con codice riconosciuto dal registro esplicito del motore. `ATTACK_BONUS` e `FIRST_EXCHANGE_ATTACK_BONUS` accettano `amount` intero; `STARTING_DEFENSE_MODIFIER` accetta `amount` intero e `minimum` intero positivo facoltativo (default 1); `ATTACK_BONUS_AGAINST_FACTIONS` accetta `amount` positivo e `factions` array non vuoto di enum distinti; `ATTACK_BONUS_WHEN_ENERGY_EQUAL` accetta `amount` positivo; `ATTACK_BONUS_WHEN_DEFENSE_LOW` accetta `amount` e `threshold` positivi; `MINIMUM_ATTACK` accetta `minimum` positivo. Parametri mancanti, extra, con tipo errato o non supportati restituiscono `400`. Il database conserva la configurazione JSONB; attivazione, durata e bersaglio restano determinati dall’handler Java, non da campi SQL `trigger` o `target`.
+
+Le rarità aggiuntive sono utilizzabili nel catalogo e nei profili. F05 applica gli intervalli di potenza e i limiti di composizione specifici solo ai quattro codici storici; rarità nuove non hanno un intervallo o una quota specifica approvati e restano soggette ai limiti complessivi del mazzo. Nel mercy F03, i codici non storici hanno fallback di ordinamento successivo a `LEGENDARY`; le regole di bilanciamento per rarità ulteriori restano da definire.
 
 Parametri non validi, riferimenti sconosciuti e codici arte duplicati producono `400`; carta assente o cancellata produce `404` su PUT/DELETE; URL immagine duplicati e carte già presenti in collezioni o mazzi producono `409`. PUT e soft-delete sono quindi rifiutati per carte in uso; il rifiuto non modifica definizione, varianti o riferimenti. Riferimenti nelle offerte originali o correnti di annunci/trattative aperti non scaduti producono `409 CATALOG_IN_USE_BY_TRADE`, anche se soltanto richiesti e senza hold. PUT/DELETE acquisiscono il lock della carta nella transazione. Una carta cancellata logicamente non è ripristinabile tramite API. La conversione delle copie e la pulizia dei futuri scambi non sono implementate da queste rotte. Le risposte di dettaglio seguono [F04](collezione-carte.md#risposta-catalogo).
 
@@ -103,7 +117,7 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 - Interfaccia UI di amministrazione.
 - Gestione utenti e ruoli F01, documentata separatamente e non parte del perimetro F10.
 - Accrediti manuali di risorse o saldi.
-- CRUD HTTP delle probabilità artwork o delle distribuzioni: il catalogo pacchetti referenzia configurazioni esistenti in sola lettura.
+- CRUD HTTP delle probabilità artwork: il catalogo pacchetti referenzia configurazioni esistenti in sola lettura.
 
 ## Collegamenti
 

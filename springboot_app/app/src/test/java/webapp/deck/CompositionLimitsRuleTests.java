@@ -79,9 +79,16 @@ class CompositionLimitsRuleTests {
     }
 
     @Test
-    void rejectsUnknownOrMissingRarity() {
-        for (String rarity : Arrays.asList(null, "OTHER"))
-            assertThat(rule.validate(context("CREATURE", rarity, 1, 1, false, false)))
-                    .anyMatch(v -> v.code().equals("INVALID_RARITY"));
+    void acceptsCustomRaritiesWithoutApplyingHistoricPowerBandsOrQuotas() {
+        assertThat(rule.validate(context("CREATURE", "CUSTOM", 99, 1, false, false)))
+                .noneMatch(v -> v.code().equals("INVALID_RARITY")
+                        || v.code().equals("RARITY_POWER_OUT_OF_RANGE")
+                        || v.code().equals("CREATURE_RARITY_LIMIT_EXCEEDED"));
+    }
+
+    @Test
+    void rejectsCardsWithoutARarity() {
+        assertThat(rule.validate(context("CREATURE", null, 1, 1, false, false)))
+                .anyMatch(v -> v.code().equals("INVALID_RARITY"));
     }
 }

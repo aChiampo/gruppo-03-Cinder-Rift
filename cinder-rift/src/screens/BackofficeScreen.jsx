@@ -50,9 +50,6 @@ export default function BackofficeScreen({ toast }) {
           <h1>
             <Shield size={28} /> BACKOFFICE AMMINISTRATIVO
           </h1>
-          <p>
-            Gestione centralizzata del catalogo carte (<strong>F10</strong>), delle configurazioni pacchetti (<strong>F03</strong>) e degli account utente (<strong>F01</strong>).
-          </p>
         </div>
 
         <div className="bo-tabs" role="tablist" aria-label="Sezioni backoffice">
@@ -104,6 +101,7 @@ export default function BackofficeScreen({ toast }) {
         <PackManagementTab
           token={token}
           catalogLookups={lookups}
+          lookupsLoading={lookupsLoading}
           toast={toast}
         />
       )}

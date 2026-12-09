@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Image as ImageIcon, Info, Plus, Trash2, X } from 'lucide-react'
+import { Image as ImageIcon, Info, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import {
   ALLOWED_ART_CODES,
   createCard,
   getCardById,
+  getAdminEffects,
   updateCard,
 } from '../../services/adminService.js'
 import { ApiError } from '../../services/api.js'
 import RequestState from '../ui/RequestState.jsx'
 import AdminErrorBanner from './AdminErrorBanner.jsx'
+import CardEffectsEditor, { buildCardEffectsPayload } from './CardEffectsEditor.jsx'
 
 const ART_CODE_LABELS = {
   STANDARD: 'Standard (STANDARD)',
@@ -162,6 +164,7 @@ function toInitialForm(card) {
       attack: '',
       defense: '',
       artworks: [{ artCode: 'STANDARD', imageUrl: '' }],
+      effects: [],
     }
   }
   return {
@@ -181,6 +184,16 @@ function toInitialForm(card) {
           imageUrl: art.imageUrl ?? '',
         }))
       : [],
+    effects: Array.isArray(card.effects)
+      ? [...card.effects]
+          .sort((left, right) => (left.executionOrder ?? 0) - (right.executionOrder ?? 0))
+          .map((effect) => ({
+            effectId: Number(effect.effectId),
+            parameters: effect.parameters && typeof effect.parameters === 'object'
+              ? { ...effect.parameters }
+              : {},
+          }))
+      : [],
   }
 }
 
@@ -190,6 +203,10 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
   const [loadError, setLoadError] = useState(null)
   const [loadedCard, setLoadedCard] = useState(null)
   const [form, setForm] = useState(() => toInitialForm(null))
+  const [effectDefinitions, setEffectDefinitions] = useState([])
+  const [effectsStatus, setEffectsStatus] = useState('loading')
+  const [effectsError, setEffectsError] = useState(null)
+  const [effectsRetry, setEffectsRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
@@ -213,6 +230,24 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
       })
     return () => controller.abort()
   }, [isEdit, cardId, token])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setEffectsStatus('loading')
+    setEffectsError(null)
+    getAdminEffects(token, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setEffectDefinitions(data)
+        setEffectsStatus('ready')
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted || cause?.name === 'AbortError') return
+        setEffectsError(cause)
+        setEffectsStatus('error')
+      })
+    return () => controller.abort()
+  }, [token, effectsRetry])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -255,6 +290,10 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
     event.preventDefault()
     if (busy) return
     setError(null)
+    if (effectsStatus !== 'ready') {
+      setError(new ApiError('Caricamento del catalogo effetti non completato. Riprova prima di salvare.', 400))
+      return
+    }
 
     const trimmedName = form.name.trim()
     if (!trimmedName) {
@@ -305,6 +344,14 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
       artworks.push({ artCode: item.artCode, imageUrl })
     }
 
+    let effects
+    try {
+      effects = buildCardEffectsPayload(form.effects, effectDefinitions, lookups.factions)
+    } catch (cause) {
+      setError(new ApiError(cause.message, 400))
+      return
+    }
+
     const payload = {
       name: trimmedName,
       description: form.description.trim() ? form.description.trim() : null,
@@ -317,6 +364,7 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
       factionId,
       expansionId,
       artworks,
+      effects,
     }
 
     setBusy(true)
@@ -517,13 +565,46 @@ export default function CardFormModal({ cardId, lookups, token, onSaved, onClose
                   </div>
                 )}
               </div>
+
+              <div className="bo-form-section">
+                <div className="bo-section-head">
+                  <div>
+                    <h3>Effetti carta</h3>
+                    <p className="bo-section-hint">
+                      Seleziona effetti dal catalogo, configura i parametri guidati e riordina l’esecuzione.
+                    </p>
+                  </div>
+                </div>
+                {effectsStatus === 'loading' && <RequestState status="loading" />}
+                {effectsStatus === 'error' && (
+                  <div className="bo-error-wrap">
+                    <AdminErrorBanner error={effectsError} />
+                    <button
+                      type="button"
+                      className="btn-outline bo-btn-sm"
+                      onClick={() => setEffectsRetry((current) => current + 1)}
+                    >
+                      <RefreshCw size={15} /> RIPROVA EFFETTI
+                    </button>
+                  </div>
+                )}
+                {effectsStatus === 'ready' && (
+                  <CardEffectsEditor
+                    effects={effectDefinitions}
+                    entries={form.effects}
+                    factions={lookups.factions}
+                    onChange={(effects) => updateField('effects', effects)}
+                  />
+                )}
+              </div>
+
             </div>
 
             <div className="bo-modal-foot">
               <button type="button" className="btn-outline" disabled={busy} onClick={onClose}>
                 ANNULLA
               </button>
-              <button type="submit" className="btn-primary bo-submit-btn" disabled={busy}>
+              <button type="submit" className="btn-primary bo-submit-btn" disabled={busy || effectsStatus !== 'ready'}>
                 {busy ? 'SALVATAGGIO…' : isEdit ? 'SALVA MODIFICHE' : 'CREA CARTA'}
               </button>
             </div>

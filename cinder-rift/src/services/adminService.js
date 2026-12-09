@@ -6,58 +6,66 @@ export const ALLOWED_ART_CODES = ['STANDARD', 'EXTENDED_ART', 'FULL_ART', 'ALTER
 
 const positiveId = (value) => Number.isInteger(value) && value > 0
 
-function sortByNameOrId(a, b) {
-  const nameA = (a.name || a.code || '').toLowerCase()
-  const nameB = (b.name || b.code || '').toLowerCase()
-  if (nameA && nameB && nameA !== nameB) return nameA.localeCompare(nameB, 'it')
-  return a.id - b.id
-}
-
-function collectReference(map, ref) {
-  if (!ref || !positiveId(ref.id) || map.has(ref.id)) return
-  map.set(ref.id, {
-    id: ref.id,
-    code: ref.code || '',
-    name: ref.name || ref.code || `#${ref.id}`,
-  })
-}
-
 /**
- * Extracts deduplicated {id, code, name} lookup arrays for types, rarities,
- * factions, and expansions from a list of CardCatalogItem records.
- */
-export function extractCardCatalogLookups(cards = []) {
-  const types = new Map()
-  const rarities = new Map()
-  const factions = new Map()
-  const expansions = new Map()
-
-  for (const card of cards) {
-    collectReference(types, card?.type)
-    collectReference(rarities, card?.rarity)
-    collectReference(factions, card?.faction)
-    collectReference(expansions, card?.expansion)
-  }
-
-  return {
-    types: [...types.values()].sort(sortByNameOrId),
-    rarities: [...rarities.values()].sort((a, b) => a.id - b.id),
-    factions: [...factions.values()].sort(sortByNameOrId),
-    expansions: [...expansions.values()].sort(sortByNameOrId),
-  }
-}
-
-/**
- * Fetches GET /api/cards?page=0&size=100 to dynamically populate lookup options
- * for typeId, rarityId, factionId, and expansionId.
+ * Fetches the complete active catalog lookups from the administrative endpoint.
  */
 export async function fetchCardCatalogLookups(token, signal) {
-  const data = await getCatalog({ page: 0, size: 100, sort: 'name', direction: 'asc' }, { token, signal })
-  return {
-    lookups: extractCardCatalogLookups(data.items),
-    sampleCards: data.items,
-    totalElements: data.totalElements,
+  const data = await apiFetch(ENDPOINTS.adminCatalogLookups, { token, signal })
+  const keys = ['factions', 'types', 'rarities', 'expansions']
+  if (!data || keys.some((key) => !Array.isArray(data[key]))) {
+    throw new ApiError('Risposta dei riferimenti di catalogo non valida.', 502)
   }
+  return {
+    lookups: {
+      factions: data.factions,
+      types: data.types,
+      rarities: data.rarities,
+      expansions: data.expansions,
+    },
+  }
+}
+
+/** GET /api/admin/expansions. */
+export async function getAdminExpansions(token, signal) {
+  const data = await apiFetch(ENDPOINTS.adminExpansions, { token, signal })
+  if (!Array.isArray(data)) throw new ApiError('Risposta espansioni del server non valida.', 502)
+  return data
+}
+
+/** POST /api/admin/expansions. */
+export async function createAdminExpansion(payload, token, signal) {
+  return apiFetch(ENDPOINTS.adminExpansions, { method: 'POST', body: payload, token, signal })
+}
+
+/** GET /api/admin/rarities. */
+export async function getAdminRarities(token, signal) {
+  const data = await apiFetch(ENDPOINTS.adminRarities, { token, signal })
+  if (!Array.isArray(data)) throw new ApiError('Risposta rarità del server non valida.', 502)
+  return data
+}
+
+/** POST /api/admin/rarities. */
+export async function createAdminRarity(payload, token, signal) {
+  return apiFetch(ENDPOINTS.adminRarities, { method: 'POST', body: payload, token, signal })
+}
+
+/** GET /api/admin/slot-pull-types. */
+export async function getAdminSlotPullTypes(token, signal) {
+  const data = await apiFetch(ENDPOINTS.adminSlotPullTypes, { token, signal })
+  if (!Array.isArray(data)) throw new ApiError('Risposta profili slot del server non valida.', 502)
+  return data
+}
+
+/** POST /api/admin/slot-pull-types. */
+export async function createAdminSlotPullType(payload, token, signal) {
+  return apiFetch(ENDPOINTS.adminSlotPullTypes, { method: 'POST', body: payload, token, signal })
+}
+
+/** GET /api/admin/effects. */
+export async function getAdminEffects(token, signal) {
+  const data = await apiFetch(ENDPOINTS.adminEffects, { token, signal })
+  if (!Array.isArray(data)) throw new ApiError('Risposta effetti del server non valida.', 502)
+  return data
 }
 
 /**
@@ -86,7 +94,7 @@ export async function getCardById(cardId, token, signal) {
 export async function createCard(payload, token, signal) {
   return apiFetch(ENDPOINTS.adminCards, {
     method: 'POST',
-    body: payload,
+    body: { ...payload, effects: Array.isArray(payload.effects) ? payload.effects : [] },
     token,
     signal,
   })
@@ -99,7 +107,7 @@ export async function updateCard(cardId, payload, token, signal) {
   if (!positiveId(cardId)) throw new ApiError('ID carta non valido.', 400)
   return apiFetch(ENDPOINTS.adminCard(cardId), {
     method: 'PUT',
-    body: payload,
+    body: { ...payload, effects: Array.isArray(payload.effects) ? payload.effects : [] },
     token,
     signal,
   })
@@ -172,29 +180,20 @@ export async function deletePack(packId, token, signal) {
 }
 
 /**
- * Extracts deduplicated artwork_pull_rates and slot_pull_types from PackView[].
+ * Extracts deduplicated artwork_pull_rates from PackView[].
  */
 export function extractPackLookups(packs = []) {
   const artworkRates = new Map()
-  const slotTypes = new Map()
 
   for (const pack of packs) {
     const art = pack?.artwork_pull_rates
     if (art && positiveId(art.id) && !artworkRates.has(art.id)) {
       artworkRates.set(art.id, art)
     }
-    if (Array.isArray(pack?.slot_pull_types)) {
-      for (const slot of pack.slot_pull_types) {
-        if (slot && positiveId(slot.id) && !slotTypes.has(slot.id)) {
-          slotTypes.set(slot.id, slot)
-        }
-      }
-    }
   }
 
   return {
     artworkPullRates: [...artworkRates.values()].sort((a, b) => a.id - b.id),
-    slotPullTypes: [...slotTypes.values()].sort((a, b) => a.id - b.id),
   }
 }
 
