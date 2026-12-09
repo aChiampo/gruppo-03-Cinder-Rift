@@ -37,6 +37,7 @@ class AuthenticationService {
     private static final Duration PASSWORD_RESET_LIFETIME = Duration.ofMinutes(10);
 
     private final AccountRepository accounts;
+    private final StartingResourcesService startingResources;
     private final PasswordEncoder passwords;
     private final JwtEncoder jwtEncoder;
     private final Clock clock;
@@ -45,13 +46,15 @@ class AuthenticationService {
     private final SecureRandom random = new SecureRandom();
     private final String dummyPasswordHash;
 
-    AuthenticationService(AccountRepository accounts, PasswordEncoder passwords, JwtEncoder jwtEncoder,
+    AuthenticationService(AccountRepository accounts, StartingResourcesService startingResources,
+            PasswordEncoder passwords, JwtEncoder jwtEncoder,
             Clock clock, @Value("${app.security.access-token-lifetime:15m}") Duration accessLifetime,
             @Value("${app.security.refresh-token-lifetime:14d}") Duration refreshLifetime) {
         if (accessLifetime.toSeconds() < 1 || refreshLifetime.compareTo(accessLifetime) < 0) {
             throw new IllegalArgumentException("Token lifetimes must be positive and refresh must last at least as long as access");
         }
         this.accounts = accounts;
+        this.startingResources = startingResources;
         this.passwords = passwords;
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
@@ -61,7 +64,7 @@ class AuthenticationService {
     }
 
     /**
-     * Registers a player and creates their inventory and first session in the same transaction.
+     * Registers a player with starting resources, a playable deck, and a first session atomically.
      *
      * @param nickname validated display name, before trimming
      * @param email validated email address, before normalization
@@ -74,7 +77,7 @@ class AuthenticationService {
         validatePasswordLength(password);
         UserProfile user = accounts.insertPlayer(nickname.strip(), canonicalEmail(email), passwords.encode(password))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Email or nickname is already in use"));
-        accounts.createInventory(user.id());
+        startingResources.grant(user.id());
         return issueSession(user, clock.instant());
     }
 
@@ -143,6 +146,25 @@ class AuthenticationService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteAccount(UserProfile caller, int userId) {
+        deleteAccount(caller, userId, false);
+    }
+
+    /**
+     * Soft-deletes an account through the F01 cleanup flow without removing the last active administrator.
+     *
+     * @param caller the authenticated administrator
+     * @param userId the target account ID
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void deleteAccountPreservingLastAdmin(UserProfile caller, int userId) {
+        if (userId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID must be positive");
+        }
+        accounts.lockAdministratorRole();
+        deleteAccount(caller, userId, true);
+    }
+
+    private void deleteAccount(UserProfile caller, int userId, boolean preserveLastAdmin) {
         if (userId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID must be positive");
         }
@@ -160,6 +182,14 @@ class AuthenticationService {
         }
         if (locked.stream().noneMatch(account -> account.id() == userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+        }
+        var target = locked.stream().filter(account -> account.id() == userId).findFirst().orElseThrow();
+        if (preserveLastAdmin && target.deleted()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+        }
+        if (preserveLastAdmin && "ADMIN".equals(target.role())
+                && accounts.countActiveAdministrators() <= 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The last active administrator cannot be deleted");
         }
         Instant now = clock.instant();
         accounts.revokeAllRefreshTokens(userId, now);

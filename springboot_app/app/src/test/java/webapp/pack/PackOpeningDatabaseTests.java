@@ -100,6 +100,7 @@ class PackOpeningDatabaseTests {
             jdbc.sql("DELETE FROM expansions WHERE id = :id").param("id", expansion).update();
         }
         if (!users.isEmpty()) {
+            jdbc.sql("DELETE FROM decks WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM collections WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM refresh_tokens WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM inventory WHERE id_user IN (:ids)").param("ids", users).update();

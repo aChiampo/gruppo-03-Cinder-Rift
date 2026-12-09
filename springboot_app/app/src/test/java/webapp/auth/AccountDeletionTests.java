@@ -182,7 +182,7 @@ class AccountDeletionTests {
         @Bean
         AuthenticationService authentication(AccountRepository accounts, PasswordEncoder passwords,
                 JwtEncoder jwtEncoder, Clock clock) {
-            return new AuthenticationService(accounts, passwords, jwtEncoder, clock,
+            return new AuthenticationService(accounts, mock(StartingResourcesService.class), passwords, jwtEncoder, clock,
                     Duration.ofMinutes(15), Duration.ofDays(14));
         }
     }

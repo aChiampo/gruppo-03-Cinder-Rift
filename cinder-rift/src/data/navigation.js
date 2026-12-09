@@ -6,6 +6,8 @@ export const navItems = [
   { id: 'negozio', label: 'NEGOZIO', icon: 'ShoppingBag' },
 ]
 
+export const adminNavItem = { id: 'backoffice', label: 'BACKOFFICE', icon: 'Shield' }
+
 // Sezioni non ancora realizzate: contenuti previsti dal documento di progetto
 export const placeholders = {
   negozio: { title: 'Negozio', items: ['Pacchetti di carte (nome, costo, numero carte)', 'Conferma acquisto e apertura pacchetto', 'Risorse / valuta'] },

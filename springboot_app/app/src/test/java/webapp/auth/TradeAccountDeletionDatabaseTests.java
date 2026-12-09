@@ -82,7 +82,7 @@ class TradeAccountDeletionDatabaseTests {
         jdbc.sql("DELETE FROM original_announces WHERE publisher_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM trades_completed WHERE publisher_id IN (:ids) OR responder_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM friendships WHERE user_a_id IN (:ids) OR user_b_id IN (:ids)").param("ids", ids).update();
-        for (String table : List.of("collections", "refresh_tokens", "password_reset_tokens", "inventory")) {
+        for (String table : List.of("decks", "collections", "refresh_tokens", "password_reset_tokens", "inventory")) {
             jdbc.sql("DELETE FROM " + table + " WHERE id_user IN (:ids)").param("ids", ids).update();
         }
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", ids).update();
