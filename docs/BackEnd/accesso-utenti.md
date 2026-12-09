@@ -2,28 +2,34 @@
 
 <a id="dotazione-iniziale-f01f04d03--2026-12-02"></a>
 
-## Dotazione iniziale F01/F04/F05/D03 — 2026-12-07
+<a id="dotazione-iniziale-f01f04f05d03--2026-12-07"></a>
 
-Su richiesta dell'utente, la registrazione assegna **500 `cobalt_shards`** e un mazzo fisso di **30 copie, 42 punti potenza**, salvato con il nome esatto **`Starting Deck`** e `is_challengeable = true`. Il mazzo contiene 20 creature con energia 1, 5 con energia 2 e i cinque equipaggiamenti CR01 distinti. Tutte le copie necessarie sono accreditate alla collezione con artwork `STANDARD` e `tradable_replica = 0`; `rift_cores` e `scraps` restano a zero. La lista fissa sostituisce le precedenti 15 creature casuali.
+## Dotazione iniziale F01/F04/F05/D03 — 2026-12-09
 
-Le copie sono espanse nell'ordine della prima lista a potenza minima: prima le 20 creature energia 1, poi le 5 energia 2, ordinate per espansione e nome all'interno di ciascuna fascia. Le creature 1-5 vanno a ROUND1, 6-10 a ROUND2, 11-15 a ROUND3, 16-20 a ROUND4 e 21-25 a ROUND5. I cinque equipaggiamenti vanno in EQUIPMENT. L'assegnazione usa l'indice della singola copia, senza destinazioni fissate per carta.
+Su richiesta dell'utente, la registrazione assegna **500 `cobalt_shards`** e un mazzo fisso di **30 copie, 45 punti potenza**, salvato con il nome esatto **`Starting Deck`** e `is_challengeable = true`. Il mazzo contiene 20 creature con energia 1, 5 con energia 2 e i cinque equipaggiamenti CR01 distinti. Tutte le copie necessarie sono accreditate alla collezione con artwork `STANDARD` e `tradable_replica = 0`; `rift_cores` e `scraps` restano a zero. La lista fissa sostituisce le precedenti 15 creature casuali.
+
+Aggiornamento del **2026-12-09**, su richiesta dell'utente: la lista passa da 42 a 45 punti sostituendo una copia di Rivet Scavenger con Sentinel K-17, una di Slag Larva con una seconda copia di Slaghound e una di Ark Courier con una seconda copia di Explorer of the ruins. Ogni sostituzione conserva tipo, fascia energetica, rarità COMMON e fazione, aggiungendo un punto potenza. Il saldo iniziale resta 500 Scaglie e gli equipaggiamenti restano quelli CR01.
+
+Le copie sono espanse dalla lista base, con le 20 creature energia 1 seguite dalle 5 energia 2, ordinate per espansione e nome all'interno di ciascuna fascia e inizialmente raggruppate a cinque. Su richiesta dell'utente del **2026-12-09**, le cinque creature da 2 punti del precedente ROUND5 sono promosse a ROUND3, scambiandole con le cinque creature da 1 punto prima presenti in ROUND3. ROUND1, ROUND2, ROUND4 e gli equipaggiamenti restano invariati. Le copie sono salvate nell'ordine finale dei round: le posizioni della tabella si riferiscono al mazzo dopo lo scambio; gli equipaggiamenti vanno in EQUIPMENT.
 
 | Destinazione | Posizioni delle creature | Copie assegnate | Potenza |
 | --- | --- | --- | --- |
-| ROUND1 | 1-5 | 1 x CR01 Explorer of the ruins, 1 x CR01 Slaghound, 2 x CR02 Ark Courier, 1 x CR02 Ash Prior | 7 |
-| ROUND2 | 6-10 | 1 x CR02 Ash Prior, 2 x CR02 Rivet Scavenger, 2 x CR02 Slag Larva | 5 |
-| ROUND3 | 11-15 | 2 x CR03 Ashwing Moth, 2 x CR03 Cable Skitter, 1 x CR03 Eclipse Bellringer | 5 |
+| ROUND1 | 1-5 | 2 x CR01 Explorer of the ruins, 1 x CR01 Sentinel K-17, 2 x CR01 Slaghound | 10 |
+| ROUND2 | 6-10 | 1 x CR02 Ark Courier, 2 x CR02 Ash Prior, 1 x CR02 Rivet Scavenger, 1 x CR02 Slag Larva | 5 |
+| ROUND3 | 11-15 | 1 x CR02 Glassback Hound, 2 x CR02 Vapor Keeper, 1 x CR02 Void Cartographer, 1 x CR03 Boiler Enforcer | 10 |
 | ROUND4 | 16-20 | 1 x CR03 Eclipse Bellringer, 2 x CR03 Tunnel Lookout, 2 x CR03 Void Jelly | 5 |
-| ROUND5 | 21-25 | 1 x CR02 Glassback Hound, 2 x CR02 Vapor Keeper, 1 x CR02 Void Cartographer, 1 x CR03 Boiler Enforcer | 10 |
+| ROUND5 | 21-25 | 2 x CR03 Ashwing Moth, 2 x CR03 Cable Skitter, 1 x CR03 Eclipse Bellringer | 5 |
 | EQUIPMENT | Non applicabile | 1 x Bastion Rig, 1 x Breach Capacitor, 1 x Overdrive Harness, 1 x Pulse Blade, 1 x Recovery Armor; tutti CR01 | 10 |
 
-Le 25 creature sono COMMON, con massimo due copie per carta. Gli equipaggiamenti sono tre COMMON e due RARE, con una copia per carta. Ogni round rispetta la soglia energetica e il limite di 14 punti; le creature costano 32/65 punti e gli equipaggiamenti 10/10.
+Le 25 creature sono COMMON, con massimo due copie per carta. Gli equipaggiamenti sono tre COMMON e due RARE, con una copia per carta. Ogni round rispetta la soglia energetica e il limite di 14 punti; le creature costano 35/65 punti e gli equipaggiamenti 10/10.
 
 `StartingResourcesService` risolve carte e artwork dagli ID generati dal database tramite espansione e nome, richiedendo carte e riferimenti non eliminati; le espansioni non attive restano ammesse. Verifica tipo, rarità, energia e potenza attesi, quindi crea il mazzo tramite `DeckService` e il validatore F05 completo. Account, inventario, collezione, mazzo e prima sessione condividono la transazione di registrazione e il guard catalogo F06. Una carta mancante, rinominata o ambigua, artwork Standard assente, statistiche cambiate o configurazione round incompatibile causano `500` e rollback dell'intera registrazione. Le contese di lock conservano il `503` previsto dal protocollo comune.
 
 Accesso, rinnovo e conflitti di registrazione non assegnano nuovamente dotazione o mazzo. Nessuna migrazione o assegnazione retroattiva agli utenti esistenti; il seed dimostrativo resta separato. Il payload F01 non cambia: il client legge il mazzo dalle [API F05](gestione-mazzi.md#riepilogo-api). [Regola economica D03](../Digital/economia-crediti-pacchetti.md).
 
-Verifica del **2026-12-07** sulla versione con nome definitivo e assegnazione sequenziale: compilazione e **23 test mirati superati**, 16 in `StartingResourcesDatabaseTests` e 7 in `DeckControllerDatabaseTests`, senza fallimenti, errori o casi saltati. Java 21.0.11, PostgreSQL 18.6 temporaneo isolato e 16 migrazioni applicate. Verificati nome esatto, tutte le 30 copie possedute e salvate, ordine persistito delle 25 creature e ogni confine di round, validazione completa e potenza totale 42, mancata ripetizione del bonus e rollback su catalogo o configurazioni incompatibili. Controllati 347 riferimenti locali nei sette documenti aggiornati, l'ancora della dotazione e `git diff --check`. Suite backend completa, frontend, browser e motore separato non rieseguiti; database applicativo non modificato. Le verifiche del 2026-12-02 sulla precedente dotazione casuale sono storiche.
+Verifica corrente del **2026-12-09**, inclusa la promozione da ROUND5 a ROUND3: compilazione e **23 test mirati superati** (16 in `StartingResourcesDatabaseTests`, 7 in `DeckControllerDatabaseTests`), senza fallimenti, errori o casi saltati. Java 21.0.11, PostgreSQL 18.6 temporaneo isolato e 16 migrazioni applicate. Verificati copie e collezione invariate, ordine persistito e assegnazioni esatte dei due round, potenze 10/5/10/5/5 più 10 per gli equipaggiamenti, totale 45, validazione completa e rollback su configurazione ROUND3 incompatibile. Controllati 347 riferimenti locali e `git diff --check`. Suite backend completa, frontend, browser e motore separato non rieseguiti; database applicativo non modificato.
+
+Verifica storica del **2026-12-07** sulla precedente lista da 42 punti, nella versione con nome definitivo e assegnazione sequenziale: compilazione e **23 test mirati superati**, 16 in `StartingResourcesDatabaseTests` e 7 in `DeckControllerDatabaseTests`, senza fallimenti, errori o casi saltati. Java 21.0.11, PostgreSQL 18.6 temporaneo isolato e 16 migrazioni applicate. Verificati nome esatto, tutte le 30 copie possedute e salvate, ordine persistito delle 25 creature e ogni confine di round, validazione completa e potenza totale 42, mancata ripetizione del bonus e rollback su catalogo o configurazioni incompatibili. Controllati 347 riferimenti locali nei sette documenti aggiornati, l'ancora della dotazione e `git diff --check`. Suite backend completa, frontend, browser e motore separato non rieseguiti; database applicativo non modificato. Le verifiche del 2026-12-02 sulla precedente dotazione casuale sono storiche.
 
 Aggiornamento lock del **2026-11-30**: scritture amicizie e cancellazione account adottano il guard catalogo condiviso `(1806, 0)` e lock utenti ordinati non attendenti. Una contesa restituisce `503 TEMPORARILY_UNAVAILABLE` con rollback; una richiesta successiva rilegge utenti e stato corrente, senza retry automatico. Il cleanup delle trattative F06 è integrato nella stessa transazione; [verifiche correnti](../report/2026-11-30-cleanup-account-scambi.md). [Componenti e verifiche](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
 

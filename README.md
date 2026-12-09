@@ -74,7 +74,7 @@ Verifica documentale del **2026-11-23** sulla copia locale `test-connessione`, b
 
 Aggiornamento F13/F01 del **2026-11-22**: il soft delete elimina richieste e amicizie nella stessa transazione. Dal 2026-11-30 il [cleanup F06](docs/BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06) condivide questa transazione. Rimuovere una sola amicizia non introduce operazioni sugli scambi.
 
-La registrazione assegna la [dotazione iniziale F01/F04/F05/D03](docs/BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-07): 500 Scaglie e un `Starting Deck` fisso già giocabile di 30 carte e 42 punti potenza, con tutte le copie in collezione: 20 creature energia 1, 5 energia 2 e i cinque equipaggiamenti CR01. Ogni gruppo consecutivo di cinque creature nella lista iniziale forma un round; gli equipaggiamenti restano in EQUIPMENT. I premi battaglia sono descritti sopra; ulteriori modalità di assegnazione restano **DA DEFINIRE**. I pagamenti reali sono esclusi dallo sviluppo previsto dalla traccia.
+La registrazione assegna la [dotazione iniziale F01/F04/F05/D03](docs/BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-09): 500 Scaglie e un `Starting Deck` fisso già giocabile di 30 carte e 45 punti potenza, con tutte le copie in collezione: 20 creature energia 1, 5 energia 2 e i cinque equipaggiamenti CR01. La lista iniziale forma gruppi di cinque creature, poi i gruppi 3 e 5 vengono scambiati per anticipare le creature più potenti al terzo round; gli equipaggiamenti restano in EQUIPMENT. I premi battaglia sono descritti sopra; ulteriori modalità di assegnazione restano **DA DEFINIRE**. I pagamenti reali sono esclusi dallo sviluppo previsto dalla traccia.
 
 ### Terminologia commerciale
 

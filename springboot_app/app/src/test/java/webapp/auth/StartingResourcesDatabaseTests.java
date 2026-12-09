@@ -28,9 +28,9 @@ class StartingResourcesDatabaseTests {
     @Autowired private DeckService decks;
 
     private static final Map<String, Integer> EXPECTED_COPIES = Map.ofEntries(
-            Map.entry("CR01/Explorer of the ruins", 1), Map.entry("CR01/Slaghound", 1),
-            Map.entry("CR02/Ark Courier", 2), Map.entry("CR02/Ash Prior", 2),
-            Map.entry("CR02/Rivet Scavenger", 2), Map.entry("CR02/Slag Larva", 2),
+            Map.entry("CR01/Explorer of the ruins", 2), Map.entry("CR01/Sentinel K-17", 1),
+            Map.entry("CR01/Slaghound", 2), Map.entry("CR02/Ark Courier", 1), Map.entry("CR02/Ash Prior", 2),
+            Map.entry("CR02/Rivet Scavenger", 1), Map.entry("CR02/Slag Larva", 1),
             Map.entry("CR03/Ashwing Moth", 2), Map.entry("CR03/Cable Skitter", 2),
             Map.entry("CR03/Eclipse Bellringer", 2), Map.entry("CR03/Tunnel Lookout", 2),
             Map.entry("CR03/Void Jelly", 2), Map.entry("CR02/Glassback Hound", 1),
@@ -72,7 +72,7 @@ class StartingResourcesDatabaseTests {
 
     @Test
     @Transactional
-    void registrationCreatesAValidStartingDeckWithFiveConsecutiveCreaturesPerRound() {
+    void registrationCreatesAValidStartingDeckWithTheStrongerFifthGroupPromotedToRoundThree() {
         int userId = register(uniqueName()).user().id();
         assertThat(decks.listDecks(userId)).singleElement().satisfies(deck -> {
             assertThat(deck.name()).isEqualTo("Starting Deck");
@@ -96,16 +96,16 @@ class StartingResourcesDatabaseTests {
                 WHERE d.id_user = :user AND t.code = 'CREATURE' ORDER BY dc.id
                 """).param("user", userId).query(String.class).list();
         assertThat(orderedCreatures).containsExactly(
-                "ROUND1:CR01/Explorer of the ruins", "ROUND1:CR01/Slaghound",
-                "ROUND1:CR02/Ark Courier", "ROUND1:CR02/Ark Courier", "ROUND1:CR02/Ash Prior",
-                "ROUND2:CR02/Ash Prior", "ROUND2:CR02/Rivet Scavenger", "ROUND2:CR02/Rivet Scavenger",
-                "ROUND2:CR02/Slag Larva", "ROUND2:CR02/Slag Larva",
-                "ROUND3:CR03/Ashwing Moth", "ROUND3:CR03/Ashwing Moth", "ROUND3:CR03/Cable Skitter",
-                "ROUND3:CR03/Cable Skitter", "ROUND3:CR03/Eclipse Bellringer",
+                "ROUND1:CR01/Explorer of the ruins", "ROUND1:CR01/Explorer of the ruins",
+                "ROUND1:CR01/Sentinel K-17", "ROUND1:CR01/Slaghound", "ROUND1:CR01/Slaghound",
+                "ROUND2:CR02/Ark Courier", "ROUND2:CR02/Ash Prior", "ROUND2:CR02/Ash Prior",
+                "ROUND2:CR02/Rivet Scavenger", "ROUND2:CR02/Slag Larva",
+                "ROUND3:CR02/Glassback Hound", "ROUND3:CR02/Vapor Keeper", "ROUND3:CR02/Vapor Keeper",
+                "ROUND3:CR02/Void Cartographer", "ROUND3:CR03/Boiler Enforcer",
                 "ROUND4:CR03/Eclipse Bellringer", "ROUND4:CR03/Tunnel Lookout", "ROUND4:CR03/Tunnel Lookout",
                 "ROUND4:CR03/Void Jelly", "ROUND4:CR03/Void Jelly",
-                "ROUND5:CR02/Glassback Hound", "ROUND5:CR02/Vapor Keeper", "ROUND5:CR02/Vapor Keeper",
-                "ROUND5:CR02/Void Cartographer", "ROUND5:CR03/Boiler Enforcer");
+                "ROUND5:CR03/Ashwing Moth", "ROUND5:CR03/Ashwing Moth", "ROUND5:CR03/Cable Skitter",
+                "ROUND5:CR03/Cable Skitter", "ROUND5:CR03/Eclipse Bellringer");
         var roundPowers = jdbc.sql("""
                 SELECT dc.destination, sum(c.power)::int AS power FROM decks_cards dc
                 JOIN decks d ON d.id = dc.id_deck JOIN cards c ON c.id = dc.id_card
@@ -113,9 +113,9 @@ class StartingResourcesDatabaseTests {
                 """).param("user", userId)
                 .query((row, number) -> Map.entry(row.getString("destination"), row.getInt("power")))
                 .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        assertThat(roundPowers).containsOnly(Map.entry("ROUND1", 7), Map.entry("ROUND2", 5),
-                Map.entry("ROUND3", 5), Map.entry("ROUND4", 5), Map.entry("ROUND5", 10), Map.entry("EQUIPMENT", 10));
-        assertThat(roundPowers.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(42);
+        assertThat(roundPowers).containsOnly(Map.entry("ROUND1", 10), Map.entry("ROUND2", 5),
+                Map.entry("ROUND3", 10), Map.entry("ROUND4", 5), Map.entry("ROUND5", 5), Map.entry("EQUIPMENT", 10));
+        assertThat(roundPowers.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(45);
         var savedCopies = jdbc.sql("""
                 SELECT e.code || '/' || c.name AS card, count(*)::int AS copies FROM decks_cards dc
                 JOIN decks d ON d.id = dc.id_deck JOIN cards c ON c.id = dc.id_card
@@ -155,7 +155,7 @@ class StartingResourcesDatabaseTests {
             "UPDATE card_types SET is_deleted = true WHERE code = 'EQUIPMENT'",
             "UPDATE rarities SET is_deleted = true WHERE code = 'COMMON'",
             "UPDATE cards_arts SET art_code = 'FULL_ART' WHERE id_card = (SELECT id FROM cards WHERE name = 'Rivet Scavenger')",
-            "UPDATE round_configurations SET max_round_power = 9 WHERE round_name = 'ROUND5'"
+            "UPDATE round_configurations SET max_round_power = 9 WHERE round_name = 'ROUND3'"
     })
     void invalidStartingCatalogOrRoundConfigurationRollsBackTheEntireRegistration(String catalogChange) {
         String name = uniqueName();

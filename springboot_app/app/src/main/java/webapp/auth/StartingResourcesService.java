@@ -13,19 +13,20 @@ import webapp.deck.DeckEntry;
 import webapp.deck.DeckService;
 import webapp.locking.TransactionLocks;
 
-/** Grants the fixed 42-power starting deck inside the registration transaction. */
+/** Grants the fixed 45-power starting deck inside the registration transaction. */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 class StartingResourcesService {
-    // Keep minimum-power list 1's order; each five creature copies form the next round.
+    // Expand the fixed list in groups of five, then promote the fifth group to round three.
     // Expansion and name identify catalog entries; PostgreSQL assigns card and artwork IDs.
     private static final List<StarterCard> CARDS = List.of(
-            creature("CR01", "Explorer of the ruins", 1, 2, 1),
-            creature("CR01", "Slaghound", 1, 2, 1),
-            creature("CR02", "Ark Courier", 1, 1, 2),
+            creature("CR01", "Explorer of the ruins", 1, 2, 2),
+            creature("CR01", "Sentinel K-17", 1, 2, 1),
+            creature("CR01", "Slaghound", 1, 2, 2),
+            creature("CR02", "Ark Courier", 1, 1, 1),
             creature("CR02", "Ash Prior", 1, 1, 2),
-            creature("CR02", "Rivet Scavenger", 1, 1, 2),
-            creature("CR02", "Slag Larva", 1, 1, 2),
+            creature("CR02", "Rivet Scavenger", 1, 1, 1),
+            creature("CR02", "Slag Larva", 1, 1, 1),
             creature("CR03", "Ashwing Moth", 1, 1, 2),
             creature("CR03", "Cable Skitter", 1, 1, 2),
             creature("CR03", "Eclipse Bellringer", 1, 1, 2),
@@ -72,6 +73,14 @@ class StartingResourcesService {
                 String destination = template.energy() == 0 ? "EQUIPMENT" : "ROUND" + (creatureIndex++ / 5 + 1);
                 entries.add(new DeckEntry(card.id(), card.artId(), destination));
             }
+        }
+
+        // All five creatures from round five have power 2; move the displaced group to round five.
+        for (int offset = 0; offset < 5; offset++) {
+            DeckEntry roundThree = entries.get(10 + offset);
+            DeckEntry roundFive = entries.get(20 + offset);
+            entries.set(10 + offset, new DeckEntry(roundFive.cardId(), roundFive.cardArtId(), "ROUND3"));
+            entries.set(20 + offset, new DeckEntry(roundThree.cardId(), roundThree.cardArtId(), "ROUND5"));
         }
 
         try {
