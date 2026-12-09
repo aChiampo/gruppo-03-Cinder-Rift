@@ -24,9 +24,9 @@ public class CardImportService {
     @Transactional
     public CardImportResult importCards(List<CardImportRow> rows) {
         locks.catalogChange();
-        validator.validate(rows);
+        List<CardImportRow> validated = validator.validate(rows);
         List<Integer> ids = new ArrayList<>();
-        for (CardImportRow row : rows) {
+        for (CardImportRow row : validated) {
             try {
                 ids.add(cards.create(row.card()));
             } catch (DataIntegrityViolationException failure) {

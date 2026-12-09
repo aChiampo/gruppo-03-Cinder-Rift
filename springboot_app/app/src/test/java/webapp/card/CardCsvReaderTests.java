@@ -7,12 +7,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockMultipartFile;
+import tools.jackson.databind.json.JsonMapper;
+import webapp.effect.EffectParameterValidator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CardCsvReaderTests {
-    private final CardCsvReader reader = new CardCsvReader();
+    private final CardCsvReader reader = new CardCsvReader(new CardCsvEffectsReader(
+            JsonMapper.builder().build(), new EffectParameterValidator()));
     private static final String HEADER = String.join(",", CardCsvReader.HEADER) + "\n";
     private static final String ROW = "Scout,Description,1,2,3,1,4,5,1,1,/standard.webp,,,";
 
@@ -52,6 +55,9 @@ class CardCsvReaderTests {
         var rows = read(Files.readString(Path.of("../../cinder-rift/public/templates/cards-import.csv")));
         assertThat(rows).hasSize(2);
         assertThat(rows.getFirst().card().description()).isEqualTo("Example description, with a comma");
+        assertThat(rows.getFirst().effects()).isEmpty();
+        assertThat(rows.get(1).effects()).extracting(CardImportEffect::effectCode)
+                .containsExactly("ATTACK_BONUS", "STARTING_DEFENSE_MODIFIER");
     }
 
     @ParameterizedTest

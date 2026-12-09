@@ -46,21 +46,23 @@ public class EffectParameterValidator {
 
         Set<String> allowed = specs.stream().map(EffectParameterSpec::name)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
-        if (!allowed.containsAll(parameters.keySet())) {
-            throw invalid("Effect parameters contain unsupported keys for " + code + ".");
+        for (String key : parameters.keySet()) {
+            if (!allowed.contains(key)) {
+                throw invalid("parameters." + key, "Effect parameters contain unsupported keys for " + code + ".");
+            }
         }
         for (EffectParameterSpec spec : specs) {
             Object value = parameters.get(spec.name());
             if (value == null) {
-                if (spec.required()) throw invalid("Missing required effect parameter: " + spec.name() + ".");
+                if (spec.required()) throw invalid("parameters." + spec.name(), "Missing required effect parameter: " + spec.name() + ".");
                 continue;
             }
             if (spec.type().equals("integer")) {
                 if (!(value instanceof Integer integer)) {
-                    throw invalid("Effect parameter " + spec.name() + " must be a 32-bit integer.");
+                    throw invalid("parameters." + spec.name(), "Effect parameter " + spec.name() + " must be a 32-bit integer.");
                 }
                 if (requiresPositive(code, spec.name()) && integer <= 0) {
-                    throw invalid("Effect parameter " + spec.name() + " must be positive.");
+                    throw invalid("parameters." + spec.name(), "Effect parameter " + spec.name() + " must be positive.");
                 }
             } else if (spec.type().equals("faction[]")) {
                 validateFactions(value);
@@ -72,14 +74,15 @@ public class EffectParameterValidator {
 
     private static void validateFactions(Object value) {
         if (!(value instanceof List<?> values) || values.isEmpty()) {
-            throw invalid("Effect parameter factions must be a non-empty array.");
+            throw invalid("parameters.factions", "Effect parameter factions must be a non-empty array.");
         }
         Set<String> seen = new java.util.HashSet<>();
-        for (Object faction : values) {
+        for (int i = 0; i < values.size(); i++) {
+            Object faction = values.get(i);
             if (!(faction instanceof String code) || !FACTIONS.contains(code)) {
-                throw invalid("Effect factions must use supported engine faction codes.");
+                throw invalid("parameters.factions[" + i + "]", "Effect factions must use supported engine faction codes.");
             }
-            if (!seen.add(code)) throw invalid("Effect faction filters cannot contain duplicates.");
+            if (!seen.add(code)) throw invalid("parameters.factions[" + i + "]", "Effect faction filters cannot contain duplicates.");
         }
     }
 
@@ -101,6 +104,12 @@ public class EffectParameterValidator {
     }
 
     private static ResponseStatusException invalid(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        return invalid(null, message);
+    }
+
+    private static ResponseStatusException invalid(String field, String message) {
+        var failure = new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        if (field != null) failure.getBody().setProperty("field", field);
+        return failure;
     }
 }

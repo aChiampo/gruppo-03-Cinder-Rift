@@ -25,28 +25,11 @@
   padding: 18px;
 }
 
-.bo-import-panel summary {
-  cursor: pointer;
-  font-weight: 700;
-  color: var(--cyan);
-}
-
-.bo-import-panel summary:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 4px;
-}
-
-.bo-import-panel summary svg {
-  vertical-align: middle;
-  margin-right: 8px;
-}
-
 .bo-import-form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-  margin-top: 18px;
   overflow-wrap: anywhere;
 }
 
@@ -292,6 +275,19 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.bo-card-toolbar-top {
+  align-items: flex-start;
+}
+
+.bo-card-toolbar-actions {
+  display: grid;
+  grid-template-columns: auto auto;
+}
+
+.bo-card-import-toggle {
+  grid-column: 2;
 }
 
 .bo-catalog-quick-actions {

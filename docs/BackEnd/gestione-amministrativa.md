@@ -1,7 +1,8 @@
 # Gestione amministrativa
 
 Aggiornamento F10/F04 del **2026-12-09**: disponibile l'importazione atomica di
-nuove carte da CSV con upload nel backoffice. Formato, limiti, endpoint ed
+nuove carte da CSV con upload nel backoffice, anche con associazioni di effetti
+esistenti tramite la colonna finale facoltativa `effects`. Formato, limiti, endpoint ed
 evidenze sono nel [contratto CSV](importazione-carte-csv.md); il comportamento
 client è descritto nell'[area FrontEnd](../FrontEnd/gestione-amministrativa.md#importazione-carte-da-csv-f10).
 

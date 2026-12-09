@@ -29,4 +29,11 @@ public class CardEffectRepository {
                 .query(String.class)
                 .optional();
     }
+
+    public Optional<Integer> findIdByCode(String code) {
+        return jdbc.sql("SELECT id FROM effects WHERE code = :code")
+                .param("code", code)
+                .query(Integer.class)
+                .optional();
+    }
 }

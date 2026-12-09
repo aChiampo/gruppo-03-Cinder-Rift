@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Edit3, Image as ImageIcon, Plus, RefreshCw, Search, Shield, Swords, Trash2, Zap } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { Edit3, Image as ImageIcon, Plus, RefreshCw, Search, Shield, Swords, Trash2, Upload, Zap } from 'lucide-react'
 import { deleteCard, getAdminCards } from '../../services/adminService.js'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue.js'
 import RequestState from '../ui/RequestState.jsx'
@@ -39,6 +39,8 @@ function CardThumbnail({ card }) {
 }
 
 export default function CardManagementTab({ token, lookups, lookupsLoading, onCatalogChanged, toast }) {
+  const importPanelId = useId()
+  const [importOpen, setImportOpen] = useState(false)
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 300)
   const [faction, setFaction] = useState('')
@@ -141,7 +143,7 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
   return (
     <section className="bo-tab-section" aria-label="Gestione Carte">
       <div className="panel bo-toolbar-panel">
-        <div className="bo-toolbar-top">
+        <div className="bo-toolbar-top bo-card-toolbar-top">
           <div className="bo-search-box">
             <Search size={17} />
             <input
@@ -206,7 +208,7 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
             )}
           </div>
 
-          <div className="bo-toolbar-actions">
+          <div className="bo-toolbar-actions bo-card-toolbar-actions">
             <button
               type="button"
               className="btn-outline bo-btn-sm"
@@ -222,6 +224,15 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
               onClick={() => setFormState({ mode: 'create' })}
             >
               <Plus size={18} /> NUOVA CARTA
+            </button>
+            <button
+              type="button"
+              className="btn-outline bo-btn-sm bo-card-import-toggle"
+              aria-expanded={importOpen}
+              aria-controls={importPanelId}
+              onClick={() => setImportOpen((open) => !open)}
+            >
+              <Upload size={16} aria-hidden="true" /> Importa csv
             </button>
           </div>
         </div>
@@ -244,7 +255,7 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
         </div>
       </div>
 
-      <CardImportPanel token={token} onImported={async ({ importedCount }) => {
+      <CardImportPanel id={importPanelId} open={importOpen} token={token} onImported={async ({ importedCount }) => {
         toast(`Importazione completata: ${importedCount} carte create.`)
         await Promise.all([loadCards(), onCatalogChanged?.()])
       }} />

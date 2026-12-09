@@ -23,7 +23,14 @@ public class CardCsvReader {
     public static final List<String> HEADER = List.of("name", "description", "typeId", "energyCost", "power",
             "rarityId", "attack", "defense", "factionId", "expansionId", "standardImageUrl",
             "extendedArtImageUrl", "fullArtImageUrl", "alternateArtImageUrl");
+    public static final List<String> HEADER_WITH_EFFECTS = java.util.stream.Stream
+            .concat(HEADER.stream(), java.util.stream.Stream.of("effects")).toList();
     private static final List<String> ART_CODES = List.of("STANDARD", "EXTENDED_ART", "FULL_ART", "ALTERNATE_ART");
+    private final CardCsvEffectsReader effects;
+
+    public CardCsvReader(CardCsvEffectsReader effects) {
+        this.effects = effects;
+    }
 
     public List<CardImportRow> read(MultipartFile file) {
         if (file == null || file.isEmpty()) throw invalid(null, null, "Select a nonempty CSV file");
@@ -46,16 +53,17 @@ public class CardCsvReader {
         if (csv.startsWith("\uFEFF")) csv = csv.substring(1);
         if (csv.indexOf('\0') >= 0) throw invalid(null, null, "NUL characters are not allowed");
         List<List<String>> records = parse(csv);
-        if (records.isEmpty() || !records.getFirst().equals(HEADER)) {
-            throw invalid(1, null, "Expected header: " + String.join(",", HEADER));
+        if (records.isEmpty() || !(records.getFirst().equals(HEADER) || records.getFirst().equals(HEADER_WITH_EFFECTS))) {
+            throw invalid(1, null, "Expected header: " + String.join(",", HEADER) + "; optionally followed by ,effects");
         }
+        int columns = records.getFirst().size();
         if (records.size() == 1) throw invalid(null, null, "The file must contain at least one card");
         List<CardImportRow> cards = new ArrayList<>();
         Set<String> imageUrls = new HashSet<>();
         for (int i = 1; i < records.size(); i++) {
             int record = i + 1;
             List<String> values = records.get(i).stream().map(String::strip).toList();
-            if (values.size() != HEADER.size()) throw invalid(record, null, "Expected " + HEADER.size() + " columns");
+            if (values.size() != columns) throw invalid(record, null, "Expected " + columns + " columns");
             if (values.getFirst().isBlank()) throw invalid(record, "name", "A card name is required");
             List<CardArtworkWriteRequest> artworks = new ArrayList<>();
             for (int art = 0; art < ART_CODES.size(); art++) {
@@ -70,7 +78,8 @@ public class CardCsvReader {
                     number(values, 2, record, true), number(values, 3, record, false),
                     number(values, 4, record, false), number(values, 5, record, true),
                     number(values, 6, record, false), number(values, 7, record, false),
-                    number(values, 8, record, true), number(values, 9, record, true), List.copyOf(artworks))));
+                    number(values, 8, record, true), number(values, 9, record, true), List.copyOf(artworks)),
+                    columns == HEADER_WITH_EFFECTS.size() ? effects.read(values.getLast(), record) : List.of()));
         }
         return List.copyOf(cards);
     }
@@ -126,7 +135,7 @@ public class CardCsvReader {
                 field.setLength(0);
                 started = false;
                 closedQuote = false;
-                if (row.size() > HEADER.size()) throw invalid(records.size() + 1, null, "Too many columns");
+                if (row.size() > HEADER_WITH_EFFECTS.size()) throw invalid(records.size() + 1, null, "Too many columns");
                 if (c != ',') {
                     addRecord(records, row);
                     row = new ArrayList<>();

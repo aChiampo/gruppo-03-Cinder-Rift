@@ -34,6 +34,8 @@ public class CardImportController {
             description = "ADMIN only. Part 'file': .csv, at most 1 MiB and 1000 cards. "
                     + "Exact header: name,description,typeId,energyCost,power,rarityId,attack,defense,factionId,"
                     + "expansionId,standardImageUrl,extendedArtImageUrl,fullArtImageUrl,alternateArtImageUrl. "
+                    + "An optional final column 'effects' accepts a JSON array of {effectCode,parameters}; "
+                    + "blank or [] means no effects. Array order sets executionOrder, starting at 1. "
                     + "Creates all rows atomically; repeated successful uploads create additional cards.")
     @ApiResponse(responseCode = "201", description = "Created count and generated card IDs in CSV order")
     @ApiResponse(responseCode = "400", description = "Missing file, malformed CSV, invalid value or catalog reference")

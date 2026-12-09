@@ -4,7 +4,7 @@ import { importCardsCsv, validateCardImportFile } from '../../services/cardImpor
 import AdminErrorBanner from './AdminErrorBanner.jsx'
 
 /** File selection and atomic CSV import within the card management tab. */
-export default function CardImportPanel({ token, onImported }) {
+export default function CardImportPanel({ id, open, token, onImported }) {
   const inputId = useId()
   const fileInput = useRef(null)
   const submitting = useRef(false)
@@ -54,17 +54,17 @@ export default function CardImportPanel({ token, onImported }) {
   }
 
   return (
-    <details className="panel bo-import-panel">
-      <summary><Upload size={18} aria-hidden="true" /> IMPORTA CARTE DA CSV</summary>
+    <section id={id} className="panel bo-import-panel" hidden={!open} aria-label="Importazione carte da CSV">
       <form className="bo-import-form" onSubmit={submit} aria-busy={busy}>
         <p id={`${inputId}-help`}>
-          Una nuova carta per riga, CSV UTF-8 separato da virgole. Massimo 1 MiB e 1.000 carte.
-          Scarica il modello e sostituisci le carte di esempio; verifica gli ID nel modulo Nuova carta.
-          Gli URL delle immagini devono essere univoci. Ogni carta riceve un artwork Standard.
+          Massimo 1 MiB e 1.000 carte. Scarica il modello e sostituisci le carte di esempio. Gli URL delle immagini devono essere univoci.
         </p>
         <a className="btn-outline bo-btn-sm" href={`${import.meta.env?.BASE_URL || '/'}templates/cards-import.csv`} download>
           <Download size={16} aria-hidden="true" /> Scarica modello CSV
         </a>
+        <p className="bo-section-hint">
+          La colonna effects è facoltativa. Il modello mostra come associare effetti esistenti alle carte.
+        </p>
         <div className="bo-field">
           <label htmlFor={inputId}>File CSV delle nuove carte</label>
           <input ref={fileInput} id={inputId} type="file" accept=".csv,text/csv"
@@ -85,6 +85,6 @@ export default function CardImportPanel({ token, onImported }) {
           <Upload size={17} aria-hidden="true" /> {busy ? 'IMPORTAZIONE IN CORSO…' : 'IMPORTA NUOVE CARTE'}
         </button>
       </form>
-    </details>
+    </section>
   )
 }

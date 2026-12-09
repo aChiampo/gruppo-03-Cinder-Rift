@@ -33,6 +33,101 @@ class CardImportDatabaseTests {
     private String prefix;
     private static final String PATH = "/api/admin/cards/import";
     private static final String HEADER = String.join(",", CardCsvReader.HEADER) + "\n";
+    private static final String EFFECTS_HEADER = String.join(",", CardCsvReader.HEADER_WITH_EFFECTS) + "\n";
+
+    @Test
+    void commitsEffectsWithResolvedIdsParametersAndArrayExecutionOrder() throws Exception {
+        String effects = """
+                [{"effectCode":"ATTACK_BONUS","parameters":{"amount":-2}},
+                 {"effectCode":"STARTING_DEFENSE_MODIFIER","parameters":{"amount":3,"minimum":1}}]
+                """;
+        String factions = """
+                [{"effectCode":"ATTACK_BONUS_AGAINST_FACTIONS","parameters":{"amount":2,"factions":["CYBORG","ALIENI"]}}]
+                """;
+        var response = mvc.perform(multipart(PATH).file(file(EFFECTS_HEADER
+                        + withEffects("Effects", effects) + "\n" + withEffects("Factions", factions)))
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.importedCount").value(2))
+                .andReturn().getResponse();
+        var ids = JsonMapper.builder().build().readTree(response.getContentAsString()).path("cardIds");
+        int id = ids.get(0).asInt();
+        int attackId = jdbc.sql("SELECT id FROM effects WHERE code = 'ATTACK_BONUS'").query(Integer.class).single();
+        mvc.perform(get("/api/cards/{id}", id).with(user("player").roles("USER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.effects.length()").value(2))
+                .andExpect(jsonPath("$.effects[0].effectId").value(attackId))
+                .andExpect(jsonPath("$.effects[0].code").value("ATTACK_BONUS"))
+                .andExpect(jsonPath("$.effects[0].parameters.amount").value(-2))
+                .andExpect(jsonPath("$.effects[0].executionOrder").value(1))
+                .andExpect(jsonPath("$.effects[1].code").value("STARTING_DEFENSE_MODIFIER"))
+                .andExpect(jsonPath("$.effects[1].parameters.amount").value(3))
+                .andExpect(jsonPath("$.effects[1].parameters.minimum").value(1))
+                .andExpect(jsonPath("$.effects[1].executionOrder").value(2));
+        mvc.perform(get("/api/cards/{id}", ids.get(1).asInt()).with(user("player").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.effects[0].parameters.factions[0]").value("CYBORG"))
+                .andExpect(jsonPath("$.effects[0].parameters.factions[1]").value("ALIENI"));
+    }
+
+    @Test
+    void reportsEffectErrorsOnLaterRowsWithoutSavingAnyCard() throws Exception {
+        String valid = "[{\"effectCode\":\"ATTACK_BONUS\",\"parameters\":{\"amount\":2}}]";
+        String[] invalid = {
+                "[{\"effectCode\":\"UNKNOWN_EFFECT\",\"parameters\":{\"amount\":2}}]",
+                "[{\"effectCode\":\"ATTACK_BONUS\",\"parameters\":{\"amount\":\"2\"}}]"
+        };
+        for (int i = 0; i < invalid.length; i++) {
+            mvc.perform(multipart(PATH).file(file(EFFECTS_HEADER
+                            + withEffects("Valid", valid) + "\n" + withEffects("Invalid", invalid[i])))
+                            .with(user("admin").roles("ADMIN")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.record").value(3))
+                    .andExpect(jsonPath("$.field").value(i == 0 ? "effects[0].effectCode" : "effects[0].parameters.amount"));
+            assertNoImportedCards();
+        }
+    }
+
+    @Test
+    void blankEffectsAndEmptyArrayDoNotAssignAnyEffects() throws Exception {
+        var response = mvc.perform(multipart(PATH).file(file(EFFECTS_HEADER + withEffects("Blank", "")
+                        + "\n" + withEffects("Empty", "[]"))).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        var ids = JsonMapper.builder().build().readTree(response.getContentAsString()).path("cardIds");
+        for (var id : ids) {
+            assertThat(jdbc.sql("SELECT count(*) FROM card_effects WHERE card_id = :id")
+                    .param("id", id.asInt()).query(Long.class).single()).isZero();
+        }
+    }
+
+    @Test
+    void rollsBackCardsArtworkAndEarlierEffectsWhenAnEffectInsertFails() throws Exception {
+        long effectsBefore = count("card_effects");
+        long artworksBefore = count("cards_arts");
+        jdbc.sql("""
+                CREATE FUNCTION csv_effect_test_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM cards WHERE id = NEW.card_id AND name LIKE 'Csv-%-FailEffect') THEN
+                        RAISE EXCEPTION 'Injected effect write failure' USING ERRCODE = '23514';
+                    END IF;
+                    RETURN NEW;
+                END $$
+                """).update();
+        try {
+            jdbc.sql("CREATE TRIGGER csv_effect_test_failure BEFORE INSERT ON card_effects FOR EACH ROW EXECUTE FUNCTION csv_effect_test_failure()")
+                    .update();
+            try {
+                String effects = "[{\"effectCode\":\"ATTACK_BONUS\",\"parameters\":{\"amount\":2}}]";
+                mvc.perform(multipart(PATH).file(file(EFFECTS_HEADER + withEffects("FirstEffect", effects)
+                                + "\n" + withEffects("FailEffect", effects))).with(user("admin").roles("ADMIN")))
+                        .andExpect(status().isConflict()).andExpect(jsonPath("$.record").value(3));
+                assertNoImportedCards();
+                assertThat(count("card_effects")).isEqualTo(effectsBefore);
+                assertThat(count("cards_arts")).isEqualTo(artworksBefore);
+            } finally {
+                jdbc.sql("DROP TRIGGER csv_effect_test_failure ON card_effects").update();
+            }
+        } finally {
+            jdbc.sql("DROP FUNCTION csv_effect_test_failure()").update();
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -202,6 +297,9 @@ class CardImportDatabaseTests {
     }
 
     private String blankCard(String name) { return prefix + name + ",,,,,,,,,,,,,"; }
+    private String withEffects(String name, String effects) {
+        return blankCard(name) + ",\"" + effects.replace("\"", "\"\"") + "\"";
+    }
     private MockMultipartFile file(String csv) {
         return new MockMultipartFile("file", "cards.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
     }

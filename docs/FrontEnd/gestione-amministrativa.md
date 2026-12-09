@@ -42,8 +42,10 @@ Per endpoint, payload, autorizzazioni e regole server fanno fede i contratti can
 ## Importazione carte da CSV (F10)
 
 Implementazione del **2026-12-09**, su richiesta dell'utente: nella scheda
-**Gestione Carte**, il pannello espandibile **IMPORTA CARTE DA CSV** permette di
-scaricare il modello, selezionare un file e inviarlo. Il formato e le regole
+**Gestione Carte**, il pulsante **Importa csv**, subito sotto **Nuova Carta**,
+mostra o nasconde il modulo per scaricare il modello, selezionare un file e
+inviarlo. Il modulo non ha un'intestazione espandibile separata e conserva la
+selezione quando viene nascosto. Il formato e le regole
 server sono definiti esclusivamente nel [contratto canonico CSV](../BackEnd/importazione-carte-csv.md).
 
 [CardImportPanel](../../cinder-rift/src/components/backoffice/CardImportPanel.jsx)
@@ -52,6 +54,13 @@ dimensione e file vuoto prima dell'invio; contenuti, riferimenti e unicità sono
 validati dal server. Durante l'upload disabilita selezione e invio; il pulsante
 resta disabilitato senza un file valido. Gli errori mostrano il dettaglio server
 e, se disponibili, record e campo da correggere.
+
+Dal **2026-12-09** il modello scaricabile include la colonna finale facoltativa
+`effects`, con un esempio di assegnazione di due effetti. Il client invia il
+file senza interpretarne o riscriverne il JSON; il server accetta anche il
+formato precedente e mostra gli errori con percorsi come
+`effects[0].parameters.amount`. Formato e validazione degli effetti restano nel
+[contratto CSV](../BackEnd/importazione-carte-csv.md#effetti-delle-carte).
 
 Il successo mostra il numero di carte create, svuota la selezione, notifica
 l'esito e aggiorna elenco e lookup. Un errore nel successivo aggiornamento non
@@ -68,6 +77,10 @@ esistenti mantengono il comportamento precedente. La visibilità resta limitata
 al backoffice ADMIN, con autorizzazione effettiva sul server.
 
 ## Verifiche
+
+- **2026-12-09, effetti nel CSV**: il modello contiene la colonna facoltativa `effects` e un esempio con due effetti; il modulo ne segnala la disponibilità. Formato precedente preservato. Superati **136 test backend mirati**, **7 test client** (`node tests/cardImport.test.js`) e build Vite (**1.597 moduli**, `dist/` aggiornato). Comandi, copertura e limiti nel [contratto CSV](../BackEnd/importazione-carte-csv.md#estensione-effetti-e-verifica-corrente-del-2026-12-09). Browser e servizio live non verificati.
+
+- **2026-12-09, pulsante import CSV**: **Importa csv** è posizionato sotto **Nuova Carta** e controlla la visibilità del modulo esistente tramite `aria-expanded` e `aria-controls`. Aggiornato il testo introduttivo richiesto; la selezione del file resta conservata quando il modulo viene nascosto. `node tests/cardImport.test.js`: **7 test superati**; `npm.cmd run build`: **1.597 moduli**, output `dist/` aggiornato; `git diff --check` superato. Verifica browser non eseguita: host di accesso al browser non disponibile.
 
 - **2026-12-09, risoluzione merge CSV/estensioni backoffice**: conservate entrambe le funzionalità e risolti anche i marcatori documentali F06 preesistenti. `node --test tests/cardImport.test.js`: **7 test superati**. `npm.cmd run build` da `cinder-rift/`: **1.597 moduli**, output `dist/` rigenerato dai sorgenti unificati. Controllati 358 collegamenti locali, riferimenti agli asset, presenza delle due funzionalità nel bundle e copia del modello CSV. `git diff --cached --check` superato. Browser non verificato.
   Backend: **123 test superati**, nessun fallimento, errore o caso saltato, con JDK 21.0.11 e PostgreSQL 18.6 temporaneo isolato, senza volumi applicativi. Da `springboot_app/app/`, con datasource e chiave JWT di prova e Compose disabilitato: `./mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' '-Dtest=CardCsvReaderTests,CardImportValidatorTests,CardImportDatabaseTests,CardCollectionControllerDatabaseTests,SecurityConfigurationTests,AdminCatalogControllerDatabaseTests,CompositionLimitsRuleTests,PackRarityOrderingTests' test`. Suite completa e motore separato non rieseguiti; database applicativo non modificato. Le verifiche precedenti sotto restano storiche.
