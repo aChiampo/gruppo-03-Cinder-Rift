@@ -88,7 +88,7 @@ class CardEffectsMigrationDatabaseTests {
         jdbc.sql("INSERT INTO effects (code, description) VALUES ('CUSTOM_TEST', 'Existing effect')").update();
         assertThat(migration("8").migrate().migrationsExecuted).isEqualTo(1);
         assertThat(count("cards")).isEqualTo(91);
-        assertThat(count("collections")).isEqualTo(30);
+        assertThat(count("collections")).isEqualTo(120);
         assertThat(cardId("Sentinel K-17")).isEqualTo(sentinel);
         assertThat(jdbc.sql("SELECT id FROM effects WHERE code = 'ATTACK_BONUS'").query(Integer.class).single()).isGreaterThan(1);
         assertSeededEffect(cardId("Pulse Blade"), "ATTACK_BONUS", 1, 1);
