@@ -4,3 +4,5 @@
 # Double-click launchers must keep their platform's line endings on checkout.
 *.bat text eol=crlf
 *.command text eol=lf
+*.sh text eol=lf
+springboot_app/app/Dockerfile text eol=lf

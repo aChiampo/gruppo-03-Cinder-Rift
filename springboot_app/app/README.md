@@ -1,5 +1,10 @@
 # Applicazione backend
 
+La [strategia di backup e ripristino PostgreSQL](../../docs/BackEnd/Database/recovery-strategy.md)
+si attiva automaticamente con Compose: job Spring alle 01:00 UTC, client nativi
+PostgreSQL 18 nell'immagine, commit della build e directory host dedicata.
+Fuori Compose il job è disabilitato per default. Nessuno scheduler host richiesto.
+
 Aggiornamento F01/F04/F05/D03 del **2026-12-09**: registrazione con 500 Scaglie, tutte le 30 copie Standard non scambiabili e un `Starting Deck` fisso già giocabile da 45 punti. `StartingResourcesService` espande gruppi di cinque creature, scambia ROUND3 con ROUND5 per anticipare le creature da 2 punti, e assegna gli equipaggiamenti a EQUIPMENT; usa il validatore F05 completo nella transazione di account e prima sessione. Nessuna migrazione o accredito retroattivo. Compilazione e 23 test mirati, incluso lo scambio ROUND3/ROUND5, superati il 2026-12-09 con Java 21.0.11 e PostgreSQL 18.6 temporaneo isolato, senza fallimenti, errori o casi saltati. [Lista, atomicità e verifiche](../../docs/BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-09).
 
 Aggiornamento F07/D03 del **2026-12-06**: V8 aggiornata direttamente, senza nuove migrazioni, per completare tutti i quindici equipaggiamenti CR01–CR03 con sette codici e venti associazioni. Il payload generico conserva i parametri tipizzati e l'ordine degli effetti, inclusi gli array di fazioni; nessun nuovo endpoint o campo del database. Verificati **63 test backend mirati** su PostgreSQL temporaneo con build pulita, oltre a motore, replay, integrazione degli snapshot e benchmark. Una V8 differente già applicata richiede una conversione separata. [Contratto](../../docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti) · [Esiti e limiti](../../docs/report/2026-12-06-effetti-equipaggiamenti.md).

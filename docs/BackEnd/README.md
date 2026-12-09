@@ -12,6 +12,13 @@ Le pagine BackEnd contengono i contratti tecnici canonici per API, dati, autoriz
 
 ## Base di dati v1.1
 
+La [strategia di backup e ripristino](Database/recovery-strategy.md), aggiornata il
+**2026-12-09**, salva soltanto PostgreSQL e il commit distribuito: export consistente
+alle 01:00 UTC, sette giorni di giornalieri e otto settimane di settimanali ricavati
+dai giornalieri. Cifratura rinviata su richiesta di Chiampo. Spring pianifica il
+job automaticamente con l'avvio Compose, senza scheduler host; il backup si ferma
+con il backend, come accettato dall'utente. Procedura e verifiche nella pagina canonica.
+
 La catena sorgente comprende **16 migrazioni Flyway**: **V1–V8, V11–V16, V18 e V19**. Non sono presenti V9, V10 o V17. La [specifica autonoma](Database/database-schema-v1.1.md) descrive schema e invarianti; [db_schema-v1.1.dbml](Database/db_schema-v1.1.dbml) rappresenta il modello completo, comprese parti ancora non implementate.
 
 - **Carte e mazzi:** V3 contiene carte, arti, collezioni, mazzi e `decks.name`; V4 configura i limiti F05; V5 inizializza 90 carte CR01/CR02/CR03 con ID generati e arti Standard. V6 contiene l'utente dimostrativo e la sua collezione CR01, separati dalla dotazione della registrazione ordinaria.

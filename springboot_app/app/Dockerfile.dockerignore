@@ -1,0 +1,20 @@
+# Compose builds from the repository root to capture the matching Git revision.
+**
+!.git/
+!.git/**
+!.gitattributes
+!.gitignore
+!springboot_app/
+!springboot_app/app/
+!springboot_app/app/.mvn/
+!springboot_app/app/.mvn/**
+!springboot_app/app/pom.xml
+!springboot_app/app/mvnw
+!springboot_app/app/Dockerfile
+!springboot_app/app/Dockerfile.dockerignore
+!springboot_app/app/src/
+!springboot_app/app/src/**
+!scripts/
+!scripts/database/
+!scripts/database/backup.sh
+springboot_app/app/src/main/resources/application-local.*
