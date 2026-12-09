@@ -14,7 +14,7 @@
 .player { display: flex; align-items: center; gap: 10px; }
 .player.right { justify-content: flex-end; text-align: right; }
 .player strong { display: block; font-size: 16px; }
-.win { display: inline-block; margin-top: 4px; padding: 2px 10px; font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #44C3F4; background: #165DD966; border: 1px solid #44C3F4; border-radius: 4px; }
+.match .win { display: inline-block; margin-top: 4px; padding: 2px 10px; font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #44C3F4; background: #165DD966; border: 1px solid #44C3F4; border-radius: 4px; }
 .score { text-align: center; }
 .score b { display: block; font-size: 18px; }
 .score em { display: block; font-style: normal; font-size: 30px; font-weight: 700; line-height: 1.1; }
@@ -24,3 +24,4 @@
 .meta > div:first-child { border: 0; padding-left: 0; }
 .meta span { color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.2; }
 .meta small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+.match .win.lose { color: #ff6b73; border-color: #ff6b73; background: #ff5a6422; }

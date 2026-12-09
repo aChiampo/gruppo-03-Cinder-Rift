@@ -1,42 +1,219 @@
-import { useEffect, useState } from 'react'
-import Header from './components/layout/Header.jsx'
-import LoginScreen from './screens/LoginScreen.jsx'
-import HomeScreen from './screens/HomeScreen.jsx'
-import CollectionScreen from './screens/CollectionScreen.jsx'
-import DeckScreen from './screens/DeckScreen.jsx'
-import BattleScreen from './screens/BattleScreen.jsx'
-import BattleResultScreen from './screens/BattleResultScreen.jsx'
-import ShopScreen from './screens/ShopScreen.jsx'
-import ProfileScreen from './screens/ProfileScreen.jsx'
-import { useAuth } from './context/AuthContext.jsx'
-import RequestState from './components/ui/RequestState.jsx'
+import { useCallback, useEffect, useRef, useState } from "react";
+import Header from "./components/layout/Header.jsx";
+import Toast from "./components/ui/Toast.jsx";
+import RequestState from "./components/ui/RequestState.jsx";
+import LoginScreen from "./screens/LoginScreen.jsx";
+import HomeScreen from "./screens/HomeScreen.jsx";
+import CollectionScreen from "./screens/CollectionScreen.jsx";
+import DeckScreen from "./screens/DeckScreen.jsx";
+import GameScreen from "./screens/GameScreen.jsx";
+import BattleScreen from "./screens/BattleScreen.jsx";
+import BattleResultScreen from "./screens/BattleResultScreen.jsx";
+import ProfileScreen from "./screens/ProfileScreen.jsx";
+import ShopScreen from "./screens/ShopScreen.jsx";
+import PlaceholderScreen from "./screens/PlaceholderScreen.jsx";
+import { useToast } from "./hooks/useToast.js";
+import { useAuth } from "./context/AuthContext.jsx";
+import { useChallenges } from "./hooks/useChallenges.js";
+import { getPlayerInventory } from "./services/shopService.js";
+import LandingScreen from "./screens/LandingScreen.jsx";
 
-const pages = new Set(['home', 'catalogo', 'collezione', 'deck', 'gioca', 'risultato-battaglia', 'negozio', 'profilo', 'impostazioni'])
-const currentPage = () => { const page = window.location.hash.slice(1).split('?')[0]; return pages.has(page) ? page : 'home' }
+const OUTCOME_TXT = { win: "hai vinto", loss: "hai perso", draw: "pareggio" };
+const KNOWN_PAGES = [
+  "home",
+  "collezione",
+  "catalogo",
+  "deck",
+  "gioca",
+  "campagna",
+  "risultato-battaglia",
+  "profilo",
+  "impostazioni",
+  "negozio",
+];
+const ROUTABLE_PAGES = new Set(KNOWN_PAGES);
+
+function pageFromHash() {
+  const hash = window.location.hash.slice(1).split("?")[0];
+  return ROUTABLE_PAGES.has(hash) ? hash : "home";
+}
+
 export default function App() {
-  const { user, checking, sessionError, restore } = useAuth()
-  const [page, setPage] = useState(currentPage)
-  const [authMode, setAuthMode] = useState('login')
-  const [battle, setBattle] = useState(null)
-  const go = (next) => { if (pages.has(next)) { window.location.hash = next; setPage(next); window.scrollTo(0, 0) } }
+  const { user, token, checking, sessionError, restore } = useAuth(); // user null = non autenticato
+  const [page, setPage] = useState(pageFromHash);
+  const [pageParams, setPageParams] = useState(null); // es. { open: idSfida } per aprire un resoconto
+  const [authMode, setAuthMode] = useState("login"); // 'login' | 'register'
+  const [showLanding, setShowLanding] = useState(true); // true all'avvio: prima si vede la landing
+  const [battle, setBattle] = useState(null); // ultimo risultato della campagna PvE (solo sessione)
+  const [activeDeck, setActiveDeck] = useState("principale"); // mazzo "in uso" nelle sfide di Gioca
+  const [shopBalance, setShopBalance] = useState(null);
+  const [balanceError, setBalanceError] = useState(null);
+  const balanceRequest = useRef(0);
+  const [message, toast] = useToast();
+  const { earned } = useChallenges();
+
+  const refreshBalance = useCallback(async (signal) => {
+    if (!token) return;
+    const requestId = ++balanceRequest.current;
+    try {
+      const inventory = await getPlayerInventory(token, signal);
+      if (signal?.aborted || requestId !== balanceRequest.current) return;
+      setShopBalance(inventory.cobaltShards);
+      setBalanceError(null);
+    } catch (error) {
+      if (signal?.aborted || requestId !== balanceRequest.current) return;
+      setBalanceError(error);
+    }
+  }, [token]);
+
+  const handleBalanceUpdate = useCallback((balance) => {
+    setShopBalance(balance);
+    setBalanceError(null);
+  }, []);
+
+  const handleBattleResult = (result) => {
+    setBattle(result);
+    go("risultato-battaglia");
+    void refreshBalance();
+  };
+
   useEffect(() => {
-    const change = () => setPage(currentPage())
-    window.addEventListener('hashchange', change)
-    return () => window.removeEventListener('hashchange', change)
-  }, [])
-  useEffect(() => { if (!user) setBattle(null) }, [user?.id])
-  useEffect(() => { document.title = `${page.charAt(0).toUpperCase() + page.slice(1)} — Cinder-Rift` }, [page])
-  if (checking) return <div className="session-check" role="status">Verifica sessione…</div>
-  if (!user) return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />
-  return <div className="app">
-    <Header page={page === 'risultato-battaglia' ? 'gioca' : page} setPage={go} />
-    {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
-    {page === 'home' && <HomeScreen go={go} battle={battle} />}
-    {(page === 'catalogo' || page === 'collezione') && <CollectionScreen key={page} go={go} catalog={page === 'catalogo'} />}
-    {page === 'deck' && <DeckScreen go={go} />}
-    {page === 'gioca' && <BattleScreen result={battle} onResult={(result) => { setBattle(result); go('risultato-battaglia') }} go={go} />}
-    {page === 'risultato-battaglia' && <BattleResultScreen result={battle} go={go} />}
-    {page === 'negozio' && <ShopScreen go={go} />}
-    {(page === 'profilo' || page === 'impostazioni') && <ProfileScreen key={page} settings={page === 'impostazioni'} />}
-  </div>
+    if (!user || !token) {
+      balanceRequest.current++;
+      setShopBalance(null);
+      setBalanceError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    void refreshBalance(controller.signal);
+    return () => controller.abort();
+  }, [user, token, refreshBalance]);
+
+  // Navigazione con parametri opzionali: go('gioca', { open: 3 })
+  const go = (target, params = null) => {
+    setPageParams(params);
+    setPage(target);
+    const url = `${window.location.pathname}${window.location.search}#${target}`;
+    const state = { page: target, pageParams: params };
+    if (window.location.hash === `#${target}`) {
+      window.history.replaceState(state, "", url);
+    } else {
+      window.history.pushState(state, "", url);
+    }
+    window.scrollTo(0, 0);
+  };
+
+
+  // Dopo il logout (o a sessione scaduta) al prossimo accesso si riparte dalla Home
+  useEffect(() => {
+    if (!user) {
+      setPage("home");
+      setPageParams(null);
+      setBattle(null);
+      setAuthMode("login"); // dopo un logout si torna all'accesso, non alla registrazione
+      setShowLanding(true); // dopo un logout si torna alla landing
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const syncPageFromHistory = (event) => {
+      const target = pageFromHash();
+      setPage(target);
+      setPageParams(event.state?.pageParams ?? null);
+      if (window.location.hash.slice(1).split("?")[0] !== target) {
+        const url = `${window.location.pathname}${window.location.search}#${target}`;
+        window.history.replaceState({ page: target, pageParams: null }, "", url);
+      }
+      window.scrollTo(0, 0);
+    };
+
+    const initialTarget = pageFromHash();
+    setPage(initialTarget);
+    if (window.location.hash.slice(1).split("?")[0] !== initialTarget) {
+      const url = `${window.location.pathname}${window.location.search}#${initialTarget}`;
+      window.history.replaceState({ page: initialTarget, pageParams: null }, "", url);
+    }
+    window.addEventListener("popstate", syncPageFromHistory);
+    return () => window.removeEventListener("popstate", syncPageFromHistory);
+  }, [user]);
+
+  // Ricaricamento della pagina: la sessione si ripristina col cookie di rinnovo (POST /api/auth/session-renewals)
+  if (checking)
+    return (
+      <div className="session-check" role="status">
+        Verifica sessione…
+      </div>
+    );
+
+  // Utente non autenticato: prima la landing, poi il login/registrazione
+  if (!user) {
+    if (showLanding) {
+      return (
+        <LandingScreen
+          onLogin={() => {
+            setAuthMode("login");
+            setShowLanding(false);
+          }}
+          onRegister={() => {
+            setAuthMode("register");
+            setShowLanding(false);
+          }}
+        />
+      );
+    }
+    return <LoginScreen key={authMode} mode={authMode} onMode={setAuthMode} />;
+  }
+
+  // Evidenziazione nella barra: le pagine "figlie" accendono la voce del menu da cui si raggiungono
+  const navPage = { campagna: "home", "risultato-battaglia": "home", catalogo: "collezione" }[page] ?? page;
+  const known = KNOWN_PAGES;
+
+  return (
+    <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
+      <Header
+        page={navPage}
+        setPage={(p) => go(p)}
+        credits={shopBalance}
+        balanceError={balanceError}
+        onRefreshBalance={() => { void refreshBalance(); }}
+      />
+      {sessionError && <RequestState status="error" error={sessionError} retry={restore} />}
+      {page === "home" && <HomeScreen go={go} toast={toast} activeDeck={activeDeck} setActiveDeck={setActiveDeck} onResult={handleBattleResult} />}
+      {(page === "collezione" || page === "catalogo") && <CollectionScreen key={page} go={go} catalog={page === "catalogo"} />}
+      {page === "deck" && <DeckScreen key={JSON.stringify(pageParams)} initial={pageParams} toast={toast} />}
+      {page === "gioca" && (
+        <GameScreen
+          key={JSON.stringify(pageParams)}
+          user={user}
+          initial={pageParams}
+          go={go}
+          toast={toast}
+          onResult={handleBattleResult}
+        />
+      )}
+      {page === "campagna" && (
+        <BattleScreen
+          result={battle}
+          onResult={handleBattleResult}
+          go={go}
+        />
+      )}
+      {page === "risultato-battaglia" && <BattleResultScreen result={battle} go={go} />}
+      {(page === "profilo" || page === "impostazioni") && (
+        <ProfileScreen
+          key={page}
+          settings={page === "impostazioni"}
+          go={go}
+          credits={shopBalance ?? ((user.credits ?? 0) + earned.credits)}
+          onResult={handleBattleResult}
+        />
+      )}
+      {page === "negozio" && <ShopScreen onBalance={handleBalanceUpdate} />}
+      {!known.includes(page) && <PlaceholderScreen id={page} back={() => go("home")} />}
+      <Toast message={message} />
+    </div>
+  );
 }

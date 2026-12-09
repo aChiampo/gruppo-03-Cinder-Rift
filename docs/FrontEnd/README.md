@@ -1,6 +1,8 @@
 # Area FrontEnd
 
-Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Allineamento ai sorgenti: **2026-11-27**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. Il visualizzatore PvE resta in memoria. Il backend dispone ora di API PvP e storico, ma client e schermate React non sono integrati; negozio e F06 restano indisponibili. Non esiste una modalità mock.
+Documentazione dei Web Developer: interfacce e flussi del portale. Il frontend React 18/Vite 5 è in `cinder-rift/` e dispone di [build Docker e istruzioni](../../cinder-rift/README.md#avvio-con-docker-compose). Aggiornamento sorgenti: **2026-12-07**. Accesso, registrazione, sessione e profilo usano [F01 reale](accesso-utenti.md); catalogo/collezione, editor mazzi e campagna PvE usano rispettivamente F04, F05 e F07. F03 integra negozio, acquisto, pacchetti posseduti e apertura con rivelazione delle carte; F06 integra marketplace pubblico, pubblicazione, avvio e dettaglio delle trattative attive, con azioni di consenso, rifiuto e controproposta basate sulle API esistenti. Trattative private e storico completo F06 restano da integrare. Il visualizzatore PvE resta in memoria. Non esiste una modalità mock.
+
+Nell’app autenticata, le schermate aggiornano il frammento URL (per esempio `#gioca` o `#collezione`) e supportano la navigazione indietro/avanti del browser. Gli anchor informativi della landing restano invariati finché l’utente non accede.
 
 Quando saranno disponibili le decisioni, approfondire flussi e stati UI, errori,
 accessibilità e verifiche secondo il [modello](../modello-funzionalita.md).
@@ -11,13 +13,13 @@ ID funzionalità e contratto. Stato corrente nell'[indice generale](../README.md
 ## Funzionalità
 
 - [F01 — Registrazione, accesso e recupero password](accesso-utenti.md) — accesso, registrazione, sessione e profilo integrati; cancellazione account e recupero password UI da realizzare, invio email rinviato.
-- [F03 — Negozio delle offerte di pacchetti](acquisto-pacchetti.md) — API backend di catalogo, inventario e apertura disponibili; client F03 e acquisto non implementati.
+- [F03 — Negozio delle offerte di pacchetti](acquisto-pacchetti.md) — negozio, acquisto, inventario, apertura e rivelazione delle carte collegati alle API F03.
 - [F04 — Consultazione della collezione](collezione-carte.md)
 - [F05 — Composizione dei mazzi](gestione-mazzi.md)
 - [F06 — Scambi privati e marketplace](scambi-mercato.md)
-- [F07 — Sfide tra utenti](sfide-simulazione.md) — PvE integrato; API Ranked e Amichevoli backend senza client React.
+- [F07 — Sfide tra utenti](sfide-simulazione.md) — PvE integrato; PVP con matchmaking, amici reali, inviti amichevoli e storico reale integrati nel frontend. Stato online e dettaglio round non sono esposti dalle API disponibili.
 - [F07 — Endpoint e payload PvE](../BackEnd/app-battaglie-api.md) — endpoint applicativo e chiamata React implementati; risultato con round, scambi e replay locale. Comportamento server descritto esclusivamente nell'area BackEnd.
-- [F08 — Consultazione dello storico](storico-partite.md) — endpoint backend per partite PvP; chiamata e interfaccia React da realizzare.
+- [F08 — Consultazione dello storico](storico-partite.md) — Home e profilo consultano lo storico reale; un account nuovo mostra uno stato vuoto.
 - [F09 — Pagine informative](pagine-informative.md) — DA DEFINIRE
 - [F10 — Interfaccia di backoffice](gestione-amministrativa.md)
 - [F11 — Accessibilità e interfacce responsive](accessibilita-responsive.md)

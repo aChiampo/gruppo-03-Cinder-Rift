@@ -1,20 +1,16 @@
-export default function RoundSelector({ activeDestination, onChange }) {
-  const destinations = [
-    ...[1, 2, 3, 4, 5].map((round) => ({ id: `ROUND${round}`, label: `Round ${round}` })),
-    { id: 'EQUIPMENT', label: 'Equipaggiamenti' },
-  ]
+export default function RoundSelector({ activeRound, onChange }) {
+  const rounds = [1, 2, 3, 4, 5]
 
   return (
     <div className="round-selector" aria-label="Selettore round">
-      {destinations.map(({ id, label }) => (
+      {rounds.map((round) => (
         <button
-          key={id}
+          key={round}
           type="button"
-          className={`round-selector__button ${activeDestination === id ? 'active' : ''}`}
-          aria-pressed={activeDestination === id}
-          onClick={() => onChange(id)}
+          className={`round-selector__button ${activeRound === round ? 'active' : ''}`}
+          onClick={() => onChange(round)}
         >
-          {label}
+          Round {round}
         </button>
       ))}
     </div>

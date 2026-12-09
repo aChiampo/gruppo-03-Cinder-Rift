@@ -8,10 +8,10 @@ function serialize(operation) {
   return result
 }
 
-async function csrfWrite(path, body) {
+async function csrfWrite(path, body, { method = 'POST', token } = {}) {
   const csrf = await apiFetch(ENDPOINTS.auth.csrfTokens)
   if (typeof csrf?.headerName !== 'string' || typeof csrf?.token !== 'string' || !csrf.token) throw new ApiError('Token CSRF non disponibile.', 502)
-  return apiFetch(path, { method: 'POST', body, headers: { [csrf.headerName]: csrf.token } })
+  return apiFetch(path, { method, body, token, headers: { [csrf.headerName]: csrf.token } })
 }
 
 export function normalizeUser(raw) {
@@ -28,5 +28,7 @@ export const login = ({ email, password }) => serialize(async () => normalizeSes
 export const register = ({ nickname, email, password }) => serialize(async () => normalizeSession(await csrfWrite(ENDPOINTS.auth.signin, { nickname: nickname.trim(), email: email.trim(), password })))
 export const renewSession = () => serialize(async () => normalizeSession(await csrfWrite(ENDPOINTS.auth.renewal)))
 export const logout = () => serialize(() => csrfWrite(ENDPOINTS.auth.logout))
+export const deleteAccount = (userId, token) => serialize(() => csrfWrite(ENDPOINTS.auth.account(userId), undefined, { method: 'DELETE', token }))
 export const getCurrentUser = async (token) => normalizeUser(await apiFetch(ENDPOINTS.auth.me, { token }))
 export const updateProfile = async (body, token) => normalizeUser(await apiFetch(ENDPOINTS.profile, { method: 'PATCH', body, token }))
+export const getPublicProfile = (userId, token, signal) => apiFetch(ENDPOINTS.publicProfile(userId), { token, signal })

@@ -5,10 +5,13 @@
 @import './banner.css';
 @import './news.css';
 @import './decks.css';
+@import './friendships.css';
 @import './placeholder.css';
 @import './collection.css';
 @import './deck-builder.css';
 @import './responsive.css';
 @import './login.css';
-@import './application.css';
+@import './game.css';
+@import './api.css';
 @import './battle-result.css';
+@import './shop.css';

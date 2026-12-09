@@ -1,11 +1,12 @@
 import { Swords } from 'lucide-react'
 import Panel from '../ui/Panel.jsx'
 
-export default function PendingChallenges({ items, onAccept, onAll }) {
+export default function PendingChallenges({ items, error, onAccept, onAll }) {
   return (
     <Panel icon={Swords} title="SFIDE IN ATTESA DI RISPOSTA" link="VAI ALLE SFIDE" onLink={onAll}>
       <ul className="rows">
-        {items.length === 0 && <li className="empty">Nessuna sfida in attesa.</li>}
+        {error && <li className="empty">Impossibile caricare le sfide ricevute: {error.message}</li>}
+        {!error && items.length === 0 && <li className="empty">Nessuna sfida in attesa.</li>}
         {items.map((c) => (
           <li key={c.id} className="row">
             <img className="avatar" src={c.avatar} alt="" />

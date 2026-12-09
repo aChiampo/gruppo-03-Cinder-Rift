@@ -1,21 +1,7 @@
-# Cinder-Rift — Frontend React
+# Cinder-Rift — Frontend (collegato al backend Spring Boot)
 
-Aggiornamento: **2026-11-21**, implementazione delle pagine React e rimozione della modalità dimostrativa su richiesta dell’utente.
-
-Aggiornamento F04: **2026-11-22**, su richiesta dell'utente, catalogo e collezione collegati alle API backend esistenti; payload canonici conservati, filtri e test allineati.
-
-## Avvio locale
-
-Prerequisiti: Node.js 22+ e backend Spring disponibile. Dalla cartella `cinder-rift/`:
-
-```text
-npm ci
-npm run dev
-```
-
-Aprire `http://localhost:5173`. Vite inoltra `/api` a `http://localhost:8081`. Per modificare la destinazione, copiare `.env.example` in `.env` e configurare `API_PROXY_TARGET`. `VITE_API_URL` è la base pubblica delle API, include `/api` e ha default `/api`. Non contiene segreti.
-
-Accesso e registrazione richiedono il backend. Cookie Secure/HttpOnly e origini consentite seguono il [contratto F01](../docs/BackEnd/accesso-utenti.md#comportamento-del-client): mantenere lo stesso hostname; in distribuzione usare HTTPS nello stesso sito. Non sono disponibili un server di prova o credenziali simulate.
+Il frontend comunica con il backend del gruppo (`gruppo-03-Cinder-Rift`) tramite le stesse chiamate API del frontend di riferimento.
+Non esiste più la modalità "mock": per accedere serve il backend acceso.
 
 ## Pagine e integrazione
 

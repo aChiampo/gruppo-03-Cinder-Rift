@@ -1,11 +1,14 @@
 import { apiFetch, ApiError } from './api.js'
 import { ENDPOINTS } from './endpoints.js'
-import { defaultFilters, PAGE_SIZE } from '../models/cards.js'
+import { PAGE_SIZE } from '../models/cards.js'
+
+// Parametri di filtro accettati dal backend (GET /cards e GET /users/me/collections)
+const FILTER_KEYS = ['name', 'type', 'faction', 'rarity', 'expansion', 'energyMin', 'energyMax', 'attackMin', 'attackMax', 'defenseMin', 'defenseMax', 'powerMin', 'powerMax']
 
 /** Translate the UI's one-based page to F04 query parameters. Empty bounds stay unfiltered. */
-export function buildCollectionParams({ filters = defaultFilters, sort = 'name', direction = 'asc', page = 1, pageSize = PAGE_SIZE } = {}) {
+export function buildCollectionParams({ filters = {}, sort = 'name', direction = 'asc', page = 1, pageSize = PAGE_SIZE } = {}) {
   const params = { sort, direction, page: page - 1, size: pageSize }
-  for (const key of Object.keys(defaultFilters)) {
+  for (const key of FILTER_KEYS) {
     const value = typeof filters[key] === 'string' ? filters[key].trim() : filters[key]
     if (value !== '' && value !== undefined && value !== null) params[key] = value
   }
@@ -42,6 +45,25 @@ async function readPage(path, params, options, catalog) {
 export const getCatalog = (params = {}, options = {}) => readPage(ENDPOINTS.cards, params, options, true)
 /** GET /api/users/me/collections; the owner is always determined by the Bearer token. */
 export const getCollection = (params = {}, options = {}) => readPage(ENDPOINTS.collection, params, options, false)
+
+/** PATCH /api/users/me/collections/{cardId}/{cardArtId}; updates only the owner's tradable count. */
+export async function updateCollectionTradability(cardId, cardArtId, tradableReplica, options = {}) {
+  if (!positiveId(cardId) || !positiveId(cardArtId) || !count(tradableReplica)) {
+    throw new ApiError('Quantità scambiabile non valida.', 400)
+  }
+  const item = await apiFetch(ENDPOINTS.collectionItem(cardId, cardArtId), {
+    ...options,
+    method: 'PATCH',
+    body: { tradableReplica },
+  })
+  return cardPage({
+    items: [item],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1,
+  }, false).items[0]
+}
 
 /** Read all collection pages for the deck picker, retaining each owned artwork row. */
 export async function getDeckCollection(options = {}) {

@@ -71,7 +71,20 @@ export function AuthProvider({ children }) {
     catch (error) { setSessionError(new ApiError(`Sessione locale chiusa; uscita dal server non confermata. ${error.message}`, error.status)) }
     finally { closing.current = false }
   }
+  const deleteOwnAccount = async () => {
+    const active = current.current
+    if (!active?.user?.id || !active.token) throw new ApiError('Sessione non disponibile per eliminare l’account.', 401)
+    await auth.deleteAccount(active.user.id, active.token)
+    closing.current = true
+    try {
+      clear()
+      setSessionError(null)
+    } finally {
+      closing.current = false
+    }
+  }
   return <AuthContext.Provider value={{ user: session?.user ?? null, token: session?.token ?? null, checking, sessionError, restore, renew, logout,
+    deleteOwnAccount,
     login: (values) => authenticate(auth.login, values), register: (values) => authenticate(auth.register, values),
     updateUser: (user) => { if (current.current) store({ ...current.current, user }) },
   }}>{children}</AuthContext.Provider>
