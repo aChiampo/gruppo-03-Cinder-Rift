@@ -3,7 +3,7 @@ import { Play, ArrowRight } from 'lucide-react'
 export default function Campaign({ onStart }) {
   return (
     <section className="cta-banner">
-      <img className="cta-l" src="/img/schermata_campagne.png" alt="" />
+      <img className="cta-l" src="/img/schermata_campagne.webp" alt="" />
       <div className="hero-shade" />
       <div className="cta-body">
         <h2>CAMPAGNA</h2>

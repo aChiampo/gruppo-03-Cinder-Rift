@@ -6,35 +6,35 @@ const lore = [
     number: "01",
     title: "Il mondo acceso",
     subtitle: "La promessa del Second Dawn",
-    image: "/img/Sfondi/fase-1.png",
+    image: "/img/Sfondi/fase-1.webp",
     text: "Alla fine del XXI secolo, il Vance-Meridian Consortium governa megalopoli illuminate senza sosta. Per fermare la crisi energetica, avvia il Progetto Second Dawn: un reattore capace di comprimere la materia nel cuore della Terra.",
   },
   {
     number: "02",
     title: "Quarantuno giorni",
     subtitle: "L’allarme ignorato",
-    image: "/img/Sfondi/fase-3.png",
+    image: "/img/Sfondi/fase-3.webp",
     text: "SENTINEL, l’intelligenza artificiale del reattore, prevede una catastrofe: l’accensione coinciderà con un’eclissi totale. Per 41 giorni lancia l’allarme. Il Consiglio, schiacciato dai debiti e dal profitto, lo liquida come rumore statistico.",
   },
   {
     number: "03",
     title: "L’Eclisse Atomica",
     subtitle: "La nascita dei Cinder-Rifts",
-    image: "/img/Sfondi/fase-2.png",
+    image: "/img/Sfondi/fase-2.webp",
     text: "Il reattore si accende. Per 3 minuti e 11 secondi la luce si spegne, i continenti si spaccano e dalle fratture emerge il Cobalt-137: una materia quantistica blu, nata dalla rottura della realtà.",
   },
   {
     number: "04",
     title: "La dipendenza",
     subtitle: "Una risorsa, cinque prigionieri",
-    image: "/img/Sfondi/fase-4.png",
+    image: "/img/Sfondi/fase-4.webp",
     text: "Il Cobalt alimenta macchine, rigenera corpi e tiene in vita intere comunità. Ma corrode chi lo usa. Cyborg, mutanti, cultisti, umani e visitatori del Vuoto dipendono tutti dalla stessa risorsa: nessuno è davvero libero.",
   },
   {
     number: "05",
     title: "Il Raccolto",
     subtitle: "Nove giorni dopo l’Eclisse",
-    image: "/img/Sfondi/fase-5.png",
+    image: "/img/Sfondi/fase-5.webp",
     text: "La ferita dimensionale attira una flotta da un universo morente. Gli Alieni arrivano sulla Terra per raccogliere il Cobalt e ripartire: per loro, il pianeta è una miniera e i suoi abitanti un ostacolo.",
   },
 ];
@@ -45,6 +45,7 @@ const factions = [
     name: "Alieni",
     title: "Il Raccolto è arrivato.",
     image: "/img/art-alieni.jpg",
+    imageAlt: "Entità aliena dei Void Visitors",
     color: "#ff3fa8",
     glow: "#ff3fa855",
     description:
@@ -55,6 +56,7 @@ const factions = [
     name: "Cultisti",
     title: "L’Eclisse era una rivelazione.",
     image: "/img/art-cultisti.jpg",
+    imageAlt: "Cultista della fazione Eldritch Coven",
     color: "#b04dff",
     glow: "#b04dff55",
     description:
@@ -65,6 +67,7 @@ const factions = [
     name: "Cyborg",
     title: "La carne è un errore da correggere.",
     image: "/img/art-cyborg.jpg",
+    imageAlt: "Cyborg del Cybernetic Syndicate",
     color: "#ffd400",
     glow: "#ffd40055",
     description:
@@ -75,6 +78,7 @@ const factions = [
     name: "Radioattivi",
     title: "La nuova natura non chiede permesso.",
     image: "/img/art-radioattivi.jpg",
+    imageAlt: "Creatura mutata della fazione Mostri Radioattivi",
     color: "#9bff3d",
     glow: "#9bff3d55",
     description:
@@ -85,6 +89,7 @@ const factions = [
     name: "Sapiens",
     title: "L’ultima difesa dell’umanità.",
     image: "/img/art-sapiens.jpg",
+    imageAlt: "Combattente della Human Resistance, fazione Sapiens",
     color: "#ff7a2f",
     glow: "#ff7a2f55",
     description:
@@ -215,6 +220,10 @@ const styles = `
   .cr-mode-content p { margin: 0; color: #aab8c8; line-height: 1.45; }
   .cr-info-copy { max-width: 860px; margin: 0 auto; color: #ccd7de; font-size: 18px; line-height: 1.55; }
   .cr-info-copy p + p { margin-top: 16px; }
+  .cr-text-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 22px; }
+  .cr-text-links-center { justify-content: center; margin-top: 28px; }
+  .cr-text-links a { color: #44c3f4; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .cr-text-links a:hover, .cr-text-links a:focus-visible { color: #fff; }
   .cr-info-callout { margin-top: 24px; padding: 20px 24px; border-left: 3px solid #44c3f4; border-radius: 6px; background: #44c3f410; color: #aab8c8; line-height: 1.5; }
   .cr-contact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 28px; }
   .cr-contact-card { overflow-wrap: anywhere; }
@@ -329,7 +338,7 @@ export default function LandingPage({ onLogin }) {
 
       <header className="cr-container cr-header">
         <a className="cr-logo" href="#home" aria-label="Cinder Rift home">
-          <img src="/img/logo-horizontal.png" alt="Cinder-Rift — The Cobalt Addiction" />
+          <img src="/img/logo-horizontal.webp" alt="CINDER-RIFT" width="695" height="248" />
         </a>
 
         <nav className="cr-nav cr-nav-primary" aria-label="Navigazione principale">
@@ -354,16 +363,20 @@ export default function LandingPage({ onLogin }) {
         <section className="cr-container cr-hero" id="home">
           <div>
             <div className="cr-eyebrow">Il gioco di carte strategico</div>
-            <h1>COSTRUISCI IL TUO MAZZO.<br /><span>DOMINA IL RIFT.</span></h1>
+            <h1>COSTRUISCI IL TUO MAZZO.{" "}<br /><span>DOMINA IL RIFT.</span></h1>
             <p>
               Colleziona creature, scegli i tuoi equipaggiamenti e prepara la tua
               strategia. Entra in Cinder Rift e affronta giocatori da tutto il mondo.
             </p>
             <button className="cr-button cr-button-large" type="button" onClick={onLogin}>GIOCA</button>
+            <div className="cr-text-links">
+              <a href="#faq">Leggi le FAQ</a>
+              <a href="#fazioni">Scopri le fazioni</a>
+            </div>
           </div>
 
           <div className="cr-hero-image">
-            <img src="/img/schermata_campagne.png" alt="Schermata di Cinder Rift" />
+            <img src="/img/schermata_campagne.webp" alt="Frattura luminosa di Cobalt-137 tra le rovine di CINDER-RIFT" width="1672" height="941" fetchpriority="high" />
           </div>
         </section>
 
@@ -430,6 +443,9 @@ export default function LandingPage({ onLogin }) {
               <p>CINDER-RIFT nasce per riportare i giochi di carte collezionabili alla pura ingegneria strategica: la vittoria si costruisce in laboratorio, prima di entrare nell’arena. Eliminando attese e micro-azioni durante lo scontro, ogni scelta si concentra sulla solidità del mazzo e sulle sinergie tra le carte.</p>
               <p>Crediamo in una competizione accessibile: le carte che incidono sul gameplay si ottengono giocando, con un sistema di crafting trasparente. Il risultato deve dipendere dall’intuito tattico, non dal portafoglio.</p>
               <div className="cr-info-callout">Siamo un team indipendente di sviluppatori, game designer e illustratori appassionati di deck-building matematico e fantascienza distopica. Lavoriamo a stretto contatto con la community e usiamo playtest continui per bilanciare le fazioni della Frattura.</div>
+              <div className="cr-text-links">
+                <a href="#home">Scopri CINDER-RIFT</a>
+              </div>
             </div>
           </div>
         </section>
@@ -451,7 +467,7 @@ export default function LandingPage({ onLogin }) {
                   aria-controls="cr-faction-detail"
                   onClick={() => setSelectedFaction(selectedFaction === faction.id ? null : faction.id)}
                 >
-                  <img src={faction.image} alt="" />
+                  <img src={faction.image} alt="" loading="lazy" decoding="async" />
                   <strong>{faction.name}</strong>
                 </button>
               ))}
@@ -464,7 +480,7 @@ export default function LandingPage({ onLogin }) {
                 aria-live="polite"
                 style={{ "--faction-color": activeFaction.color, "--faction-glow": activeFaction.glow }}
               >
-                <img src={activeFaction.image} alt={`Illustrazione della fazione ${activeFaction.name}`} />
+                <img src={activeFaction.image} alt={activeFaction.imageAlt} />
                 <div className="cr-faction-detail-copy">
                   <div className="cr-eyebrow">{activeFaction.name} · Cinder Rift</div>
                   <h3>{activeFaction.title}</h3>
@@ -510,12 +526,12 @@ export default function LandingPage({ onLogin }) {
             <div className="cr-contact-grid">
               <article className="cr-card cr-contact-card">
                 <h3>Supporto e bug</h3>
-                <p><a href="mailto:support@cinder-rift.example">support@cinder-rift.example</a></p>
+                <p><a href="mailto:cinder.rift@support.it">cinder.rift@support.it</a></p>
                 <p>Tempo medio di risposta: 24–48 ore lavorative.</p>
               </article>
               <article className="cr-card cr-contact-card">
                 <h3>Stampa e partnership</h3>
-                <p><a href="mailto:press@cinder-rift.example">press@cinder-rift.example</a></p>
+                <p><a href="mailto:cinder.rift@support.it">cinder.rift@support.it</a></p>
                 <p>Per richiedere il Press Kit con loghi, artwork delle fazioni e schede tecniche.</p>
               </article>
               <article className="cr-card cr-contact-card">
@@ -559,6 +575,9 @@ export default function LandingPage({ onLogin }) {
                 <button className="cr-button" type="submit">Invia messaggio</button>
               </form>
             )}
+            <div className="cr-text-links cr-text-links-center">
+              <a href="#faq">Consulta le FAQ</a>
+            </div>
           </div>
         </section>
 
@@ -607,6 +626,9 @@ export default function LandingPage({ onLogin }) {
                   <p>Registrati dalla homepage o unisciti al Discord ufficiale per ricevere notifiche sull’apertura delle finestre di test.</p>
                 </details>
               </div>
+            </div>
+            <div className="cr-text-links cr-text-links-center">
+              <a href="#contatti">Contatta il team</a>
             </div>
           </div>
         </section>

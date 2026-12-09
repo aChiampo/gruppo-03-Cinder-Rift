@@ -6,5 +6,5 @@ Allow: /
 # Endpoint dell'API: non sono pagine da indicizzare
 Disallow: /api/
 
-# SOSTITUIRE DOMINIO-DA-DEFINIRE con il dominio pubblico reale quando esiste
-Sitemap: https://DOMINIO-DA-DEFINIRE/sitemap.xml
+# URL pubblico provvisorio (IP del server). Se viene definito un dominio, aggiornare qui e in sitemap.xml
+Sitemap: https://13.60.83.97/sitemap.xml
