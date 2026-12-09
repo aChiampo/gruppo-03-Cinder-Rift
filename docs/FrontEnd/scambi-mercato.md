@@ -1,5 +1,7 @@
 # Scambi privati e marketplace
 
+Correzione accesso del **2026-12-09**: `ADMIN` può raggiungere Scambi dal Negozio. Il blocco derivava dalle letture di inventario F03 richieste prima di mostrare le sezioni, ora autorizzate anche per gli amministratori secondo il [contratto F03](../BackEnd/acquisto-pacchetti.md#autorizzazioni-e-percorsi); i permessi di visibilità F06 restano quelli del [contratto scambi](../BackEnd/scambi-mercato.md).
+
 ID: F06 · Perimetro: confermato; specifica tecnica nel contratto BackEnd.
 Implementazione: marketplace pubblico, pubblicazione, lista e dettaglio delle trattative attive integrati nel Negozio.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.

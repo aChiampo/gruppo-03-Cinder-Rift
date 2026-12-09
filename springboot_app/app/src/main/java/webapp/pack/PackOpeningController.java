@@ -21,16 +21,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import tools.jackson.databind.JsonNode;
 import webapp.auth.UserProfile;
 
-/** The principal exclusively determines inventory ownership; ADMIN has no implicit USER role. */
+/** USER and ADMIN access only the inventory identified by the authenticated principal. */
 @RestController
 @RequestMapping("/api/users/me")
-@PreAuthorize("hasRole('USER')")
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Pack openings", description = "Own inventory and atomic deferred pack openings")
 @ApiResponses({
         @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: Bearer authentication is required",
                 content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "403", description = "FORBIDDEN: USER authorization is required",
+        @ApiResponse(responseCode = "403", description = "FORBIDDEN: USER or ADMIN authorization is required",
                 content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(responseCode = "500", description = "INTERNAL_ERROR: the operation failed; opening writes are rolled back",
                 content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),

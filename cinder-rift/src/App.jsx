@@ -58,7 +58,7 @@ export default function App() {
   const { earned } = useChallenges();
 
   const refreshBalance = useCallback(async (signal) => {
-    if (!token || user?.role === "ADMIN") return;
+    if (!token) return;
     const requestId = ++balanceRequest.current;
     try {
       const inventory = await getPlayerInventory(token, signal);
@@ -83,7 +83,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!user || !token || user.role === "ADMIN") {
+    if (!user || !token) {
       balanceRequest.current++;
       setShopBalance(null);
       setBalanceError(null);

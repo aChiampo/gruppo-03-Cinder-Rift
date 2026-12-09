@@ -1,5 +1,7 @@
 # Accesso utenti
 
+Decisione dell'utente del **2026-12-09**: `ADMIN` accede a tutte le pagine applicative, incluso il Negozio con Scambi. Le autorizzazioni condivise restano esplicite: anche inventario, acquisto e apertura F03 ammettono `USER` e `ADMIN`, come definito nel [contratto F03](acquisto-pacchetti.md#autorizzazioni-e-percorsi). Le operazioni personali usano il proprietario autenticato; le rotte amministrative restano riservate ad `ADMIN`.
+
 <a id="dotazione-iniziale-f01f04d03--2026-12-02"></a>
 
 <a id="dotazione-iniziale-f01f04f05d03--2026-12-07"></a>

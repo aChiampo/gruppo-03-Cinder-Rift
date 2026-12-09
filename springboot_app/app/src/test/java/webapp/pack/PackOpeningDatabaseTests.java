@@ -128,17 +128,31 @@ class PackOpeningDatabaseTests {
     }
 
     @Test
-    void enforcesRealAuthenticationAndUserRoleForAllThreeRoutes() throws Exception {
+    void requiresAuthenticationAndAllowsAdminsOnlyTheirOwnInventory() throws Exception {
         for (String route : List.of("/api/users/me/inventory", "/api/users/me/inventory/packs")) {
             mvc.perform(get(route)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
             mvc.perform(get(route).header(HttpHeaders.AUTHORIZATION, admin.bearer()))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                    .andExpect(status().isOk());
         }
         mvc.perform(post("/api/users/me/pack-openings").contentType(MediaType.APPLICATION_JSON).content(request(1)))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        openRequest(admin, request(1)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get("/api/users/me/inventory/packs").header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(content().json("[]"));
+        openRequest(admin, request(1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_PACK_QUANTITY"));
         assertThat(quantity(packId)).isEqualTo(5);
         verifyNoInteractions(random);
+    }
+
+    @Test
+    void adminCanOpenOwnedPacksWithoutConsumingAnotherPlayersPacks() throws Exception {
+        own(admin, packId, 2);
+        openRequest(admin, request(1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantityOpened").value(1))
+                .andExpect(jsonPath("$.remainingPackQuantity").value(1));
+        mvc.perform(get("/api/users/me/inventory/packs").header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(jsonPath("$[0].quantity").value(1));
+        assertThat(quantity(packId)).isEqualTo(5);
     }
 
     @ParameterizedTest

@@ -104,6 +104,7 @@ class PackPurchaseDatabaseTests {
         jdbc.sql("DELETE FROM packs WHERE id = :pack").param("pack", packId).update();
         jdbc.sql("DELETE FROM slot_pull_type WHERE id = :type").param("type", slotType).update();
         if (!users.isEmpty()) {
+            jdbc.sql("DELETE FROM decks WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM collections WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM refresh_tokens WHERE id_user IN (:ids)").param("ids", users).update();
             jdbc.sql("DELETE FROM inventory WHERE id_user IN (:ids)").param("ids", users).update();
@@ -113,6 +114,8 @@ class PackPurchaseDatabaseTests {
 
     @Test
     void purchasesNewAndExistingOwnershipAtCurrentPriceWithoutOpeningOrHistory() throws Exception {
+        int collectionEntries = jdbc.sql("SELECT count(*) FROM collections WHERE id_user = :user")
+                .param("user", user.id()).query(Integer.class).single();
         jdbc.sql("UPDATE inventory SET rift_cores = 7, scraps = 9 WHERE id = :id").param("id", inventoryId).update();
         buy(user, body(2)).andExpect(status().isOk()).andExpect(header().doesNotExist("Location"))
                 .andExpect(content().json("{\"packId\":" + packId + ",\"quantity\":2,\"unitPrice\":300,\"totalCost\":600,\"ownedQuantity\":2,\"cobaltShards\":400,\"reservedCobaltShards\":0,\"availableCobaltShards\":400}"));
@@ -122,7 +125,7 @@ class PackPurchaseDatabaseTests {
                 .andExpect(jsonPath("$.unitPrice").value(200)).andExpect(jsonPath("$.cobaltShards").value(200));
         assertThat(quantity()).isEqualTo(3);
         assertThat(opening.inventory(user.id())).isEqualTo(new InventoryView(200, 7, 9));
-        assertThat(jdbc.sql("SELECT count(*) FROM collections WHERE id_user = :user").param("user", user.id()).query(Integer.class).single()).isEqualTo(20);
+        assertThat(jdbc.sql("SELECT count(*) FROM collections WHERE id_user = :user").param("user", user.id()).query(Integer.class).single()).isEqualTo(collectionEntries);
         assertThat(jdbc.sql("SELECT mercy_counter FROM user_mercy WHERE id_user = :user AND id_pack = :pack")
                 .param("user", user.id()).param("pack", packId).query(Integer.class).single()).isEqualTo(3);
         assertThat(opening.ownedPacks(other.id())).isEmpty();
@@ -179,10 +182,9 @@ class PackPurchaseDatabaseTests {
     }
 
     @Test
-    void enforcesAuthenticationRolesMediaAndAvailability() throws Exception {
+    void enforcesAuthenticationMediaAndAvailability() throws Exception {
         mvc.perform(post("/api/users/me/pack-purchases").contentType(MediaType.APPLICATION_JSON).content(body(1)))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        buy(admin, body(1)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(post("/api/users/me/pack-purchases").header(HttpHeaders.AUTHORIZATION, user.bearer()).contentType(MediaType.TEXT_PLAIN).content(body(1)))
                 .andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
         buy(user, "{\"packId\":2147483647,\"quantity\":1}").andExpect(status().isNotFound());
@@ -190,6 +192,18 @@ class PackPurchaseDatabaseTests {
         buy(user, body(1)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PACK_NOT_ACQUIRABLE"));
         assertThat(quantity()).isZero();
         assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(1000);
+    }
+
+    @Test
+    void adminCanPurchasePacksUsingOnlyTheirOwnBalance() throws Exception {
+        jdbc.sql("UPDATE inventory SET cobalt_shards = 1000 WHERE id_user = :user")
+                .param("user", admin.id()).update();
+        buy(admin, body(2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownedQuantity").value(2))
+                .andExpect(jsonPath("$.cobaltShards").value(400));
+        assertThat(opening.ownedPacks(admin.id())).hasSize(1);
+        assertThat(opening.inventory(user.id()).cobaltShards()).isEqualTo(1000);
+        assertThat(quantity()).isZero();
     }
 
     @Test

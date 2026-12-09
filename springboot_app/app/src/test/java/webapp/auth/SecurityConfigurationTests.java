@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.test.context.web.WebAppConfiguration;
@@ -23,9 +24,19 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import webapp.pack.InventoryView;
+import webapp.pack.OpenPacksRequest;
+import webapp.pack.PackOpeningController;
+import webapp.pack.PackOpeningService;
+import webapp.pack.PackPurchaseController;
+import webapp.pack.PackPurchaseService;
+import webapp.pack.PurchasePacksRequest;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -74,6 +85,51 @@ class SecurityConfigurationTests {
     void adminRoutesRequireAuthenticationForEveryMethod(String method) throws Exception {
         mvc.perform(request(HttpMethod.valueOf(method), "/api/admin/test"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"USER", "ADMIN"})
+    void shopRoutesAllowBothRolesAndUseOnlyTheAuthenticatedInventory(String role) throws Exception {
+        var opening = context.getBean(PackOpeningService.class);
+        var purchases = context.getBean(PackPurchaseService.class);
+        clearInvocations(opening, purchases);
+        when(opening.inventory(42)).thenReturn(new InventoryView(500, 0, 0));
+        when(opening.ownedPacks(42)).thenReturn(java.util.List.of());
+        var profile = new UserProfile(42, "Player", "player@example.invalid", role, 0, null);
+        var principal = UsernamePasswordAuthenticationToken.authenticated(profile, null,
+                java.util.List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+
+        mvc.perform(get("/api/users/me/inventory").with(authentication(principal)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cobaltShards").value(500));
+        mvc.perform(get("/api/users/me/inventory/packs").with(authentication(principal)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post("/api/users/me/pack-openings").with(authentication(principal))
+                        .contentType("application/json").content("{\"packId\":7,\"quantity\":1}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/users/me/pack-purchases").with(authentication(principal))
+                        .contentType("application/json").content("{\"packId\":7,\"quantity\":2}"))
+                .andExpect(status().isOk());
+
+        verify(opening).inventory(42);
+        verify(opening).ownedPacks(42);
+        verify(opening).open(42, new OpenPacksRequest(7, 1));
+        verify(purchases).purchase(42, new PurchasePacksRequest(7, 2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"anonymous", "OTHER"})
+    void shopRoutesRejectUnauthorizedCallersBeforeAccessingInventory(String role) throws Exception {
+        var opening = context.getBean(PackOpeningService.class);
+        var purchases = context.getBean(PackPurchaseService.class);
+        clearInvocations(opening, purchases);
+        for (String path : java.util.List.of("/api/users/me/inventory", "/api/users/me/inventory/packs",
+                "/api/users/me/pack-openings", "/api/users/me/pack-purchases")) {
+            var request = path.contains("/pack-") ? post(path) : get(path);
+            if (!role.equals("anonymous")) request.with(user("outsider").roles(role));
+            mvc.perform(request.contentType("application/json").content("{\"packId\":7,\"quantity\":1}"))
+                    .andExpect(role.equals("anonymous") ? status().isUnauthorized() : status().isForbidden());
+        }
+        verifyNoInteractions(opening, purchases);
     }
 
     @ParameterizedTest
@@ -172,8 +228,18 @@ class SecurityConfigurationTests {
 
     @TestConfiguration(proxyBeanMethods = false)
     @EnableWebMvc
-    @Import({SecurityConfiguration.class, AuthController.class})
+    @Import({SecurityConfiguration.class, AuthController.class, PackOpeningController.class, PackPurchaseController.class})
     static class SecurityTestConfig {
+        @Bean
+        PackOpeningService opening() {
+            return mock(PackOpeningService.class);
+        }
+
+        @Bean
+        PackPurchaseService purchases() {
+            return mock(PackPurchaseService.class);
+        }
+
         @Bean
         AccountRepository accounts() {
             return mock(AccountRepository.class);

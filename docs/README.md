@@ -1,5 +1,7 @@
 # Indice della documentazione
 
+Aggiornamento accessi F01/F03/F06 del **2026-12-09**, su richiesta dell'utente: `ADMIN` accede a tutte le pagine applicative, incluso Scambi nel Negozio. Autorizzati esplicitamente inventario, acquisto e apertura F03 anche per gli amministratori; il client carica il saldo per entrambi i ruoli. [Permessi F01](BackEnd/accesso-utenti.md#attori-autorizzazioni-e-precondizioni) · [Contratto F03](BackEnd/acquisto-pacchetti.md#autorizzazioni-e-percorsi) · [Client F06](FrontEnd/scambi-mercato.md).
+
 Aggiornamento infrastrutturale del **2026-12-09**: disponibile la
 [strategia di recupero PostgreSQL](BackEnd/Database/recovery-strategy.md), attivata
 automaticamente da Docker Compose tramite Spring: export locale alle 01:00 UTC,

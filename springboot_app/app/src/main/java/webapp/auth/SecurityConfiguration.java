@@ -150,7 +150,7 @@ class SecurityConfiguration {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/pvp/**", "/api/battles/history").hasAnyRole("ADMIN", "USER")
                         .requestMatchers("/api/users/me/inventory", "/api/users/me/inventory/packs",
-                                "/api/users/me/pack-openings", "/api/users/me/pack-purchases").hasRole("USER")
+                                "/api/users/me/pack-openings", "/api/users/me/pack-purchases").hasAnyRole("USER", "ADMIN")
                         .requestMatchers(TradeErrors::matches).hasAnyRole("USER", "ADMIN")
                         // Every request not matched above must have a valid authenticated principal.
                         .anyRequest().authenticated())

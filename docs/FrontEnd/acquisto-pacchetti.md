@@ -1,5 +1,7 @@
 # Negozio delle offerte di pacchetti
 
+Aggiornamento accessi del **2026-12-09**: Negozio, pacchetti posseduti, acquisto, apertura e saldo sono disponibili anche agli amministratori secondo il [contratto F03](../BackEnd/acquisto-pacchetti.md#autorizzazioni-e-percorsi). Il caricamento iniziale dell'inventario non impedisce più ad `ADMIN` di raggiungere la sezione Scambi.
+
 Aggiornamento interfaccia del **2026-12-07**: il Negozio React usa le API F03 per pacchetti, inventario, acquisto e apertura. Le carte estratte restano nascoste dietro il simbolo Cinder-Rift finché non vengono rivelate; il fronte mostra immagine, nome e rarità restituiti dall’API. Il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) resta l’autorità per contenuti e risultati.
 
 Aggiornamento acquisto del **2026-11-27**: backend disponibile secondo il [contratto canonico di acquisto](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http). Dopo successo usare possesso e saldi restituiti; distinguere saldo totale, prenotato e disponibile. Non applicare il limite di dieci dell’apertura alla quantità acquistata. Disabilitare invii durante la richiesta; dopo timeout non reinviare automaticamente, poiché non esistono deduplicazione, cronologia o recupero della singola richiesta. Il server applica il prezzo corrente sotto lock. Nessun componente React modificato; le note sotto descrivono lo stato precedente del backend.

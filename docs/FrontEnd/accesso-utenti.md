@@ -1,5 +1,7 @@
 # Registrazione e accesso
 
+Aggiornamento del **2026-12-09**, su richiesta dell'utente: `ADMIN` può accedere a tutte le pagine applicative, compresi Negozio e Scambi, secondo il [contratto F01](../BackEnd/accesso-utenti.md#attori-autorizzazioni-e-precondizioni). Il saldo viene caricato anche per gli amministratori; l'accesso al backoffice resta riservato ad `ADMIN`.
+
 ID: F01 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: accesso, registrazione, rinnovo, uscita e aggiornamento profilo integrati con Spring; cancellazione account e recupero password UI da realizzare. Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.

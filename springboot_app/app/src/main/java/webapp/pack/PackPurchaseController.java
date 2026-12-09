@@ -18,10 +18,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import tools.jackson.databind.JsonNode;
 import webapp.auth.UserProfile;
 
-/** Purchases always target the authenticated USER; ADMIN does not inherit that role. */
+/** Purchases target only the authenticated USER or ADMIN's own inventory. */
 @RestController
 @RequestMapping("/api/users/me/pack-purchases")
-@PreAuthorize("hasRole('USER')")
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Pack purchases", description = "Spend available Scaglie to acquire unopened packs")
 public class PackPurchaseController {
@@ -41,7 +41,7 @@ public class PackPurchaseController {
                     content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: Bearer authentication required",
                     content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "403", description = "FORBIDDEN: active USER required",
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN: active USER or ADMIN required",
                     content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "PACK_NOT_FOUND",
                     content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),

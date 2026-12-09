@@ -19,7 +19,7 @@ public class PackPurchaseRepository {
     void lockBuyer(int userId) {
         var buyer = jdbc.sql("""
                 SELECT u.id FROM users u JOIN roles r ON r.id = u.id_role
-                WHERE u.id = :user AND NOT u.is_deleted AND r.code = 'USER' FOR UPDATE OF u NOWAIT
+                WHERE u.id = :user AND NOT u.is_deleted AND r.code IN ('USER', 'ADMIN') FOR UPDATE OF u NOWAIT
                 """).param("user", userId).query(Integer.class).optional();
         if (buyer.isEmpty()) throw new PackOpeningFailure(403, "FORBIDDEN", "The account cannot purchase packs.");
     }

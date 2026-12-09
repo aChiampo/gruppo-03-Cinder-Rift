@@ -483,7 +483,9 @@ ID: F03, dipendenze F01 per identità/ruoli e F04 per carte/varianti. Stato: **I
 
 ### Autorizzazioni e percorsi
 
-Tutte le rotte richiedono Bearer JWT F01 e ruolo `USER`; non esiste una gerarchia implicita con `ADMIN`. Il proprietario deriva esclusivamente dal principal autenticato: nessun parametro permette di selezionare un altro utente o inventario.
+Tutte le rotte richiedono Bearer JWT F01 e ruolo esplicito `USER` oppure `ADMIN` (decisione dell'utente del **2026-12-09**). Il proprietario deriva esclusivamente dal principal autenticato: nessun parametro permette di selezionare un altro utente o inventario.
+
+Verifica mirata del **2026-12-09** con Java 21.0.11: nelle esecuzioni finali superati **217 test**, senza fallimenti, errori o casi saltati: `SecurityConfigurationTests` (40, senza database), `PackOpeningDatabaseTests` (55), `PackPurchaseDatabaseTests` (50) e `TradeReadDatabaseTests` (72). Le tre suite database usano PostgreSQL **17.10** temporaneo isolato, con le 16 migrazioni correnti; nessuna modifica al database applicativo. Coperti accesso di entrambi i ruoli, rifiuto dei chiamanti non autorizzati, acquisto e apertura degli amministratori sulle sole proprie risorse. Corrette anche le fixture acquisto per ripulire lo Starting Deck e confrontare la collezione con lo stato iniziale effettivo. Build frontend `npm run build`, riferimenti agli asset generati, collegamenti relativi dei documenti modificati e `git diff --check` superati. Browser e distribuzione Compose non verificati.
 
 | Metodo e percorso | Richiesta | Risposta |
 | --- | --- | --- |
@@ -495,7 +497,7 @@ La collezione resta disponibile tramite `GET /api/users/me/collections`, secondo
 
 ### Servizi e transazioni implementati
 
-- [PackOpeningController](../../springboot_app/app/src/main/java/webapp/pack/PackOpeningController.java) espone le tre rotte solo a `USER`; proprietario dal principal e JSON validato senza coercizioni o proprietà aggiuntive.
+- [PackOpeningController](../../springboot_app/app/src/main/java/webapp/pack/PackOpeningController.java) espone le tre rotte a `USER` e `ADMIN`; proprietario dal principal e JSON validato senza coercizioni o proprietà aggiuntive.
 - [PackOpeningService](../../springboot_app/app/src/main/java/webapp/pack/PackOpeningService.java) acquisisce il guard catalogo condiviso non attendente, poi conserva il tentativo possesso `NOWAIT` e il codice `OPENING_IN_PROGRESS`; prende quindi utente esclusivo, definizione `FOR SHARE NOWAIT`, inventario e collezione. Nessuna attesa precede il tentativo sul possesso. Il lock esclusivo utente coordina tutti gli scrittori di risorse; un’apertura di tipo diverso sullo stesso utente può ricevere `503`.
 - [PackConfigurationValidationService](../../springboot_app/app/src/main/java/webapp/pack/PackConfigurationValidationService.java) applica gli stessi filtri a POST, PUT e apertura. Cataloghi cancellati esclusi; ogni rarità positiva ordinaria o mercy richiede carte eleggibili; la modalità senza profilo richiede la rarità esatta. Per quelle carte deve esistere `STANDARD`. Probabilità zero non richiedono carte; non si rinormalizzano probabilità per aggirare una configurazione invalida. Con mercy attivo sono ammesse soltanto le quattro rarità ordinate confermate.
 - Il caricamento protegge con lock condivisi configurazione artwork, tipi/probabilità, carte, riferimenti attivi e arti. Le modifiche amministrative prendono il guard catalogo esclusivo con tentativo non attendente; un conflitto restituisce `503`. Il guard coordina anche il lifecycle del mercato F06.
@@ -670,7 +672,7 @@ Implementato il **2026-11-27** su richiesta dell’utente. Il pagamento accredit
 
 ### Richiesta e risposta di acquisto
 
-`POST /api/users/me/pack-purchases`: Bearer JWT, ruolo esplicito `USER`, proprietario dal principal; `ADMIN` non eredita `USER`. `Content-Type: application/json`. Nessun parametro per selezionare un altro proprietario.
+`POST /api/users/me/pack-purchases`: Bearer JWT, ruolo esplicito `USER` oppure `ADMIN`, proprietario dal principal (decisione dell'utente del **2026-12-09**). `Content-Type: application/json`. Nessun parametro per selezionare un altro proprietario.
 
 ```json
 {"packId": 401, "quantity": 2}
@@ -697,7 +699,7 @@ Valori illustrativi, non prezzi o seed approvati. `packId`, `quantity`, `unitPri
 
 ### Servizi condivisi, prenotazioni e transazione di acquisto
 
-- [PackPurchaseService](../../springboot_app/app/src/main/java/webapp/pack/PackPurchaseService.java) delimita una sola transazione `READ_COMMITTED`: guard catalogo condiviso non attendente, utente esclusivo, definizione `FOR SHARE NOWAIT`, verifica utente attivo `USER`, inventario `FOR UPDATE NOWAIT`, possesso esistente `FOR UPDATE NOWAIT`. Il prezzo e `is_acquirable` sono riletti sotto lock; una definizione assente restituisce `404`, una non acquisibile `409`.
+- [PackPurchaseService](../../springboot_app/app/src/main/java/webapp/pack/PackPurchaseService.java) delimita una sola transazione `READ_COMMITTED`: guard catalogo condiviso non attendente, utente esclusivo, definizione `FOR SHARE NOWAIT`, verifica utente attivo `USER` oppure `ADMIN`, inventario `FOR UPDATE NOWAIT`, possesso esistente `FOR UPDATE NOWAIT`. Il prezzo e `is_acquirable` sono riletti sotto lock; una definizione assente restituisce `404`, una non acquisibile `409`.
 - [DebitService](../../springboot_app/app/src/main/java/webapp/economy/DebitService.java) è indipendente da F03 e richiede una transazione del chiamante (`MANDATORY`). Protegge utente attivo e inventario, calcola disponibilità e addebita solo Scaglie non prenotate, anche per costo zero. Non effettua commit autonomi e non autorizza una specifica funzionalità: il chiamante deve farlo. Per operazioni con più utenti, acquisire prima tutti i lock utente in ordine crescente.
 - [ReservationReader](../../springboot_app/app/src/main/java/webapp/economy/ReservationReader.java) richiede transazione, guard catalogo e lock esclusivo dell’utente già acquisiti; verifica ora anche la corrispondenza degli hold carte. Usa un solo `clock_timestamp()` del database dopo i lock e somma gli hold con `expires_at > cutoff`; all’uguaglianza sono scaduti. Tutti gli hold monetari riservano `cobalt_shards`. Nessuna prenotazione viene consumata dall’acquisto.
 - Il lettore verifica versione, partecipante, consenso, importo esatto dell’offerta, stato `PENDING`, pubblicatore, flag condivisi e scadenza uguale all’annuncio. Un’offerta monetaria accettata e ancora valida deve avere il proprio hold; la sua assenza blocca la spesa. Hold vivi incoerenti, scadenze anticipate rispetto a un annuncio ancora vivo, somma oltre `long` o prenotazioni superiori al saldo impediscono l’addebito. Gli hold realmente scaduti non richiedono una pulizia preventiva per liberare disponibilità.
