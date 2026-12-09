@@ -4,6 +4,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import webapp.effect.CardEffectRepository;
+import webapp.effect.EffectParameterValidator;
 import webapp.locking.TransactionLocks;
 import webapp.trade.TradeCatalogProtection;
 
@@ -14,7 +16,8 @@ import static org.mockito.Mockito.*;
 class CardImportValidatorTests {
     private final CardManagementRepository repository = mock(CardManagementRepository.class);
     private final CardManagementService cards = new CardManagementService(repository, mock(CardCatalogRepository.class),
-            mock(TransactionLocks.class), mock(TradeCatalogProtection.class));
+            mock(TransactionLocks.class), mock(TradeCatalogProtection.class), mock(CardEffectRepository.class),
+            mock(EffectParameterValidator.class));
     private final CardImportValidator validator = new CardImportValidator(cards);
 
     @Test

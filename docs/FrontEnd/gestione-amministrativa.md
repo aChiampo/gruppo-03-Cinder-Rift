@@ -1,10 +1,10 @@
 # Interfaccia di backoffice
 
 ID: F10 · Perimetro: confermato; specifica in approfondimento.
-Implementazione: il backoffice amministrativo in `cinder-rift/` ([BackofficeScreen](../../cinder-rift/src/screens/BackofficeScreen.jsx)) espone le schede **Gestione Carte** (`F10`), **Gestione Pacchetti** (`F03`) e **Gestione Utenti** (`F01`, integrata il **2026-12-09** su `/api/admin/users` tramite [UserManagementTab](../../cinder-rift/src/components/backoffice/UserManagementTab.jsx) e [adminUserService](../../cinder-rift/src/services/adminUserService.js)). Responsabile: DA DEFINIRE (Web Developer).
+Implementazione: il backoffice amministrativo in `cinder-rift/` ([BackofficeScreen](../../cinder-rift/src/screens/BackofficeScreen.jsx)) espone le schede **Gestione Carte** (`F10`), **Gestione Pacchetti** (`F03`) e **Gestione Utenti** (`F01`). La scheda carte usa lookup amministrativi completi, crea espansioni e rarità, visualizza e assegna effetti con parametri guidati; la scheda pacchetti crea e seleziona profili di probabilità degli slot. La scheda utenti usa `/api/admin/users` tramite [UserManagementTab](../../cinder-rift/src/components/backoffice/UserManagementTab.jsx) e [adminUserService](../../cinder-rift/src/services/adminUserService.js). Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo: **2026-12-09**, integrata nel client React la terza scheda **Gestione Utenti** collegata alle API `/api/admin/users` con verifica della build di produzione Vite (`npm run build`); verifiche end-to-end su browser e backend live non eseguite. La propagazione dei confini F13 e dei requisiti di cleanup account risale al 2026-11-18; l'allineamento al regolamento Versione 2.1 al 2026-11-09; la decisione F03 del 2026-11-04 conferma un solo pacchetto per offerta.
+Ultimo aggiornamento significativo: **2026-12-09**, integrazione della gestione amministrativa di lookup, espansioni, rarità, profili slot ed effetti carta con le API disponibili. Verifiche end-to-end su browser e backend live non eseguite. La scheda utenti era stata integrata il 2026-12-09; la propagazione dei confini F13 e dei requisiti di cleanup account risale al 2026-11-18; l'allineamento al regolamento Versione 2.1 al 2026-11-09; la decisione F03 del 2026-11-04 conferma un solo pacchetto per offerta.
 
 Aggiornamento del **2026-11-24**: il backend dispone del [CRUD pacchetti F03](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api), riservato ad `ADMIN`; l’interfaccia amministrativa è presente in `cinder-rift/`. Formato della descrizione, anteprime complete F04, validazioni e rifiuto di modifiche ai pacchetti utilizzati seguono quel contratto.
 
@@ -26,6 +26,18 @@ La terza tab **GESTIONE UTENTI** in [BackofficeScreen](../../cinder-rift/src/scr
 - **Stati UI e feedback:** caricamento, elenco vuoto ed errori HTTP (`403`, `404`, `409` da `ProblemDetail`) sono resi tramite `RequestState` e `AdminErrorBanner`; promozioni, retrocessioni ed eliminazioni riuscite mostrano una notifica `Toast` e ricaricano l’elenco.
 
 Per payload, parametri ammessi, vincoli di sicurezza e codici di errore fa fede il [contratto canonico BackEnd](../BackEnd/gestione-amministrativa.md#gestione-amministrativa-utenti-f01).
+
+## Scheda Gestione Carte e cataloghi (F10)
+
+La scheda usa `GET /api/admin/catalog-lookups` per popolare i filtri e i selettori con tutte le fazioni, i tipi, le rarità e le espansioni attive, anche se non sono ancora associate a carte. I pulsanti **Nuova Espansione** e **Nuova Rarità** aprono modali collegate a `GET/POST /api/admin/expansions` e `GET/POST /api/admin/rarities`; il salvataggio ricarica i lookup e mostra conferma via `Toast`. Gli errori della richiesta, inclusi `400` e `409`, sono mostrati con `AdminErrorBanner`.
+
+La modale carta usa gli stessi lookup completi e carica il catalogo effetti da `GET /api/admin/effects`. La sezione **Effetti carta** precompila le associazioni esistenti, rende i campi a partire da `parameterSpecs`, offre selezioni guidate delle fazioni quando richieste, permette di riordinare o rimuovere gli effetti e invia `effects` tramite `POST/PUT /api/admin/cards`. Le righe del catalogo mostrano badge compatti per gli effetti associati.
+
+## Scheda Gestione Pacchetti e profili slot (F03)
+
+I selettori di rarità, fazione, tipo ed espansione usano i lookup completi del catalogo amministrativo. I profili slot sono caricati indipendentemente dai pacchetti tramite `GET /api/admin/slot-pull-types`, così sono selezionabili anche prima di essere referenziati. **Nuovo Tipo di Slot** invia `POST /api/admin/slot-pull-types` da una modale con un campo per ogni rarità attiva; il totale, calcolato a quattro decimali, è visibile in tempo reale e l’invio resta disabilitato finché non è esattamente `100.0000`. Dopo la creazione, i profili vengono ricaricati e resi disponibili nei selettori.
+
+Per endpoint, payload, autorizzazioni e regole server fanno fede i contratti canonici [gestione amministrativa F10](../BackEnd/gestione-amministrativa.md) e [configurazione pacchetti F03](../BackEnd/acquisto-pacchetti.md).
 
 ## Importazione carte da CSV (F10)
 
@@ -57,9 +69,14 @@ al backoffice ADMIN, con autorizzazione effettiva sul server.
 
 ## Verifiche
 
+- **2026-12-09, risoluzione merge CSV/estensioni backoffice**: conservate entrambe le funzionalità e risolti anche i marcatori documentali F06 preesistenti. `node --test tests/cardImport.test.js`: **7 test superati**. `npm.cmd run build` da `cinder-rift/`: **1.597 moduli**, output `dist/` rigenerato dai sorgenti unificati. Controllati 358 collegamenti locali, riferimenti agli asset, presenza delle due funzionalità nel bundle e copia del modello CSV. `git diff --cached --check` superato. Browser non verificato.
+  Backend: **123 test superati**, nessun fallimento, errore o caso saltato, con JDK 21.0.11 e PostgreSQL 18.6 temporaneo isolato, senza volumi applicativi. Da `springboot_app/app/`, con datasource e chiave JWT di prova e Compose disabilitato: `./mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' '-Dtest=CardCsvReaderTests,CardImportValidatorTests,CardImportDatabaseTests,CardCollectionControllerDatabaseTests,SecurityConfigurationTests,AdminCatalogControllerDatabaseTests,CompositionLimitsRuleTests,PackRarityOrderingTests' test`. Suite completa e motore separato non rieseguiti; database applicativo non modificato. Le verifiche precedenti sotto restano storiche.
+
 - **2026-12-09, import CSV**: `node --test tests/cardImport.test.js` da `cinder-rift/`, **7 test superati**; build `npm.cmd run build -- --outDir ../.csv-import-build` riuscita (**1.594 moduli**), in una cartella temporanea per preservare le modifiche locali a `dist/`. Verifica API/DB separata: **89 test backend mirati superati**. Comandi, ambiente e limiti nel [contratto CSV](../BackEnd/importazione-carte-csv.md#implementazione-e-verifiche-del-2026-12-09). Browser ed end-to-end React/Spring live non verificati.
 
 - **2026-12-09**: `npm --prefix cinder-rift run build` (`vite build`) completato con esito positivo (`1592 modules transformed`, bundle aggiornato in `cinder-rift/dist/`). Non sono stati eseguiti test automatizzati di componente o verifiche integrate in browser contro un backend avviato.
+
+- **2026-12-09**: `npm --prefix cinder-rift run build` (`vite build`) completato con esito positivo: 1595 moduli trasformati, bundle aggiornato in `cinder-rift/dist/`. `git diff --check` superato. Non sono stati eseguiti test automatizzati di componente né verifiche integrate in browser contro un backend avviato.
 
 ## Implicazioni della proposta di regolamento
 
@@ -68,7 +85,7 @@ al backoffice ADMIN, con autorizzazione effettiva sul server.
 
 ## Configurazione artwork
 
-Per i pacchetti selezionare una configurazione esistente tramite la FK diretta definita in [F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork); non inviare percentuali come proprietà scrivibili del pacchetto. Per le carte, usare soltanto i quattro `artCode` ammessi dal [contratto F10](../BackEnd/gestione-amministrativa.md). Non sono previsti Showcase o livelli di effetti speciali. Il modulo carte e l'importazione CSV gestiscono queste varianti; il CRUD HTTP delle probabilità resta escluso.
+Per i pacchetti selezionare una configurazione artwork esistente tramite la FK diretta definita in [F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork); non inviare percentuali artwork come proprietà scrivibili del pacchetto. I profili di probabilità degli slot sono invece consultabili e creabili nella UI. Per le carte, usare soltanto i quattro `artCode` ammessi dal [contratto F10](../BackEnd/gestione-amministrativa.md). Non sono previsti Showcase o livelli di effetti speciali. Il modulo carte e l’importazione CSV gestiscono queste varianti; il CRUD HTTP delle probabilità artwork resta escluso.
 
 ## Da definire
 

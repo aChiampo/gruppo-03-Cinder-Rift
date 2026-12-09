@@ -21,13 +21,9 @@ Le rotte, i payload, i limiti e i filtri sono definiti nel [contratto canonico H
 
 L’accettazione invia la versione corrente e mostra il trade restituito dal server se si registra il secondo consenso. Il rifiuto visualizza l’esito e aggiorna gli elenchi; una controproposta invia entrambi i lati, le Scaglie e la versione attesa, quindi mostra la versione e i consensi aggiornati. Un conflitto di versione ricarica il dettaglio autorevole. Il catalogo è usato per scegliere le carte dell’altro partecipante; le nuove carte offerte dal principal provengono dalle varianti scambiabili F06, mentre il lato corrente può essere mantenuto nell’editor. Non viene dedotta disponibilità per il lato dell’altro partecipante.
 
-<<<<<<< HEAD
-Su richiesta dell’utente, niente chiavi di idempotenza, deduplicazione, retry automatici o workflow di recovery; errori e normali aggiornamenti delle viste restano necessari. L’aggiornamento della scambiabilità compete alla collezione: dal **2026-12-07** è disponibile il [PATCH F04 della propria variante](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita), ancora da integrare nell'interfaccia. La UI F06 resta da realizzare.
-=======
 Gli elenchi di annunci e trattative consumano la paginazione server; il catalogo F04 e le varianti scambiabili sono letti attraverso pagine API. Il client non calcola disponibilità né modifica consensi. Un hold F06 non disabilita l’uso della carta nei mazzi o nel gioco.
 
 Su richiesta dell’utente, niente chiavi di idempotenza, deduplicazione, retry automatici o workflow di recovery; errori e normali aggiornamenti delle viste restano necessari. L’aggiornamento della scambiabilità compete alla collezione: dal **2026-12-07** è disponibile il [PATCH F04 della propria variante](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita). F06 non espone uno storico dei rifiuti: il client mostra le sole trattative attive e i relativi consensi, non inventa un filtro “Rifiutate”. Il profilo pubblico non espone un livello utente; non si deduce un livello dai punti classifica.
->>>>>>> a143ddd781b15db410e474939782daf21991135c
 
 ## Attività rinviate
 

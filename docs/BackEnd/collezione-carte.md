@@ -1,10 +1,10 @@
 # Catalogo e collezione delle carte
 
-Aggiornamento **2026-12-07**, su richiesta dell'utente: disponibile il PATCH della scambiabilità della propria variante. Il principal determina il proprietario; quantità fra zero e possesso, hold F06 preservati e lock comuni non attendenti. Il client React resta di sola lettura per questo contatore. Contratto nella sezione [Aggiornamento della scambiabilità](#aggiornamento-della-scambiabilita).
+Aggiornamento **2026-12-09**: le risposte catalogo espongono anche gli effetti assegnati alla carta. Gli effetti sono ordinati per `executionOrder`; il payload dei parametri è JSON. L’assegnazione amministrativa segue [F10](gestione-amministrativa.md).
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
-Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
-Ultimo aggiornamento significativo: **2026-12-07**, PATCH della scambiabilità della propria variante su richiesta dell'utente. Il **2026-11-30** la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. I payload di lettura restano invariati; il PATCH aggiunge la scrittura del solo contatore scambiabile. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
+Implementazione: controller, servizi e repository JDBC disponibili; catalogo e collezione React collegati. Il **2026-12-09** le risposte catalogo hanno aggiunto gli effetti associati. Otto test API superati il 2026-11-21; verifiche frontend e client contro Spring del 2026-11-22 descritte sotto.
+Ultimo aggiornamento significativo: **2026-12-09**, lettura degli effetti assegnati nelle risposte catalogo; il **2026-12-07** è stato aggiunto il PATCH della scambiabilità della propria variante. Il **2026-11-30** la politica restrittiva F06 sui riferimenti aperti del catalogo è implementata nei servizi di scrittura F10; restano i rifiuti per carte in collezioni o mazzi. Il **2026-11-27** sono stati riscritti schema V3 e seed V5 con ID generati e arti definitive, rimossi i tre campi carta e le migrazioni V9/V10. Il PATCH F04 scrive il solo contatore scambiabile. Contratto iniziale: 2026-11-15; importazione del branch `feature/api-collezione-catalogo`: 2026-11-21. Schema persistente: [database v1.1](Database/database-schema-v1.1.md).
 
 Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici script SQL in ordine, confrontati i dati delle 60 nuove carte con i JSON sorgente e verificati 90 asset WebP, collezione dimostrativa di 90 carte, 13 associazioni effetto e i pool dei due pacchetti. Verificata anche un’installazione con nomi preesistenti e salti nelle sequenze. Flyway, test Java, API e PostgreSQL 18 non eseguiti. Schema: [database v1.1](Database/database-schema-v1.1.md).
 
@@ -24,8 +24,8 @@ Verifica del **2026-11-30** su PostgreSQL 17.10 isolato: eseguiti i dodici scrip
 
 | Metodo e percorso | Accesso | Esito |
 | --- | --- | --- |
-| `GET /api/cards` | Bearer richiesto | Carte non cancellate logicamente, filtrate e paginate; ogni carta include l'elenco delle varianti grafiche. |
-| `GET /api/cards/{cardId}` | Bearer richiesto | Dettaglio di una carta attiva con tutte le varianti grafiche; `404` se non disponibile. |
+| `GET /api/cards` | Bearer richiesto | Carte non cancellate logicamente, filtrate e paginate; ogni carta include varianti grafiche ed effetti assegnati. |
+| `GET /api/cards/{cardId}` | Bearer richiesto | Dettaglio di una carta attiva con varianti grafiche ed effetti assegnati; `404` se non disponibile. |
 | `GET /api/users/me/collections` | Bearer richiesto | Collezione dell'utente autenticato, filtrata e paginata per carta e variante grafica. |
 | `GET /api/users/me/collections/{cardId}/{cardArtId}` | Bearer richiesto | Singola variante posseduta dal chiamante; `404` se assente. |
 | `PATCH /api/users/me/collections/{cardId}/{cardArtId}` | Bearer `USER` o `ADMIN`, solo proprietario | Imposta `tradableReplica`; `200 CollectionItem` con la variante aggiornata. |
@@ -55,7 +55,7 @@ Gli intervalli devono avere limiti non negativi e il minimo non può superare il
 
 La riscrittura delle migrazioni del **2026-11-27** non cambia richieste o risposte HTTP. I campi rimossi `cards.code`, `transfer_and_discard` e `duration` non facevano parte dei payload; `flavor_text` resta nel database e non è esposto. Le proprietà `code` nei riferimenti di tipo, fazione, rarità ed espansione restano valide: appartengono ai relativi cataloghi, non a `cards`.
 
-Ogni elemento contiene `id`, `name`, `faction`, `rarity`, `energyCost`, `attack`, `defense`, `power`, `type`, `expansion` e `artworks`. Un riferimento ha `id`, `code` e `name`; statistiche e riferimenti opzionali possono essere `null`. Ogni elemento di `artworks` contiene `cardArtId`, `artCode` e `imageUrl`, che può essere `null`. `artCode` ammette soltanto `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, vincolati da V13; V5 crea già `STANDARD`. Showcase e livelli di effetti speciali sono esclusi. [Tipi e probabilità F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork).
+Ogni elemento contiene `id`, `name`, `faction`, `rarity`, `energyCost`, `attack`, `defense`, `power`, `type`, `expansion`, `artworks` ed `effects`. Un riferimento ha `id`, `code` e `name`; statistiche e riferimenti opzionali possono essere `null`. Ogni elemento di `artworks` contiene `cardArtId`, `artCode` e `imageUrl`, che può essere `null`. `artCode` ammette soltanto `STANDARD`, `EXTENDED_ART`, `FULL_ART`, `ALTERNATE_ART`, vincolati da V13; V5 crea già `STANDARD`. `effects` è sempre un array, anche vuoto, ordinato per `executionOrder`; ogni elemento contiene `id`, `effectId`, `code`, `description`, `parameters` ed `executionOrder`. `parameters` è un oggetto JSON interpretato dall’handler del motore. Showcase e livelli di effetti speciali sovrapposti sono esclusi. [Tipi e probabilità F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork) · [Gestione effetti F10](gestione-amministrativa.md#api-amministrative-dei-cataloghi-implementate).
 
 Dal **2026-11-30**, V5 inserisce 30 carte per ciascuna espansione `CR01`, `CR02` e `CR03`. Le nuove fonti `Carte/Cinder_Rift_CR02` e `Carte/Cinder_Rift_CR03` forniscono nomi inglesi, rarità, energia, potenza, attacco e difesa; `lore` confluisce in `flavor_text` ed `effect` degli equipaggiamenti in `description`. Gli equipaggiamenti usano energia 0, attacco/difesa nulli e fazione `NEUTRAL`. Le 60 nuove arti `STANDARD` sono ritagli del solo riquadro centrale, con URL `/img/cards/cr02-...webp` o `/img/cards/cr03-...webp` e nome PNG originale in `source_image`. I nomi ripetuti sono risolti con la coppia espansione/nome. V6 assegna una copia di tutte le 90 carte all’utente dimostrativo. V8 aggiunge sei associazioni per cinque equipaggiamenti: Salvage Blade, Slagproof Plate, Cobalt Accelerator, Layered Aegis e Breach Hammer. Induction Sight, Containment Shell, Arc Knuckles, Parity Coupler e Lastlight Bracers conservano il testo completo, ma richiedono nuovi comportamenti nel motore per condizioni dinamiche o attacco minimo: non sono associati a effetti non supportati o approssimati. I bonus di fazione delle creature restano nel motore.
 
@@ -77,7 +77,8 @@ Esempio illustrativo:
       "expansion": null,
       "artworks": [
         {"cardArtId": 201, "artCode": "STANDARD", "imageUrl": null}
-      ]
+      ],
+      "effects": []
     }
   ],
   "page": 0,

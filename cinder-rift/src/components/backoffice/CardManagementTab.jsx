@@ -6,6 +6,7 @@ import RequestState from '../ui/RequestState.jsx'
 import Pagination from '../collection/Pagination.jsx'
 import AdminErrorBanner from './AdminErrorBanner.jsx'
 import CardFormModal from './CardFormModal.jsx'
+import CatalogReferenceModal from './CatalogReferenceModal.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import CardImportPanel from './CardImportPanel.jsx'
 
@@ -52,6 +53,7 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
   const [error, setError] = useState(null)
 
   const [formState, setFormState] = useState(null) // null | { mode: 'create' } | { mode: 'edit', cardId }
+  const [referenceForm, setReferenceForm] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
@@ -109,6 +111,14 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
     setFormState(null)
     toast(isEdit ? `Carta "${savedCard.name}" aggiornata.` : `Carta "${savedCard.name}" creata nel catalogo.`)
     await Promise.all([loadCards(), onCatalogChanged?.()])
+  }
+
+  const handleReferenceSaved = async (created, kind) => {
+    setReferenceForm(null)
+    await onCatalogChanged?.()
+    toast(kind === 'expansion'
+      ? `Espansione "${created.name}" creata.`
+      : `Rarità "${created.name}" creata.`)
   }
 
   const confirmDelete = async () => {
@@ -208,11 +218,20 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
             <button
               type="button"
               className="btn-primary bo-btn-create"
+              disabled={lookupsLoading}
               onClick={() => setFormState({ mode: 'create' })}
             >
               <Plus size={18} /> NUOVA CARTA
             </button>
           </div>
+        </div>
+        <div className="bo-catalog-quick-actions" aria-label="Creazione rapida catalogo">
+          <button type="button" className="btn-outline bo-btn-sm" disabled={lookupsLoading} onClick={() => setReferenceForm('expansion')}>
+            <Plus size={15} /> Nuova Espansione
+          </button>
+          <button type="button" className="btn-outline bo-btn-sm" disabled={lookupsLoading} onClick={() => setReferenceForm('rarity')}>
+            <Plus size={15} /> Nuova Rarità
+          </button>
         </div>
 
         <div className="bo-meta-bar">
@@ -279,6 +298,15 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
                             ))
                           : <span className="bo-art-badge muted">Nessun artwork</span>}
                       </div>
+                      {card.effects?.length > 0 && (
+                        <div className="bo-card-effect-badges" aria-label="Effetti associati">
+                          {card.effects.map((effect) => (
+                            <span key={effect.id} className="bo-effect-badge" title={effect.description}>
+                              {effect.code}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="bo-card-stats" aria-label="Statistiche carta">
@@ -324,6 +352,15 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
           token={token}
           onSaved={handleCardSaved}
           onClose={() => setFormState(null)}
+        />
+      )}
+
+      {referenceForm && (
+        <CatalogReferenceModal
+          kind={referenceForm}
+          token={token}
+          onSaved={handleReferenceSaved}
+          onClose={() => setReferenceForm(null)}
         />
       )}
 

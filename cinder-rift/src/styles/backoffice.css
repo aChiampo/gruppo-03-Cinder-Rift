@@ -77,12 +77,6 @@
   color: var(--cyan);
 }
 
-.bo-header-copy p {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
 .bo-tabs {
   display: flex;
   gap: 10px;
@@ -298,6 +292,19 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.bo-catalog-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bo-slot-types-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .bo-pack-toolbar {
@@ -605,6 +612,7 @@
 }
 
 .bo-card-art-badges,
+.bo-card-effect-badges,
 .bo-pack-tags {
   display: flex;
   flex-wrap: wrap;
@@ -622,6 +630,16 @@
 
 .bo-art-badge.muted {
   color: var(--muted);
+}
+
+.bo-effect-badge {
+  padding: 2px 7px;
+  border: 1px solid #44c3f477;
+  border-radius: 5px;
+  background: #44c3f414;
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .bo-card-stats {
@@ -710,6 +728,14 @@
 
 .bo-confirm-modal {
   width: min(520px, 100%);
+}
+
+.bo-reference-modal {
+  width: min(600px, 100%);
+}
+
+.bo-slot-modal {
+  width: min(760px, 100%);
 }
 
 .bo-modal-head {
@@ -904,6 +930,157 @@
   height: 18px !important;
   min-height: 0 !important;
   accent-color: var(--cyan);
+}
+
+.bo-effects-editor,
+.bo-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bo-effect-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+  font-weight: 600;
+}
+
+.bo-effect-add select,
+.bo-effect-parameters input:not([type="checkbox"]) {
+  min-height: 42px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.bo-effect-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.bo-effect-item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bo-effect-item-head p,
+.bo-effect-item-head small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bo-effect-item-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.bo-effect-parameters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bo-effect-parameters .bo-field label small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.bo-effect-factions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.bo-slot-probabilities {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bo-slot-probability-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.bo-slot-probability-head span {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.bo-slot-probability-head .is-valid {
+  color: #6ee7b7;
+}
+
+.bo-slot-probability-head .is-invalid {
+  color: #ff8a96;
+}
+
+.bo-slot-probability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bo-slot-probability-grid > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.bo-slot-probability-grid > label > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bo-slot-probability-grid small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bo-percent-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bo-percent-input input {
+  min-height: 42px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.bo-field-error {
+  color: #ff8a96;
+  font-size: 13px;
 }
 
 /* Artwork editor */
@@ -1316,6 +1493,16 @@
     margin-left: 0;
     width: 100%;
     justify-content: space-between;
+  }
+  .bo-slot-probability-grid,
+  .bo-effect-parameters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-effect-item-head {
+    flex-direction: column;
+  }
+  .bo-catalog-quick-actions {
+    width: 100%;
   }
   .bo-artwork-row {
     grid-template-columns: minmax(0, 1fr);

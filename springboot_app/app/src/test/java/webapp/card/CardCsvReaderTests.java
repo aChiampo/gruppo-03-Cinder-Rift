@@ -24,6 +24,7 @@ class CardCsvReaderTests {
         assertThat(card.name()).isEqualTo("Scout, \"Alpha\"");
         assertThat(card.description()).isEqualTo("First\r\nsecond");
         assertThat(card.typeId()).isEqualTo(1);
+        assertThat(card.effects()).isEmpty();
         assertThat(card.energyCost()).isEqualTo(2);
         assertThat(card.power()).isEqualTo(3);
         assertThat(card.rarityId()).isEqualTo(1);
