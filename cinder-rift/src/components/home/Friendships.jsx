@@ -31,7 +31,7 @@ export default function Friendships() {
   const { token } = useAuth()
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState({ ...EMPTY, status: 'loading', error: null })
-  const [recipientId, setRecipientId] = useState('')
+  const [recipientNickname, setRecipientNickname] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -73,10 +73,10 @@ export default function Friendships() {
   const submitRequest = async (event) => {
     event.preventDefault()
     const sent = await perform(
-      () => sendFriendRequest(recipientId, token),
+      () => sendFriendRequest(recipientNickname, token),
       'Richiesta di amicizia inviata.',
     )
-    if (sent) setRecipientId('')
+    if (sent) setRecipientNickname('')
   }
 
   const dateLabel = (value) => value
@@ -86,18 +86,16 @@ export default function Friendships() {
   return (
     <Panel icon={Users} title="AMICIZIE">
       <form className="friendship-form" onSubmit={submitRequest}>
-        <label htmlFor="friendship-recipient-id">Invia una richiesta tramite ID utente</label>
+        <label htmlFor="friendship-recipient-nickname">Invia una richiesta tramite nickname</label>
         <div>
           <input
-            id="friendship-recipient-id"
-            type="number"
-            min="1"
-            max="2147483647"
-            step="1"
+            id="friendship-recipient-nickname"
+            type="text"
+            maxLength={50}
             required
-            value={recipientId}
-            onChange={(event) => setRecipientId(event.target.value)}
-            placeholder="ID utente"
+            value={recipientNickname}
+            onChange={(event) => setRecipientNickname(event.target.value)}
+            placeholder="Nickname utente"
             disabled={busy}
           />
           <button className="btn-outline" type="submit" disabled={busy}>

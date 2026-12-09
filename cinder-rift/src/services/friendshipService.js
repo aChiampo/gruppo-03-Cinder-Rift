@@ -43,12 +43,16 @@ export const listFriendRequests = (direction, token, signal) => {
   return relationshipList(ENDPOINTS.friendRequests(direction), token, signal)
 }
 
-export async function sendFriendRequest(otherUserId, token) {
+export async function sendFriendRequest(recipientNickname, token) {
   requireToken(token)
+  const nickname = typeof recipientNickname === 'string' ? recipientNickname.trim() : ''
+  if (!nickname || nickname.length > 50) {
+    throw new ApiError('Inserisci un nickname valido da 1 a 50 caratteri.', 400)
+  }
   const data = await apiFetch(ENDPOINTS.sendFriendRequest, {
     method: 'POST',
     token,
-    body: { recipientId: userId(otherUserId) },
+    body: { recipientNickname: nickname },
   })
   return relationship(data)
 }
