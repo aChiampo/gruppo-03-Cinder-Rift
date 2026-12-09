@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sitemap di CINDER-RIFT.
+     Contiene solo l'unico URL pubblico indicizzabile: la landing "/".
+     Chi siamo, Contatti, FAQ, Privacy e Glossario sono sezioni (#ancora) di "/", non URL separati.
+     Le aree private (collezione, deck, gioca, negozio, profilo) sono dietro login e non sono incluse.
+     SOSTITUIRE DOMINIO-DA-DEFINIRE con il dominio pubblico reale prima di consegnare/pubblicare. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://DOMINIO-DA-DEFINIRE/</loc>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+</urlset>

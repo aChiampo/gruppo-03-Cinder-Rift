@@ -1,11 +1,13 @@
-import { Home, Layers, BookCopy, Swords, ShoppingBag, Settings, Plus, Coins, LogOut, RefreshCw } from 'lucide-react'
+import { Home, Layers, BookCopy, Swords, ShoppingBag, Shield, Settings, Plus, Coins, LogOut, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { navItems } from '../../data/navigation.js'
+import { adminNavItem, navItems } from '../../data/navigation.js'
+import { canAccessBackoffice } from '../../utils/adminAccess.js'
 
-const icons = { Home, Layers, BookCopy, Swords, ShoppingBag }
+const icons = { Home, Layers, BookCopy, Swords, ShoppingBag, Shield }
 
 export default function Header({ page, setPage, credits, balanceError, onRefreshBalance }) {
   const { user, logout } = useAuth()
+  const items = canAccessBackoffice(user) ? [...navItems, adminNavItem] : navItems
   return (
     <header className="header">
       <button className="brand" onClick={() => setPage('home')} aria-label="Cinder-Rift home">
@@ -13,7 +15,7 @@ export default function Header({ page, setPage, credits, balanceError, onRefresh
       </button>
 
       <nav className="nav">
-        {navItems.map((n) => {
+        {items.map((n) => {
           const Icon = icons[n.icon]
           return (
             <button key={n.id} className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => setPage(n.id)}>
