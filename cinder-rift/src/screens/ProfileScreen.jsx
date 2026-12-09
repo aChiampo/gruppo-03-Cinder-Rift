@@ -172,7 +172,7 @@ function ProfileSection({ section, user, token, stats, credits, history, history
 
   return (
     <Panel icon={section === 'stats' ? Trophy : section === 'achievements' ? Medal : section === 'credits' ? Coins : section === 'privacy' ? Shield : Pencil} title={title}>
-      <button className="profile-back" onClick={() => go('profilo')}><ArrowLeft size={17} /> Torna al profilo</button>
+      <button type="button" className="profile-back" onClick={() => go('overview')}><ArrowLeft size={17} /> Torna al profilo</button>
       {section === 'edit' && (
         <>
           <div className="profile-edit-preview">

@@ -18,7 +18,6 @@ function PackArt({ pack, size = 'md' }) {
       {pack.pack_image_url
         ? <img src={pack.pack_image_url} alt="" onError={(event) => { event.currentTarget.style.display = 'none' }} />
         : <span className="api-pack-emblem"><Package size={size === 'lg' ? 54 : 38} /></span>}
-      <strong>{pack.pack_name}</strong>
     </span>
   )
 }
@@ -227,7 +226,7 @@ export default function ShopScreen({ onBalance }) {
                       </span>
                     </div>
                   )
-                  : <img className="reveal-card-back" src="/img/cinder-rift-symbol.png" alt="Simbolo Cinder-Rift" />}
+                  : <img className="reveal-card-back" src="/img/card-back-cinder-rift.png" alt="Retro Cinder-Rift" />}
               </button>
             ))}</div>
             <div className="opening-actions">
