@@ -66,10 +66,14 @@ class DeckControllerDatabaseTests {
 
         mvc.perform(get("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(deckId))
-                .andExpect(jsonPath("$[0].cardCount").value(1))
-                .andExpect(jsonPath("$[0].validation.summary.totalCards").value(1))
-                .andExpect(jsonPath("$[0].validation.warnings[0].severity").value("WARNING"));
+                .andExpect(jsonPath("$[0].name").value("Starting Deck"))
+                .andExpect(jsonPath("$[0].isChallengeable").value(true))
+                .andExpect(jsonPath("$[0].cardCount").value(30))
+                .andExpect(jsonPath("$[0].validation.valid").value(true))
+                .andExpect(jsonPath("$[1].id").value(deckId))
+                .andExpect(jsonPath("$[1].cardCount").value(1))
+                .andExpect(jsonPath("$[1].validation.summary.totalCards").value(1))
+                .andExpect(jsonPath("$[1].validation.warnings[0].severity").value("WARNING"));
 
         mvc.perform(get("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk())
@@ -125,7 +129,7 @@ class DeckControllerDatabaseTests {
                 .andExpect(jsonPath("$.name").value("PATCH Rename"));
         mvc.perform(get("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("PATCH Rename"));
+                .andExpect(jsonPath("$[1].name").value("PATCH Rename"));
 
         mvc.perform(post("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, authorization)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -234,7 +238,9 @@ class DeckControllerDatabaseTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/users/me/decks").header(HttpHeaders.AUTHORIZATION, otherAuthorization))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].ownerId").value(other.user().id()))
+                .andExpect(jsonPath("$[0].name").value("Starting Deck"));
 
         mvc.perform(delete("/api/decks/{deckId}", deckId).header(HttpHeaders.AUTHORIZATION, ownerAuthorization))
                 .andExpect(status().isNoContent());

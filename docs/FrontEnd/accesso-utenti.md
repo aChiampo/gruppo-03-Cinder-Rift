@@ -18,6 +18,8 @@ Ultimo aggiornamento significativo: **2026-11-30**, allineamento al cleanup back
 
 ## Comportamento implementato e verifiche
 
+Dal **2026-12-07** la registrazione assegna un `Starting Deck` già giocabile, disponibile nelle API F05 senza modificare il payload F01. L'elenco mazzi esistente mostra il mazzo iniziale con le copie già assegnate ai round. Composizione, ordine e saldi sono definiti nel [contratto della dotazione iniziale](../BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-09). Nessuna modifica React inclusa in questa attività.
+
 `LoginScreen` presenta accesso e registrazione con conferma password; `ProfileScreen` mostra i dati dell'utente e salva nickname, email e icona, con stati di attesa, errore e conferma. La gestione della sessione in `AuthContext` ripristina tramite cookie dopo il ricaricamento e rinnova prima della scadenza; un Bearer rifiutato viene ritentato una volta dopo il rinnovo. Un errore di trasporto sulle scritture non provoca retry automatico. Il fallimento dell'uscita server viene segnalato dopo la chiusura locale della sessione.
 
 Verifica del **2026-11-23**: 54 test frontend e build superati, inclusi servizi F01 e rendering statico. Gestione interattiva della sessione in browser e integrazione runtime Spring/PostgreSQL non verificate in questa revisione. [Ambiente e limiti](../report/2026-11-23-allineamento-documentazione.md).

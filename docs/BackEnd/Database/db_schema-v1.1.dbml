@@ -45,7 +45,7 @@ Table USERS {
 Table DECKS {
   id int [pk, not null, increment]
   id_user int [not null]
-  name varchar(60) [not null, default: 'Mazzo', note: 'CHECK rejects blank trimmed values; added to the existing V3 migration by the 2026-12-05 request; deck names are not unique per user.']
+  name varchar(60) [not null, default: 'Mazzo', note: 'CHECK rejects blank trimmed values; deck names are not unique per user.']
   is_challengeable boolean [not null, default: false, note: 'A challengeable deck can be selected during matchmaking.']
 }
 
