@@ -1,5 +1,13 @@
 # Cinder-Rift — Frontend (collegato al backend Spring Boot)
 
+Aggiornamento F10 del **2026-12-09**: nella scheda Gestione Carte del backoffice
+ADMIN è disponibile [l'importazione CSV](../docs/FrontEnd/gestione-amministrativa.md#importazione-carte-da-csv-f10),
+con modello, upload, esiti e aggiornamento catalogo. Il
+[contratto server](../docs/BackEnd/importazione-carte-csv.md) definisce il formato.
+Verificati 7 test con `node --test tests/cardImport.test.js` e build con
+`npm.cmd run build -- --outDir ../.csv-import-build`, preservando `dist/` modificata.
+Browser e flusso React/Spring live non verificati.
+
 Il frontend comunica con il backend del gruppo (`gruppo-03-Cinder-Rift`) tramite le stesse chiamate API del frontend di riferimento.
 Non esiste più la modalità "mock": per accedere serve il backend acceso.
 

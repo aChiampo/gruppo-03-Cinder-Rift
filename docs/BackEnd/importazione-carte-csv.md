@@ -5,7 +5,7 @@ Fonte: richiesta dell'utente di importare nuove carte dal backoffice.
 Questo è il contratto canonico dell'importazione; il CRUD resta descritto in
 [gestione amministrativa](gestione-amministrativa.md#api-del-catalogo-implementate).
 
-## Formato concordato per l'implementazione
+## Formato adottato
 
 Una riga rappresenta una **nuova carta**, con ID generato dal database.
 CSV UTF-8 (BOM iniziale facoltativo), separatore virgola, terminatori LF o CRLF.
@@ -41,7 +41,7 @@ Non è una conversione automatica dei cataloghi editoriali presenti in `Carte/`.
 ## Endpoint e atomicità
 
 `POST /api/admin/cards/import`, Bearer JWT con ruolo `ADMIN`, corpo
-`multipart/form-data` con una sola parte file chiamata `file`, nome `.csv`
+`multipart/form-data` con una parte file chiamata `file`, nome `.csv`
 (estensione senza distinzione maiuscole/minuscole). Il MIME del file non è
 vincolante; il server verifica i byte. Limiti: **1 MiB** (1.048.576 byte) e
 **1.000 carte**, almeno una carta oltre all'intestazione.
@@ -71,5 +71,62 @@ Dopo timeout o errore di rete controllare il catalogo prima di ripetere l'invio.
 4. Collegare upload, modello, errori e aggiornamento catalogo nel backoffice.
 5. Allineare indici, documentazione delle aree ed evidenze delle verifiche reali.
 
-Stato iniziale: formato pianificato; implementazione e verifiche da completare
-nei commit successivi. Nessun push richiesto.
+## Implementazione e verifiche del 2026-12-09
+
+Implementati formato e modello (`c6e4d91`), lettura/validazione Java (`5e6d40a`),
+endpoint e persistenza (`327e263`), upload React (`ca60a52`). Il quinto commit
+allinea la documentazione. Nessuna migrazione o dipendenza aggiunta.
+Il comportamento client è descritto nell'[area FrontEnd](../FrontEnd/gestione-amministrativa.md#importazione-carte-da-csv-f10).
+
+[CardCsvReader](../../springboot_app/app/src/main/java/webapp/card/CardCsvReader.java)
+verifica byte, struttura, valori e URL duplicati nel file;
+`CardImportValidator` riusa le verifiche di `CardManagementService` su riferimenti
+e URL del catalogo. `CardImportService` valida tutte le righe sotto il guard
+esclusivo `(1806, 0)`, quindi usa `CardManagementRepository` in una sola transazione.
+`CardImportFailure` produce gli errori senza esporre SQL o contenuti del file.
+OpenAPI descrive il multipart e i codici di esito sul controller.
+
+Esempio da PowerShell, dopo aver sostituito il token e compilato il modello:
+
+```powershell
+curl.exe -H "Authorization: Bearer <token-admin>" -F "file=@cards-import.csv" http://localhost:8081/api/admin/cards/import
+```
+
+Verifiche eseguite con JDK **21.0.11**, PostgreSQL **18** in un container temporaneo
+isolato, senza volumi applicativi; le migrazioni correnti si applicano da zero.
+Il container di prova viene rimosso al termine. Database applicativo non modificato.
+Il worktree comprende modifiche preesistenti ai permessi F03, escluse dai commit
+dell'importazione; i conteggi della regressione descrivono questa copia locale.
+
+Da `springboot_app/app/`, con datasource e chiave JWT di prova e
+`SPRING_DOCKER_COMPOSE_ENABLED=false`:
+
+```powershell
+./mvnw.cmd -o '-Daether.syncContext.named.factory=rwlock-local' '-Dtest=CardCsvReaderTests,CardImportValidatorTests,CardImportDatabaseTests,CardCollectionControllerDatabaseTests,SecurityConfigurationTests' test
+```
+
+**89 test superati**, nessun fallimento, errore o caso saltato: 24 parser,
+2 validatore, 9 importazione DB/HTTP, 14 catalogo/collezione e 40 sicurezza.
+Le prove d'importazione verificano commit effettivo, tutti i campi e le quattro
+varianti, ID ordinati, nessuna assegnazione a collezioni/mazzi, riferimenti
+cancellati, URL occupati anche da carte cancellate, invii ripetuti, ruoli,
+input multipart e contesa del guard. Un trigger temporaneo forza un errore SQL
+sulla seconda carta e dimostra il rollback di carta e artwork della prima.
+I ruoli delle nuove prove HTTP sono simulati attraverso la catena Spring Security;
+la regressione catalogo esistente usa anche sessioni JWT reali.
+
+Da `cinder-rift/`:
+
+```powershell
+node --test tests/cardImport.test.js
+npm.cmd run build -- --outDir ../.csv-import-build
+```
+
+**7 test client superati**: multipart senza intestazione JSON, Bearer, rinnovo
+della sessione con lo stesso file, controlli metadata, diagnostica server,
+risposte incoerenti, compatibilità JSON e nessun retry su errore di rete.
+Build Vite riuscita, **1.594 moduli**. Output temporaneo separato per preservare
+le modifiche preesistenti in `dist/`; per distribuire eseguire il normale build.
+Nessuna verifica browser o end-to-end React/Spring live; suite backend completa
+e motore separato non rieseguiti. Collegamenti locali e `git diff --check`
+controllati sui file dell'attività. Nessun push.

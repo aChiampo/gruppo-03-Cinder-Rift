@@ -1,5 +1,9 @@
 # Area BackEnd
 
+Aggiornamento F10/F04 del **2026-12-09**: implementati lettura e validazione CSV,
+creazione atomica e endpoint amministrativo per nuove carte, senza migrazioni.
+[Formato, API, 89 test mirati e limiti](importazione-carte-csv.md).
+
 Ultimo allineamento documentale: **2026-12-09**, includendo le API amministrative utenti F01 e la relativa verifica DB/API mirata. Questa pagina riepiloga il backend corrente e distingue implementazione ed evidenze datate; non classifica le implementazioni del client.
 
 ## Stato corrente

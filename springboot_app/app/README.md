@@ -1,5 +1,11 @@
 # Applicazione backend
 
+Aggiornamento F10/F04 del **2026-12-09**: il backend espone l'importazione atomica
+di nuove carte dal backoffice. Formato, modello, endpoint, limiti e comandi di
+verifica sono nel [contratto canonico CSV](../../docs/BackEnd/importazione-carte-csv.md).
+Superati 89 test mirati con JDK 21.0.11/PostgreSQL 18 isolato; nessuna nuova
+migrazione. Suite completa e integrazione browser non rieseguite.
+
 La [strategia di backup e ripristino PostgreSQL](../../docs/BackEnd/Database/recovery-strategy.md)
 si attiva automaticamente con Compose: job Spring alle 01:00 UTC, client nativi
 PostgreSQL 18 nell'immagine, commit della build e directory host dedicata.

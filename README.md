@@ -1,5 +1,10 @@
 # Gioco di carte collezionabili digitale
 
+Aggiornamento F10/F04 del **2026-12-09**: importazione atomica di nuove carte da
+CSV disponibile nel backoffice, con modello scaricabile e diagnostica per record.
+[Formato, endpoint e verifiche](docs/BackEnd/importazione-carte-csv.md):
+89 test backend mirati, 7 test client e build Vite superati; browser non verificato.
+
 Aggiornamento F07/D03 del **2026-12-06**: completati gli effetti di Induction Sight, Containment Shell, Arc Knuckles, Parity Coupler e Lastlight Bracers. V8 aggiornata direttamente su richiesta dell'utente, senza nuove migrazioni: sette codici e venti associazioni coprono tutti i quindici equipaggiamenti CR01–CR03. Verificati 75 test del motore, 63 test backend mirati, 8 test del replay, 9 test del benchmark e i cinque snapshot sul vero mapper/motore. Il benchmark ripetuto conta 5.000 partite. Una V8 precedente già applicata richiede gestione separata. [Contratto](docs/BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti) · [Verifiche e limiti](docs/report/2026-12-06-effetti-equipaggiamenti.md).
 
 Aggiornamento F03/D03 del **2026-12-02**: V16 riscritta con nove prodotti, tutti acquistabili sul catalogo corrente, Archivio Stagionale CR03 e quattro profili di probabilità. Pool di fazione completi e Frattura Instabile con mercy pesato 95% EPIC / 5% LEGENDARY, soglia 10. Le composizioni precedenti sono sostituite. [Fattibilità, proposta di estensione e compatibilità Flyway](docs/BackEnd/acquisto-pacchetti.md#seed-del-negozio-e-mercy-pesato--2026-12-02).

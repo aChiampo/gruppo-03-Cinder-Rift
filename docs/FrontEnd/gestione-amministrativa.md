@@ -27,7 +27,37 @@ La terza tab **GESTIONE UTENTI** in [BackofficeScreen](../../cinder-rift/src/scr
 
 Per payload, parametri ammessi, vincoli di sicurezza e codici di errore fa fede il [contratto canonico BackEnd](../BackEnd/gestione-amministrativa.md#gestione-amministrativa-utenti-f01).
 
+## Importazione carte da CSV (F10)
+
+Implementazione del **2026-12-09**, su richiesta dell'utente: nella scheda
+**Gestione Carte**, il pannello espandibile **IMPORTA CARTE DA CSV** permette di
+scaricare il modello, selezionare un file e inviarlo. Il formato e le regole
+server sono definiti esclusivamente nel [contratto canonico CSV](../BackEnd/importazione-carte-csv.md).
+
+[CardImportPanel](../../cinder-rift/src/components/backoffice/CardImportPanel.jsx)
+mostra istruzioni, nome e dimensione del file. Il client verifica estensione,
+dimensione e file vuoto prima dell'invio; contenuti, riferimenti e unicità sono
+validati dal server. Durante l'upload disabilita selezione e invio; il pulsante
+resta disabilitato senza un file valido. Gli errori mostrano il dettaglio server
+e, se disponibili, record e campo da correggere.
+
+Il successo mostra il numero di carte create, svuota la selezione, notifica
+l'esito e aggiorna elenco e lookup. Un errore nel successivo aggiornamento non
+viene presentato come un fallimento dell'importazione già salvata. Restano
+applicati i filtri dell'elenco; una carta appena creata può non corrispondervi.
+Il testo invita a verificare il catalogo dopo errori di rete o timeout prima
+di ripetere un invio che potrebbe essere già stato completato.
+
+`cardImportService` invia `FormData` attraverso il client F01 condiviso,
+lasciando al browser l'intestazione multipart e il boundary. Il budget client
+dell'importazione è 60 secondi; il rinnovo dopo `401` riusa il file una sola
+volta, senza introdurre retry per rete o altri errori. Le richieste JSON
+esistenti mantengono il comportamento precedente. La visibilità resta limitata
+al backoffice ADMIN, con autorizzazione effettiva sul server.
+
 ## Verifiche
+
+- **2026-12-09, import CSV**: `node --test tests/cardImport.test.js` da `cinder-rift/`, **7 test superati**; build `npm.cmd run build -- --outDir ../.csv-import-build` riuscita (**1.594 moduli**), in una cartella temporanea per preservare le modifiche locali a `dist/`. Verifica API/DB separata: **89 test backend mirati superati**. Comandi, ambiente e limiti nel [contratto CSV](../BackEnd/importazione-carte-csv.md#implementazione-e-verifiche-del-2026-12-09). Browser ed end-to-end React/Spring live non verificati.
 
 - **2026-12-09**: `npm --prefix cinder-rift run build` (`vite build`) completato con esito positivo (`1592 modules transformed`, bundle aggiornato in `cinder-rift/dist/`). Non sono stati eseguiti test automatizzati di componente o verifiche integrate in browser contro un backend avviato.
 
@@ -38,7 +68,7 @@ Per payload, parametri ammessi, vincoli di sicurezza e codici di errore fa fede 
 
 ## Configurazione artwork
 
-Per i pacchetti selezionare una configurazione esistente tramite la FK diretta definita in [F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork); non inviare percentuali come proprietà scrivibili del pacchetto. Per le carte, usare soltanto i quattro `artCode` ammessi dal [contratto F10](../BackEnd/gestione-amministrativa.md). Non sono previsti Showcase o livelli di effetti speciali. La UI amministrativa resta da implementare.
+Per i pacchetti selezionare una configurazione esistente tramite la FK diretta definita in [F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork); non inviare percentuali come proprietà scrivibili del pacchetto. Per le carte, usare soltanto i quattro `artCode` ammessi dal [contratto F10](../BackEnd/gestione-amministrativa.md). Non sono previsti Showcase o livelli di effetti speciali. Il modulo carte e l'importazione CSV gestiscono queste varianti; il CRUD HTTP delle probabilità resta escluso.
 
 ## Da definire
 

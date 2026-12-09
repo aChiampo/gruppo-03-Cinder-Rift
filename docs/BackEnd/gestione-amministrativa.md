@@ -1,5 +1,10 @@
 # Gestione amministrativa
 
+Aggiornamento F10/F04 del **2026-12-09**: disponibile l'importazione atomica di
+nuove carte da CSV con upload nel backoffice. Formato, limiti, endpoint ed
+evidenze sono nel [contratto CSV](importazione-carte-csv.md); il comportamento
+client è descritto nell'[area FrontEnd](../FrontEnd/gestione-amministrativa.md#importazione-carte-da-csv-f10).
+
 Aggiornamento F03 del **2026-11-26**: PUT e DELETE sono consentiti anche con possesso o mercy, secondo il [contratto canonico](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). PUT conserva il possesso ed elimina i progressi relativi; DELETE rimborsa le quantità al prezzo corrente in `cobalt_shards` ed elimina i riferimenti nella stessa transazione. Il catalogo ADMIN include tutti i pacchetti, senza paginazione. Restano slot ordinati, flag di acquisizione e distribuzioni referenziate immutabili; i tipi e le probabilità si configurano tramite database, senza endpoint HTTP aggiuntivi.
 
 Aggiornamento del **2026-11-27**: POST/PUT e apertura usano il validatore delle pescate condiviso. PUT/DELETE si coordinano con l’apertura tramite il lock della definizione, secondo il [contratto di concorrenza F03](acquisto-pacchetti.md#Lock%20semplice%20sulle%20aperture%20concorrenti). Le verifiche effettive sono riportate nel [README backend](../../springboot_app/app/README.md#verifica-dellapertura-f03-del-2026-11-27); acquisto e seed commerciale restano esclusi.
@@ -69,6 +74,7 @@ Le rotte richiedono Bearer JWT e ruolo `ADMIN`; senza autenticazione rispondono 
 | Metodo e percorso | Comportamento | Esito |
 | --- | --- | --- |
 | `POST /api/admin/cards` | Crea una carta con le varianti indicate | `201` con dettaglio F04 e header `Location` |
+| `POST /api/admin/cards/import` | Importa nuove carte da multipart CSV in una sola transazione, secondo il [contratto dedicato](importazione-carte-csv.md) | `201` con conteggio e ID ordinati |
 | `PUT /api/admin/cards/{cardId}` | Sostituisce la definizione e le varianti di una carta attiva non utilizzata | `200` con dettaglio F04 |
 | `DELETE /api/admin/cards/{cardId}` | Cancella logicamente una carta attiva non utilizzata | `204` |
 
@@ -100,7 +106,7 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 
 ## Fuori dal perimetro F10
 
-- Interfaccia UI di amministrazione.
+- Il comportamento dell'interfaccia amministrativa è documentato nell'area FrontEnd.
 - Gestione utenti e ruoli F01, documentata separatamente e non parte del perimetro F10.
 - Accrediti manuali di risorse o saldi.
 - CRUD HTTP delle probabilità artwork o delle distribuzioni: il catalogo pacchetti referenzia configurazioni esistenti in sola lettura.
