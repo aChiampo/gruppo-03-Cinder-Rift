@@ -79,6 +79,34 @@ class BattleSeedMigrationDatabaseTests {
     }
 
     @Test
+    void v6SeedsDistinctDemoRolesAndTheCompleteAdminCollection() {
+        assertThat(target("6").migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(jdbc.sql("""
+                SELECT u.email || ':' || r.code FROM users u JOIN roles r ON r.id = u.id_role
+                """).query(String.class).list()).containsExactlyInAnyOrder(
+                        "test@email.com:USER", "admin@email.com:ADMIN");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM collections c JOIN users u ON u.id = c.id_user
+                WHERE u.email = 'test@email.com'
+                """).query(Integer.class).single()).isEqualTo(30);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM collections c JOIN users u ON u.id = c.id_user
+                JOIN cards_arts a ON a.id_card = c.id_card AND a.id_art = c.id_card_art
+                WHERE u.email = 'admin@email.com' AND a.art_code = 'STANDARD'
+                  AND c.owned_replica = 1 AND c.tradable_replica = 1
+                """).query(Integer.class).single()).isEqualTo(
+                        jdbc.sql("SELECT count(*) FROM cards").query(Integer.class).single());
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM inventory i JOIN users u ON u.id = i.id_user
+                WHERE u.email = 'admin@email.com'
+                  AND i.cobalt_shards = 0 AND i.rift_cores = 0 AND i.scraps = 0
+                """).query(Integer.class).single()).isEqualTo(1);
+        assertThat(target("6").migrate().migrationsExecuted).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM users").query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM collections").query(Integer.class).single()).isEqualTo(120);
+    }
+
+    @Test
     void laterMigrationsPreserveCustomizationsGeneratedIdsAndOwnership() {
         target("5").migrate();
         int sentinel = jdbc.sql("SELECT id FROM cards WHERE name = 'Sentinel K-17'")
@@ -98,7 +126,7 @@ class BattleSeedMigrationDatabaseTests {
                 .param("id", equipment).query(Integer.class).single()).isEqualTo(4);
         assertThat(jdbc.sql("SELECT count(*) FROM cards WHERE id = :id AND id_faction IS NULL AND energy_cost IS NULL")
                 .param("id", unrelated).query(Integer.class).single()).isEqualTo(1);
-        assertThat(jdbc.sql("SELECT count(*) FROM collections").query(Integer.class).single()).isEqualTo(90);
+        assertThat(jdbc.sql("SELECT count(*) FROM collections").query(Integer.class).single()).isEqualTo(120);
         assertThat(jdbc.sql("SELECT count(*) FROM card_effects").query(Integer.class).single()).isEqualTo(13);
     }
 }
