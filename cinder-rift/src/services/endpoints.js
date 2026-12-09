@@ -47,6 +47,7 @@ export const ENDPOINTS = {
   packs: '/packs',
   pack: (id) => `/packs/${encodeURIComponent(id)}`,
   adminCards: '/admin/cards',
+  adminCardImport: '/admin/cards/import',
   adminCard: (id) => `/admin/cards/${encodeURIComponent(id)}`,
   adminPacks: '/admin/packs',
   adminPack: (id) => `/admin/packs/${encodeURIComponent(id)}`,

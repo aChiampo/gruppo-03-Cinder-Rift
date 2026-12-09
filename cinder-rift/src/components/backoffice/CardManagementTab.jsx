@@ -7,6 +7,7 @@ import Pagination from '../collection/Pagination.jsx'
 import AdminErrorBanner from './AdminErrorBanner.jsx'
 import CardFormModal from './CardFormModal.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
+import CardImportPanel from './CardImportPanel.jsx'
 
 const PAGE_SIZE = 15
 
@@ -223,6 +224,11 @@ export default function CardManagementTab({ token, lookups, lookupsLoading, onCa
           {totalPages > 1 && <span>Pagina {page} di {totalPages}</span>}
         </div>
       </div>
+
+      <CardImportPanel token={token} onImported={async ({ importedCount }) => {
+        toast(`Importazione completata: ${importedCount} carte create.`)
+        await Promise.all([loadCards(), onCatalogChanged?.()])
+      }} />
 
       <div className="panel bo-list-panel">
         {status === 'loading' && cards.length === 0 && <RequestState status="loading" />}

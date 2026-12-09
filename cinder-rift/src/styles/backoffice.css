@@ -21,6 +21,41 @@
 }
 
 /* Header e Tabs principali */
+.bo-import-panel {
+  padding: 18px;
+}
+
+.bo-import-panel summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.bo-import-panel summary:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 4px;
+}
+
+.bo-import-panel summary svg {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+.bo-import-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+
+.bo-import-form .bo-field,
+.bo-import-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+}
+
 .bo-header {
   display: flex;
   flex-wrap: wrap;

@@ -14,18 +14,19 @@ let sessionHandlers = {}
 export const setSessionHandlers = (handlers = {}) => { sessionHandlers = handlers }
 
 /** Sends a documented request and retries a rejected Bearer once after renewal. */
-export async function apiFetch(path, { method = 'GET', body, token, headers = {}, signal, retry = true } = {}) {
+export async function apiFetch(path, { method = 'GET', body, token, headers = {}, signal, retry = true, timeoutMs = TIMEOUT_MS } = {}) {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (signal?.aborted) abort()
   signal?.addEventListener('abort', abort, { once: true })
-  const timer = setTimeout(abort, TIMEOUT_MS)
+  const timer = setTimeout(abort, timeoutMs)
   let res, data
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
   try {
     res = await fetch(`${BASE_URL}${path}`, {
       method, signal: controller.signal, credentials: 'include',
-      headers: { Accept: 'application/json, application/problem+json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: { Accept: 'application/json, application/problem+json', ...(body !== undefined && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
     })
     const content = await res.text()
     try { data = content ? JSON.parse(content) : null } catch { data = null }
@@ -41,7 +42,7 @@ export async function apiFetch(path, { method = 'GET', body, token, headers = {}
   if (res.status === 401 && token && retry && sessionHandlers.renew) {
     const nextToken = await sessionHandlers.renew(token)
     if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
-    return apiFetch(path, { method, body, token: nextToken, headers, signal, retry: false })
+    return apiFetch(path, { method, body, token: nextToken, headers, signal, retry: false, timeoutMs })
   }
   if (!res.ok) {
     if (res.status === 401 && token) sessionHandlers.clear?.()
