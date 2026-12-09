@@ -77,6 +77,25 @@ class AccountRepository {
                 .list();
     }
 
+    /** Serializes administrative role changes and guarded administrator deletions. */
+    void lockAdministratorRole() {
+        jdbc.sql("SELECT id FROM roles WHERE code = 'ADMIN' FOR UPDATE")
+                .query(Integer.class)
+                .optional()
+                .orElseThrow(() -> new IllegalStateException("The ADMIN role is missing"));
+    }
+
+    int countActiveAdministrators() {
+        return Math.toIntExact(jdbc.sql("""
+                SELECT count(*)
+                FROM users u
+                JOIN roles r ON r.id = u.id_role
+                WHERE r.code = 'ADMIN' AND NOT u.is_deleted
+                """)
+                .query(Long.class)
+                .single());
+    }
+
     /** Optimistic discovery is deliberately separate from locking and must be rechecked. */
     Set<Integer> discoverDeletionParticipants(int callerId, int targetId) {
         return new TradeAccountCleanup(jdbc).discoverParticipants(callerId, targetId);
