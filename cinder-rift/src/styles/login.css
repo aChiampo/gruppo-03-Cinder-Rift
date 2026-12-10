@@ -38,3 +38,26 @@
 .login-btn:disabled { opacity: .7; cursor: progress; transform: none; }
 
 .session-check { min-height: 100vh; display: grid; place-items: center; color: var(--muted); font-size: 18px; letter-spacing: .5px; }
+
+.welcome-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; overflow-y: auto; background: radial-gradient(900px 500px at 50% 0, #165DD955, transparent 70%), #070a14e8; backdrop-filter: blur(5px); }
+.welcome-modal { width: min(820px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: clamp(24px, 5vw, 48px); border: 1.5px solid var(--cyan); border-radius: 14px; background: linear-gradient(145deg, #2a3350, #151925); box-shadow: 0 0 34px #44C3F444; text-align: center; }
+.welcome-logo { width: min(250px, 70%); height: auto; margin: 0 auto 18px; filter: drop-shadow(0 0 16px #165DD988); }
+.welcome-modal h1 { color: var(--cyan); font-size: clamp(27px, 4vw, 40px); line-height: 1.1; letter-spacing: 1px; }
+.welcome-modal .login-divider { margin: 12px 0 18px; }
+.welcome-modal p { font-size: 18px; line-height: 1.45; }
+.welcome-lead { margin-top: 16px; color: var(--cyan); font-weight: 700; }
+.welcome-rewards { display: grid; gap: 10px; max-width: 660px; margin: 14px auto 18px; text-align: left; }
+.welcome-rewards li { position: relative; padding: 12px 14px 12px 38px; border: 1px solid var(--line-soft); border-left: 3px solid var(--cyan); border-radius: 7px; background: #151925b8; font-size: 17px; line-height: 1.4; }
+.welcome-rewards li::before { position: absolute; top: 18px; left: 17px; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid var(--cyan); content: ''; }
+.welcome-rewards strong { color: #fff; }
+.welcome-goodluck { margin-top: 12px; color: var(--cyan); }
+.welcome-continue { justify-content: center; margin: 22px auto 0; }
+.welcome-continue span { text-align: center; }
+
+@media (max-width: 600px) {
+  .welcome-overlay { padding: 12px; }
+  .welcome-modal { max-height: calc(100vh - 24px); padding: 24px 18px; }
+  .welcome-modal p { font-size: 16px; }
+  .welcome-rewards li { font-size: 16px; }
+  .welcome-continue { width: 100%; padding: 14px 12px; font-size: 17px; }
+}

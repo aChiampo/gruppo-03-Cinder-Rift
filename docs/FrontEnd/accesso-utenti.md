@@ -5,7 +5,7 @@ Aggiornamento del **2026-12-09**, su richiesta dell'utente: `ADMIN` può acceder
 ID: F01 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: accesso, registrazione, rinnovo, uscita e aggiornamento profilo integrati con Spring; cancellazione account e recupero password UI da realizzare. Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-11-30**, allineamento al cleanup backend F01/F13/F06 implementato e verificato; interfaccia di cancellazione e relative verifiche frontend ancora da realizzare. La verifica React del 2026-11-23 resta storica.
+Ultimo aggiornamento significativo: **2026-12-09**, aggiunto il benvenuto dopo registrazione; allineamento al cleanup backend F01/F13/F06 implementato e verificato. La verifica React del 2026-11-23 resta storica.
 
 ## Obiettivo e decisioni note
 
@@ -20,9 +20,9 @@ Ultimo aggiornamento significativo: **2026-11-30**, allineamento al cleanup back
 
 ## Comportamento implementato e verifiche
 
-Dal **2026-12-07** la registrazione assegna un `Starting Deck` già giocabile, disponibile nelle API F05 senza modificare il payload F01. L'elenco mazzi esistente mostra il mazzo iniziale con le copie già assegnate ai round. Composizione, ordine e saldi sono definiti nel [contratto della dotazione iniziale](../BackEnd/accesso-utenti.md#dotazione-iniziale-f01f04f05d03--2026-12-09). Nessuna modifica React inclusa in questa attività.
+`LoginScreen` presenta accesso e registrazione con conferma password; dopo una registrazione riuscita mostra il benvenuto e apre la Home solo quando l'utente seleziona «Inizia la tua avventura !». Il benvenuto non viene mostrato per gli accessi o il ripristino di sessione. `ProfileScreen` mostra i dati dell'utente e salva nickname, email e icona, con stati di attesa, errore e conferma. La gestione della sessione in `AuthContext` ripristina tramite cookie dopo il ricaricamento e rinnova prima della scadenza; un Bearer rifiutato viene ritentato una volta dopo il rinnovo. Un errore di trasporto sulle scritture non provoca retry automatico. Il fallimento dell'uscita server viene segnalato dopo la chiusura locale della sessione.
 
-`LoginScreen` presenta accesso e registrazione con conferma password; `ProfileScreen` mostra i dati dell'utente e salva nickname, email e icona, con stati di attesa, errore e conferma. La gestione della sessione in `AuthContext` ripristina tramite cookie dopo il ricaricamento e rinnova prima della scadenza; un Bearer rifiutato viene ritentato una volta dopo il rinnovo. Un errore di trasporto sulle scritture non provoca retry automatico. Il fallimento dell'uscita server viene segnalato dopo la chiusura locale della sessione.
+Il testo di benvenuto mantiene il riferimento allo Starter Deck richiesto; la sua assegnazione reale sarà aggiunta in seguito. La registrazione backend attuale assegna 500 Scaglie e carte iniziali, ma non crea un deck salvato.
 
 Verifica del **2026-11-23**: 54 test frontend e build superati, inclusi servizi F01 e rendering statico. Gestione interattiva della sessione in browser e integrazione runtime Spring/PostgreSQL non verificate in questa revisione. [Ambiente e limiti](../report/2026-11-23-allineamento-documentazione.md).
 

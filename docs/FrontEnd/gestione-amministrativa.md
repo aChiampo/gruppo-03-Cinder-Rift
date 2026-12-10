@@ -1,5 +1,9 @@
 # Interfaccia di backoffice
 
+Correzione F10 del **2026-12-10**, durante l'integrazione di `web` in `dev` richiesta dall'utente: ripristinato il rendering di `BackofficeScreen` in `App`, rimosso dal ramo `web` durante l'introduzione del benvenuto. La voce di navigazione e la schermata restano riservate ad `ADMIN`; l'inizializzazione della rotta hash considera l'utente corrente. Conservati benvenuto, import CSV e le tre schede amministrative.
+
+Verifica corrente: da `cinder-rift/`, `node --test tests/cardImport.test.js tests/backofficeVisibility.test.js` ha superato **11 test** (7 CSV e 4 di rendering React con sessioni simulate). Verificati schermata, tre schede e accesso CSV per ADMIN, esclusione USER/anonimo da `#backoffice` e Home ADMIN. `npm.cmd run build` superato (**1.597 moduli**); `dist/` rigenerata per risolvere il conflitto nell'HTML distribuito. Test in [backofficeVisibility.test.js](../../cinder-rift/tests/backofficeVisibility.test.js). Browser, API live e backend non rieseguiti.
+
 ID: F10 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: il backoffice amministrativo in `cinder-rift/` ([BackofficeScreen](../../cinder-rift/src/screens/BackofficeScreen.jsx)) espone le schede **Gestione Carte** (`F10`), **Gestione Pacchetti** (`F03`) e **Gestione Utenti** (`F01`). La scheda carte usa lookup amministrativi completi, crea espansioni e rarità, visualizza e assegna effetti con parametri guidati; la scheda pacchetti crea e seleziona profili di probabilità degli slot. La scheda utenti usa `/api/admin/users` tramite [UserManagementTab](../../cinder-rift/src/components/backoffice/UserManagementTab.jsx) e [adminUserService](../../cinder-rift/src/services/adminUserService.js). Responsabile: DA DEFINIRE (Web Developer).
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.

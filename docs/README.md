@@ -1,5 +1,7 @@
 # Indice della documentazione
 
+Correzione F10 del **2026-12-10**, integrazione locale `web` → `dev`: ripristinata la schermata backoffice rimossa dal rendering di `App`, mantenendo visibilità riservata ad ADMIN e le funzionalità di entrambi i branch. **11 test frontend superati** (CSV e rendering con sessioni simulate), build Vite riuscita e `dist/` rigenerata. Browser e backend live non verificati. [Dettagli e limiti](FrontEnd/gestione-amministrativa.md).
+
 Aggiornamento accessi F01/F03/F06 del **2026-12-09**, su richiesta dell'utente: `ADMIN` accede a tutte le pagine applicative, incluso Scambi nel Negozio. Autorizzati esplicitamente inventario, acquisto e apertura F03 anche per gli amministratori; il client carica il saldo per entrambi i ruoli. [Permessi F01](BackEnd/accesso-utenti.md#attori-autorizzazioni-e-precondizioni) · [Contratto F03](BackEnd/acquisto-pacchetti.md#autorizzazioni-e-percorsi) · [Client F06](FrontEnd/scambi-mercato.md).
 
 Aggiornamento infrastrutturale del **2026-12-09**: disponibile la

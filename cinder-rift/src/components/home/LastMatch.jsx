@@ -1,4 +1,4 @@
-import { Eye, ArrowRight, CalendarClock, Clock, Trophy } from 'lucide-react'
+import { Eye, ArrowRight, CalendarClock, Trophy } from 'lucide-react'
 import Panel from '../ui/Panel.jsx'
 
 export default function LastMatch({ match: m, error, onDetails }) {
@@ -39,7 +39,6 @@ export default function LastMatch({ match: m, error, onDetails }) {
       <button className="btn-ghost" onClick={onDetails}><Eye size={18} /> VEDI DETTAGLI <ArrowRight size={16} /></button>
       <div className="meta">
         <div><CalendarClock size={20} /><span><small>Data</small>{m.date}</span></div>
-        <div><Clock size={20} /><span><small>Durata</small>{m.duration}</span></div>
         <div><Trophy size={20} /><span><small>Modalità</small>{m.mode}</span></div>
       </div>
     </Panel>

@@ -1,18 +1,18 @@
 # Sfide tra utenti
 
-ID: F07 · Perimetro: confermato; flusso PvE client implementato, client PvP da realizzare.
-Implementazione: React usa il backend PvE e conserva l'ultimo report in memoria; il frontend integra ora coda Ranked/PVP, sfide Amichevoli dirette e storico F08. Responsabile: DA DEFINIRE (Web Developer).
-Ultimo aggiornamento significativo: **2026-11-27**, flussi client documentati in base al contratto backend corrente.
+ID: F07 · Perimetro: confermato; client PvE, PvP/Ranked e Amichevoli integrati.
+Implementazione: React usa i contratti F07/F08 esistenti e conserva l'ultimo report in memoria. Responsabile: DA DEFINIRE (Web Developer).
+Ultimo aggiornamento significativo: **2026-12-09**, selezione della campagna e comportamento condiviso dei controlli replay.
 
 ## Integrazione PvE implementata
 
 Per endpoint, header, payload, codici di errore e vincoli temporali usare esclusivamente [API delle battaglie PvE](../BackEnd/app-battaglie-api.md). `BattleScreen` e `battleService` chiamano l'endpoint applicativo con la sessione F01; questa pagina descrive soltanto il client. Orchestrazione, validazione, pulizia del resoconto, lock e recupero sono definiti in [App battaglie](../BackEnd/app-battaglie.md).
 
-La schermata carica i mazzi dell'utente, richiede lo stage, mostra l'attesa e impedisce un nuovo avvio dalla stessa schermata. Al successo apre `BattleResultScreen`; il report mostrato è navigabile e riproducibile localmente, ma la schermata non consulta lo storico F08. Il backend conserva l'esito PvE e attribuisce il premio; la lettura dello storico resta separata e il client non ha ancora un flusso F08.
+La schermata carica i mazzi dell'utente e mostra nome e numero di carte, mantenendo l'ID solo come valore della richiesta. Lo stage è scelto da un menu con gli alias numerici documentati `1`–`5`, che inviano `POST /api/battle/pve/{stageId}`; non esiste un endpoint di scoperta degli stage. La mappa dei nomi e degli ID è definita nel [contratto API PvE](../BackEnd/app-battaglie-api.md). Al successo apre `BattleResultScreen`; il backend conserva l'esito e attribuisce il premio, mentre la lettura dello storico resta separata.
 
 ## Flusso client PvP implementato
 
-Le API richiedono Bearer JWT F01 e derivano l'utente dal token. Il browser chiama l'applicazione, mai direttamente `game_engine`. Le sequenze seguenti descrivono il contratto disponibile; non attestano componenti React esistenti. Per payload e codici autorevoli vedere [contratto BackEnd F07](../BackEnd/sfide-simulazione.md).
+Le API richiedono Bearer JWT F01 e derivano l'utente dal token. Il browser chiama l'applicazione, mai direttamente `game_engine`. Le schermate React consumano i report restituiti dagli endpoint; per payload e codici autorevoli vedere [contratto BackEnd F07](../BackEnd/sfide-simulazione.md).
 
 ### Coda Ranked
 
@@ -42,9 +42,11 @@ Il report PvP è contenuto in `battle` ed è una voce F08 con `mode`, `playerAId
 
 L'interfaccia React carica `GET /api/battles/history` per la Home e la sezione statistiche del profilo. Un account senza partite mostra uno stato vuoto; per i record esistenti usa esito, modalità, data e profili pubblici reali disponibili. L'API non espone punteggio round di una partita né nome dell'avversario PvE, quindi il frontend non li inventa. Il contratto è canonico in [Storico F08](../BackEnd/storico-partite.md). Non esiste un indicatore backend dello stato online: la schermata PVP mostra esclusivamente «ricerca in corso» o «avversario trovato» dopo un match reale.
 
-## Risultato PvE della sessione
+## Risultati e replay
 
-`parseBattleReport` interpreta i marcatori riconosciuti del log corrente per mostrare round, creature, equipaggiamenti, statistiche e scambi simultanei; non deduce il vincitore dai nomi. Dati mancanti, ambigui o non riconosciuti restano indisponibili e il log originale è sempre consultabile. La navigazione del risultato e il replay sono locali e non effettuano nuove simulazioni.
+`BattleResultScreen` è condivisa dai risultati PvE, PvP e Amichevoli. `parseBattleReport` interpreta i marcatori riconosciuti del log per mostrare round, creature, equipaggiamenti, statistiche e scambi simultanei; non deduce il vincitore dai nomi. Dati mancanti, ambigui o non riconosciuti restano indisponibili e il log originale è sempre consultabile. Il replay è locale e non effettua nuove simulazioni: Play riproduce gli scambi e al termine mostra l'esito e il resoconto; `>` avanza di uno scambio e sull'ultimo mostra subito l'esito; `|>` salta direttamente al risultato completo.
+
+Lo storico F08 non restituisce `stageId` o `stageTitle`, quindi le partite PvE archiviate sono indicate come “Campagna”. La Home può aggiungere il titolo restituito dalla risposta PvE solo quando il log coincide con l'ultimo record dello storico e la risposta è ancora disponibile nella sessione corrente; il frontend non deduce lo stage dal log.
 
 Aggiornamento F07 del **2026-12-06**: il motore include anche la valutazione dei bonus condizionali nelle righe `[EFFECT]`. Il formato `Scambio` resta invariato e le statistiche mostrate sono quelle effettive prima dei danni. Le condizioni e il minimo d'attacco sono definiti nel [contratto backend](../BackEnd/app-battaglie.md#attivazione-e-responsabilità-degli-effetti); il client conserva il log senza ricalcolare gli effetti.
 

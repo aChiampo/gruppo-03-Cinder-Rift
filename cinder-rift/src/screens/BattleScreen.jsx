@@ -6,6 +6,15 @@ import { useDecks } from '../hooks/useDecks.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { playPve } from '../services/battleService.js'
 
+const CAMPAIGN_STAGES = [
+  { id: '1', name: 'Vance-Meridian Consortium' },
+  { id: '2', name: 'SENTINEL' },
+  { id: '3', name: 'Second Dawn' },
+  { id: '4', name: 'Atomic Eclipse' },
+  { id: '5', name: 'The Harvest' },
+]
+const deckLabel = (deck) => deck.name === `Mazzo #${deck.id}` ? 'Mazzo senza nome' : deck.name
+
 /** Campagna PvE: POST /api/battle/pve/{stageId} con il mazzo scelto; il risultato si apre in BattleResultScreen. */
 export default function BattleScreen({ result, onResult, go }) {
   const decks = useDecks()
@@ -29,8 +38,8 @@ export default function BattleScreen({ result, onResult, go }) {
     <Panel icon={Swords} title="NUOVA BATTAGLIA PvE">
       <RequestState status={decks.status} error={decks.error} retry={decks.retry} empty={decks.status === 'ready' && !decks.data?.length} emptyMessage="Crea un mazzo prima di iniziare una battaglia." />
       {decks.status === 'ready' && !!decks.data?.length && <form className="form-grid" onSubmit={submit}>
-        <label>Mazzo<select required value={deckId} onChange={(e) => setDeckId(e.target.value)} disabled={busy}><option value="">Seleziona un mazzo</option>{decks.data.map((deck) => <option key={deck.id} value={deck.id}>Mazzo #{deck.id} · {deck.cardCount} carte</option>)}</select></label>
-        <label>Stage<input required value={stage} onChange={(e) => setStage(e.target.value)} placeholder="stage_01" disabled={busy} /><small>Inserisci il codice dello stage. L’elenco della campagna non è ancora disponibile.</small></label>
+        <label>Mazzo<select required value={deckId} onChange={(e) => setDeckId(e.target.value)} disabled={busy}><option value="">Seleziona un mazzo</option>{decks.data.map((deck) => <option key={deck.id} value={deck.id}>{deckLabel(deck)} - {deck.cardCount} {deck.cardCount === 1 ? 'carta' : 'carte'}</option>)}</select></label>
+        <label>Stage<select required value={stage} onChange={(e) => setStage(e.target.value)} disabled={busy}><option value="">Seleziona uno stage</option>{CAMPAIGN_STAGES.map((campaignStage) => <option key={campaignStage.id} value={campaignStage.id}>{campaignStage.id}-{campaignStage.name}</option>)}</select></label>
         <button className="btn-primary" disabled={busy || !deckId}>{busy ? 'SIMULAZIONE IN CORSO…' : 'INIZIA BATTAGLIA'}</button>
       </form>}
       {error && <RequestState status="error" error={error} />}

@@ -3,10 +3,10 @@
      Contiene solo l'unico URL pubblico indicizzabile: la landing "/".
      Chi siamo, Contatti, FAQ, Privacy e Glossario sono sezioni (#ancora) di "/", non URL separati.
      Le aree private (collezione, deck, gioca, negozio, profilo) sono dietro login e non sono incluse.
-     SOSTITUIRE DOMINIO-DA-DEFINIRE con il dominio pubblico reale prima di consegnare/pubblicare. -->
+     URL provvisorio (IP del server): se viene definito un dominio, aggiornare <loc> qui e in robots.txt. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://DOMINIO-DA-DEFINIRE/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://13.60.83.97/</loc>
+    <lastmod>2026-12-09</lastmod>
   </url>
 </urlset>

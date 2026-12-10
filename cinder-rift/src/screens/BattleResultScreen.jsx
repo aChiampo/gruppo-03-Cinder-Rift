@@ -55,6 +55,15 @@ function BattleReport({ result, go }) {
     if (automatic) window.history.replaceState(null, '', hash)
     else if (window.location.hash !== hash) window.location.hash = hash
   }
+  const finishReplay = () => {
+    const lastRoundIndex = report.rounds.length - 1
+    if (lastRoundIndex >= 0) {
+      const lastRound = report.rounds[lastRoundIndex]
+      navigate({ roundIndex: lastRoundIndex, frameIndex: Math.max(0, lastRound.frames.length - 1) }, true)
+    }
+    setPlaying(false)
+    setReplayComplete(true)
+  }
   useEffect(() => {
     const change = () => { setSelection(battleSelection(report, window.location.hash)); setPlaying(false) }
     window.addEventListener('hashchange', change)
@@ -89,7 +98,12 @@ function BattleReport({ result, go }) {
   const replay = () => {
     if (playing) { setPlaying(false); return }
     if (atEnd) navigate({ roundIndex: 0, frameIndex: 0 }, true)
+    setReplayComplete(false)
     setPlaying(true)
+  }
+  const advance = () => {
+    if (atEnd && !replayComplete) finishReplay()
+    else navigate(next)
   }
   const roundState = round?.outcome ?? 'UNKNOWN'
   const outcomeStyle = { VICTORY: 'win', DEFEAT: 'loss', DRAW: 'draw', UNKNOWN: 'unknown' }[result.outcome]
@@ -125,8 +139,8 @@ function BattleReport({ result, go }) {
             <button className="battle-control" aria-label="Inizio partita" disabled={atStart} onClick={() => navigate({ roundIndex: 0, frameIndex: 0 })}><SkipBack size={18} /></button>
             <button className="battle-control" aria-label="Scambio precedente" disabled={atStart} onClick={() => navigate(previous)}><ChevronLeft size={20} /></button>
             <button className="battle-control battle-control--play" aria-label={playing ? 'Pausa replay' : 'Riproduci scambi'} disabled={!report.exchangeCount} aria-pressed={playing} onClick={replay}>{playing ? <Pause size={19} /> : <Play size={19} />}</button>
-            <button className="battle-control" aria-label="Scambio successivo" disabled={atEnd} onClick={() => navigate(next)}><ChevronRight size={20} /></button>
-            <button className="battle-control" aria-label="Fine partita" disabled={atEnd} onClick={() => navigate({ roundIndex: report.rounds.length - 1, frameIndex: Math.max(0, report.rounds.at(-1).frames.length - 1) })}><SkipForward size={18} /></button>
+            <button className="battle-control" aria-label={atEnd && !replayComplete ? 'Mostra il risultato finale' : 'Scambio successivo'} disabled={!report.exchangeCount || (atEnd && replayComplete)} onClick={advance}><ChevronRight size={20} /></button>
+            <button className="battle-control" aria-label="Salta al risultato finale" disabled={!report.exchangeCount || (atEnd && replayComplete)} onClick={finishReplay}><SkipForward size={18} /></button>
           </div>
           {round.frames.length > 1 && <label className="battle-seek"><span className="sr-only">Seleziona scambio del round</span><input aria-label="Seleziona scambio del round" aria-valuetext={`Scambio ${frame.number}`} type="range" min="0" max={round.frames.length - 1} value={frameIndex} onChange={(event) => navigate({ roundIndex, frameIndex: Number(event.target.value) })} /></label>}
           <section className="battle-events" aria-label="Eventi dello scambio">

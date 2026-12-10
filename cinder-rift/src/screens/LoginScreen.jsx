@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { User, Mail, Lock, Eye, EyeOff, LogIn, ChevronRight, UserRound } from 'lucide-react'
 
 /** Accesso e registrazione: POST /api/auth/login e POST /api/auth/signin (con token CSRF). L'accesso è solo con email e password. */
-export default function LoginScreen({ mode = 'login', onMode }) {
+export default function LoginScreen({ mode = 'login', onMode, onRegistered }) {
   const { login, register, sessionError, restore } = useAuth()
   const signingUp = mode === 'register'
   const [values, setValues] = useState({ nickname: '', email: '', password: '', confirmation: '' })
@@ -21,7 +21,8 @@ export default function LoginScreen({ mode = 'login', onMode }) {
     setError('')
     setLoading(true)
     try {
-      await (signingUp ? register : login)(values) // poi App mostra la Home
+      await (signingUp ? register : login)(values)
+      if (signingUp) onRegistered?.()
     } catch (err) {
       setError(err.message || 'Accesso non riuscito. Riprova.')
     } finally {

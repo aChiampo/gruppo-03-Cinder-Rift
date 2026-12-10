@@ -110,7 +110,7 @@ export function toBattleResult(record, user, opponentName, opponentAvatar = null
     challenger: { displayName: user.nickname || user.name },
     enemyName: opponentName || (record.mode === 'PVE' ? 'Avversario PvE' : 'Avversario'),
     enemyAvatar: opponentAvatar,
-    stageTitle: record.mode === 'RANKED' ? 'Match PVP' : record.mode === 'FRIENDLY' ? 'Sfida amichevole' : 'Campagna PvE',
+    stageTitle: record.mode === 'RANKED' ? 'Match PVP' : record.mode === 'FRIENDLY' ? 'Sfida amichevole' : 'Campagna',
     scoreReversed: Number.isInteger(record.playerAId) && Number.isInteger(user?.id) && record.playerAId !== user.id,
   }
 }
