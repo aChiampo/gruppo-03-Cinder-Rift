@@ -1,16 +1,20 @@
 # Consultazione dello storico
 
-ID: F08 · Perimetro: confermato; endpoint backend Ranked/Friendly/PvE implementato, interfaccia frontend non integrata.
-Implementazione: il backend persiste e restituisce lo storico e i premi Ranked/PvE; non esiste ancora la chiamata React o la schermata di consultazione. Responsabile: DA DEFINIRE (Web Developer).
-Ultimo aggiornamento significativo: **2026-11-30**, integrazione dello storico PvE e dei premi.
+ID: F08 · Perimetro: confermato; storico Ranked/Friendly/PvE integrato nel client.
+Implementazione: Home, PVP e profilo leggono lo storico backend; il profilo calcola statistiche dai record e consente di aprire i dettagli nel visualizzatore condiviso. Responsabile: DA DEFINIRE (Web Developer).
+Ultimo aggiornamento significativo: **2026-12-10**, allineamento documentale ai sorgenti locali.
 
-## Comportamento frontend da realizzare
+## Comportamento frontend implementato
 
-La UI dovrà chiamare `GET /api/battles/history` con il Bearer JWT della sessione F01. Il backend restituisce l'array delle partite PvP dell'utente; il parametro facoltativo `mode` filtra per modalità. L'API non offre paginazione. Campi, ordinamento, autorizzazioni e semantica dei dati sono definiti nel [contratto canonico BackEnd F08](../BackEnd/storico-partite.md), senza duplicarli qui.
+Il [servizio PvP](../../cinder-rift/src/services/pvpService.js) legge lo storico con il Bearer JWT F01. [Home](../../cinder-rift/src/screens/HomeScreen.jsx), [PVP](../../cinder-rift/src/screens/GameScreen.jsx) e [profilo](../../cinder-rift/src/screens/ProfileScreen.jsx) presentano dati reali dell’account, con caricamento, elenco vuoto ed errori. Il profilo ricava vittorie, sconfitte e pareggi dai record disponibili e mostra i premi restituiti; i profili pubblici arricchiscono i dati degli avversari quando disponibili. Un nuovo account non mostra partite inventate.
 
-La schermata dovrà prevedere stati di caricamento, lista vuota ed errore, e presentare i dati autorevoli del report. La specifica non sceglie layout, accessibilità visiva o controlli di filtro, che restano da definire nell'implementazione UI.
+La consultazione dei dettagli converte il record in un risultato per `BattleResultScreen`, condivisa con PvE/PvP. Il log resta autorevole; dati mancanti o non riconosciuti non sono ricostruiti arbitrariamente. Il replay è locale e non avvia una nuova partita. Lo storico non contiene titolo o ID dello stage PvE: la voce usa «Campagna», salvo l’associazione con l’ultima risposta PvE ancora disponibile nella sessione descritta in [F07](sfide-simulazione.md#risultati-e-replay).
 
-Lo storico backend copre Ranked, Friendly e PvE. La proprietà `rewards` è disponibile nei record premiati (Ranked e PvE), mentre Friendly ne è privo; il report PvE della schermata F07 resta comunque in memoria e il client non consulta ancora questa API. `rankingDelta = 0`; non mostrare Elo o classifica.
+Ordinamento, filtro server, modalità, campi, premi e delta ranking sono definiti esclusivamente nel [contratto canonico BackEnd F08](../BackEnd/storico-partite.md). Non è disponibile una leaderboard. Il risultato in memoria si perde al ricaricamento; le partite archiviate restano leggibili dalle API.
+
+## Verifiche e limiti
+
+Il **2026-12-10** sono stati confrontati servizi e schermate con il contratto F08. Questa revisione documentale non esegue test dedicati allo storico, prove browser o chiamate live al backend. Le evidenze backend conservano date e limiti nella pagina canonica; non costituiscono una nuova verifica integrata del client.
 
 ## Collegamenti
 

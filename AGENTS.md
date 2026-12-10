@@ -6,11 +6,12 @@
   F05 (mazzi), F07 (PvE/PvP e premi), F08 (storico), F13 (amicizie) e le scritture catalogo F10 sono implementati
   in `springboot_app/app/` con Java 21,
   Spring Boot 4.1.2, Spring Security e JWT locali; Compose prevede PostgreSQL 18.
-  Il frontend React in `cinder-rift/` usa F01, F04, F05 e F07 reali;
-  il risultato PvE è consultabile in memoria nel client; il backend persiste lo storico e i premi.
+  Il frontend React in `cinder-rift/` usa F01, F03, F04, F05, F06 pubblico,
+  F07 PvE/PvP, F08, F10 e F13 reali, inclusa la cancellazione del proprio account.
+  Il risultato è consultabile in memoria e il client legge lo storico persistito dal backend.
   I contratti correnti sono in `docs/BackEnd/accesso-utenti.md`,
   `docs/BackEnd/gestione-mazzi.md`, `docs/BackEnd/collezione-carte.md`
-  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica quindici script: V1–V8, V11–V16 e V18.
+  e `docs/BackEnd/app-battaglie-api.md`; Flyway applica sedici script: V1–V8, V11–V16, V18 e V19.
   V3 contiene lo schema completo carte/arti e V5 il seed di 90 carte CR01/CR02/CR03 con artwork
   `STANDARD` e URL delle illustrazioni; gli ID carta sono generati dal database.
   V11 crea le amicizie; il cleanup F13 è nella transazione di cancellazione account.
@@ -38,7 +39,8 @@
   scrittore di hold usa il medesimo lock esclusivo utente. Seed commerciale V16 disponibile.
   Showcase ed effetti speciali sono esclusi; contratto in `docs/BackEnd/acquisto-pacchetti.md`.
   V1–V8 e V11 di `dev` restano inalterate; la cronologia precedente al cleanup
-  richiede una conversione separata. Frontend F13 e F06 restano da completare.
+  richiede una conversione separata. Frontend F13 disponibile; F06 integra il marketplace
+  pubblico e le trattative attive, senza trattative private o storico completo.
   V18 crea le cinque tabelle F06. Guard catalogo `(1806, 0)`, lock comuni non attendenti
   e validazioni monetarie/carte sono implementati; coordinati F03/F04/F05/F07/F10,
   cancellazione F01 e scritture F13. Le nove GET F06 sono implementate con DTO canonici,
@@ -56,9 +58,12 @@
   Migrazioni precedenti inalterate e
   versioni intermedie non occupate da F06; coordinare la catena dei colleghi prima
   del deploy, senza outOfOrder o repair per nascondere differenze di cronologia.
-  La catena combinata comprende V12 PvP/storico, V15 rewards, V16 seed F03 e V18 F06.
+  La catena combinata comprende V12 PvP/storico, V15 rewards, V16 seed F03, V18 F06
+  e V19 vincolo ranking non negativo e delta effettivi Ranked. V6 contiene due account
+  dimostrativi distinti dalla registrazione, che assegna 500 Scaglie e un Starting Deck
+  fisso giocabile di 30 copie e 45 punti. La campagna ha sei stage, da stage_01 a stage_06.
   Le collisioni V15 descritte nei report precedenti sono storiche; non è presente V17.
-  Allineamento ai sorgenti del 2026-12-02; stato e limiti in `docs/README.md`.
+  Allineamento ai sorgenti del 2026-12-10; stato e limiti in `docs/README.md`.
 - Leggi [README](README.md), [linee guida](Linee-Guida-e-Regole.md) e
   [indice della documentazione](docs/README.md) prima di intervenire.
 - Per ogni attività consulta le pagine pertinenti di `docs/Digital/`,

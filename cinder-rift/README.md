@@ -13,15 +13,19 @@ Non esiste più la modalità "mock": per accedere serve il backend acceso.
 
 ## Pagine e integrazione
 
+Stato allineato ai sorgenti il **2026-12-10**; le evidenze datate mantengono il proprio ambito originario.
+
 | Pagina | Comportamento |
 | --- | --- |
 | Accesso e registrazione | Email/password; nickname e conferma password per la registrazione; CSRF e creazione sessione F01. |
-| Home | Campagna, navigazione e mazzi reali; indisponibilità per novità, sfide e storico. |
+| Home | Campagna, mazzi, richieste di amicizia, sfide pendenti e storico reali; contenuti editoriali separati dai dati account. |
 | Catalogo e collezione | Letture F04 autenticate e distinte; filtri server, ordinamento crescente/decrescente, paginazione, varianti e copie persistite. |
 | Mazzi | CRUD F05, copie per variante e destinazione, validazione del server. |
 | Campagna e risultato | Selezione di un mazzo del server e codice stage; simulazione PvE F07; pagina risultato con round, scambi, replay e log originale. Ultimo risultato riapribile durante la sessione. |
-| Negozio e dettaglio pacchetto | Sezioni, risorse distinte e dettaglio modale; acquisto e apertura disabilitati finché F03 non definisce le API. |
-| Profilo e impostazioni | Dati reali e aggiornamento nickname/email/icona tramite F01; logout. |
+| Negozio e dettaglio pacchetto | Catalogo F03, saldo, acquisto, pacchetti posseduti e apertura con rivelazione delle carte; marketplace pubblico F06 e trattative attive. |
+| Profilo e impostazioni | Dati reali, modifica nickname/email/icona, storico e statistiche F08, logout e cancellazione del proprio account con conferma. |
+| PvP e Amichevoli | Matchmaking Ranked con polling e sfide tra amici tramite F07/F13; risultato condiviso con PvE. |
+| Backoffice | Schede carte, pacchetti e utenti riservate ad ADMIN; CRUD, CSV, cataloghi, effetti e profili slot secondo le API disponibili. |
 
 Navigazione tramite hash URL, con cronologia e ricaricamento. JWT solo in memoria, rinnovo tramite cookie dopo ricaricamento, prima della scadenza e dopo rifiuto Bearer; rinnovo e uscita serializzati. Un rinnovo rifiutato con `401` riporta all’accesso. Nessun saldo economico viene dedotto dai punti classifica.
 
@@ -33,9 +37,9 @@ Aggiornamento F05 del **2026-11-22**, su richiesta dell'utente: il builder mostr
 
 Aggiornamento del **2026-11-22**, su richiesta dell'utente: pagina dedicata ispirata a `mock-up-pagine/battle-result.png`, con banner dell'esito, partecipanti, creature, equipaggiamenti, selezione round e navigazione degli scambi. Il risultato della partita rimane quello del campo `outcome`; i dettagli visuali interpretano esclusivamente i marcatori correnti del log del motore. Valori assenti o ambigui sono indicati come non disponibili. Le immagini facoltative dal catalogo F04 non sostituiscono le statistiche del report.
 
-Dopo una simulazione la pagina si apre automaticamente. Home e Campagna riaprono l'ultimo risultato della sessione; `#risultato-battaglia?round=1&scambio=2` seleziona una posizione nel risultato presente in memoria. Il replay non richiama il POST. Ricaricando la pagina il report non è più disponibile: non è stato introdotto uno storico persistito.
+Dopo una simulazione la pagina si apre automaticamente. Home e Campagna riaprono l'ultimo risultato della sessione; `#risultato-battaglia?round=1&scambio=2` seleziona una posizione nel risultato presente in memoria. Il replay non richiama il POST. Ricaricando la pagina il report in memoria non è più disponibile. Home, PVP e profilo leggono però lo storico persistito F08 e consentono di aprire i dettagli dei record disponibili; per PvE il record non contiene il titolo dello stage.
 
-- [Comportamento del visualizzatore e limiti del log testuale](../docs/FrontEnd/sfide-simulazione.md#risultato-della-sessione).
+- [Comportamento del visualizzatore e limiti del log testuale](../docs/FrontEnd/sfide-simulazione.md#risultati-e-replay).
 - [Verifica documentale e frontend del 2026-11-23](../docs/report/2026-11-23-allineamento-documentazione.md).
 
 Verifica frontend: **54 test superati**, build Vite riuscita. Il browser non è disponibile nell'ambiente: confronto visivo, controlli interattivi e integrazione con Spring non verificati in questa attività. Payload, servizi API e backend invariati.
@@ -44,14 +48,18 @@ Verifica frontend: **54 test superati**, build Vite riuscita. Il browser non è 
 
 Aggiornamento del **2026-11-22**, su richiesta dell'utente: le 30 illustrazioni centrali del set CR01 sono ritagliate dagli originali `Carte/` e salvate come WebP lossless in [public/img/cards](public/img/cards/), con nomi descrittivi distinti. Il retro comune è escluso. I file conservano i pixel del ritaglio originale senza ridimensionamento; non contengono cornici, pannelli dei nomi, statistiche o testi di gioco.
 
-`npm run build` copia i file in `dist/img/cards/`. Dal 2026-11-27 la migrazione backend V5 crea direttamente le arti `STANDARD` con gli URL della stessa origine `/img/cards/<nome-carta>.webp`, usando gli ID generati delle carte. V9/V10 sono rimosse e la catena corrente V1–V8, V11 e V12 richiede un database nuovo; V12 aggiunge tabelle PvP senza modificare gli asset F04. Distribuire insieme backend aggiornato e frontend ricostruito. Il componente F04 legge già `imageUrl` e conserva il segnaposto per immagini assenti o non caricabili. [Associazione e aggiornamento dei dati](../docs/BackEnd/collezione-carte.md#immagini-del-set-cr01).
+`npm run build` copia i file in `dist/img/cards/`. Dal 2026-11-27 la migrazione backend V5 crea direttamente le arti `STANDARD` con gli URL della stessa origine `/img/cards/<nome-carta>.webp`, usando gli ID generati delle carte. V9/V10 sono rimosse e la catena corrente comprende 16 migrazioni, V1–V8, V11–V16, V18 e V19. V12 aggiunge tabelle PvP; le versioni già applicate con checksum diversi richiedono un riallineamento concordato, secondo il [README backend](../springboot_app/app/README.md#migrazioni-flyway-f01). Distribuire insieme backend aggiornato e frontend ricostruito. Il componente F04 legge già `imageUrl` e conserva il segnaposto per immagini assenti o non caricabili. [Associazione e aggiornamento dei dati](../docs/BackEnd/collezione-carte.md#immagini-del-set-cr01).
 
 ## Verifiche
 
+Dalla cartella `cinder-rift/`, con Node.js e le dipendenze installate:
+
 ```text
-npm test
+node --test tests/*.test.js
 npm run build
 ```
+
+Non è definito uno script npm `test`: il comando Node esegue i file di test presenti nel checkout. Verifica del **2026-12-10** durante l’allineamento documentale: **11 test superati** (7 CSV e 4 di rendering/accesso al backoffice). Il primo tentativo nel sandbox era bloccato da `spawn EPERM`; la ripetizione autorizzata fuori dal sandbox è riuscita. Nessuna nuova build, prova browser o integrazione live in questa revisione. I conteggi datati sotto si riferiscono alle rispettive versioni storiche della suite.
 
 I test verificano servizi e rendering statico con fixture isolate nei test. Non sostituiscono una verifica browser contro Spring/PostgreSQL. Il build aggiorna `dist/`, già versionata. Per servire il build localmente: `npm run preview`.
 

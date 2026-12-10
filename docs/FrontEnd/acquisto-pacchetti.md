@@ -11,9 +11,9 @@ Aggiornamento del **2026-11-26**: seguire il [contratto F03 aggiornato](../BackE
 ID: F03 · Perimetro: confermato; specifica sintetica.
 Implementazione: negozio, acquisto, pacchetti posseduti e apertura integrati in React.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
-Ultimo aggiornamento significativo: **2026-12-07**, fronte e retro delle carte ottenute aggiornati; test API/browser non eseguiti. Il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) definisce i payload e i vincoli server.
+Ultimo aggiornamento significativo: **2026-12-10**, allineamento documentale al negozio integrato, ai prodotti V16 e agli accessi USER/ADMIN. Le verifiche API/browser restano da eseguire; il [contratto canonico F03](../BackEnd/acquisto-pacchetti.md) definisce payload e vincoli server.
 
-Stato backend del **2026-11-27**: disponibili [catalogo e CRUD amministrativo F03](../BackEnd/acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api), inventario, apertura e [acquisto atomico](../BackEnd/acquisto-pacchetti.md#acquisto-pacchetti-contratto-http), senza seed dei pacchetti. Il client deve seguire il contratto canonico; negozio, acquisto e apertura React restano da realizzare.
+Stato corrente: catalogo, CRUD amministrativo, inventario, acquisto e apertura atomici disponibili; V16 inizializza nove prodotti e quattro profili, incluso il mercy pesato. Negozio, acquisto e apertura sono integrati in React. Le note del 2026-11-26/27 sopra descrivono le rispettive attività storiche.
 
 ## Obiettivo e decisioni note
 
@@ -33,18 +33,18 @@ Stato backend del **2026-11-27**: disponibili [catalogo e CRUD amministrativo F0
 
 ## Presentazione degli artwork
 
-Il client segue i [quattro tipi e la configurazione restituita da F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork), senza stimare probabilità dagli esempi. Le varianti usano immagini e layout; non progettare né introdurre livelli di effetti speciali, foil o olografici. Showcase è escluso. `test-connessione` resta il riferimento per la futura integrazione frontend; questa modifica backend non importa né modifica quel branch.
+Il client segue i [quattro tipi e la configurazione restituita da F03](../BackEnd/acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork), senza stimare probabilità dagli esempi. Le varianti usano immagini e layout; non progettare né introdurre livelli di effetti speciali, foil o olografici. Showcase è escluso. Il negozio integrato usa i dati restituiti dalle API correnti.
 
 ## Inventario e apertura
 
-Percorsi, payload, ruoli, limite e codici sono nel [contratto HTTP canonico](../BackEnd/acquisto-pacchetti.md#Inventario%20e%20apertura%20differita%3A%20contratto%20HTTP). L’integrazione React apre i pacchetti posseduti e presenta le carte ricevute direttamente dalla risposta:
+Percorsi, payload, ruoli, limite e codici sono nel [contratto HTTP canonico](../BackEnd/acquisto-pacchetti.md#inventario-e-apertura-differita-contratto-http). L’integrazione React apre i pacchetti posseduti e presenta le carte ricevute direttamente dalla risposta:
 
 - Il retro mostra il simbolo Cinder-Rift incluso in `public/img/cinder-rift-symbol.png`; ogni carta è rivelabile individualmente o con il comando “Rivela tutte”.
 - Il fronte mostra l’immagine (`imageUrl`), il nome e la rarità (`rarity`) restituiti per quella carta dall’API. Le carte senza URL mantengono nome e rarità con un riquadro di fallback.
 - Dopo l’apertura l’inventario viene riletto; il risultato visivo usa le carte estratte dalla risposta, senza derivarle da `example_pull`.
 - Il progresso mercy, quando presente, è mostrato dal risultato restituito dal server. Nessun retry automatico, ID storici o API di recupero delle pescate.
 
-Integrazione frontend dell’acquisto, disegno delle schermate e animazioni restano da realizzare; questa pianificazione non modifica componenti React.
+Il client invia l’acquisto dalla modale del prodotto, mostra gli errori e rilegge catalogo, saldo e possesso dopo il successo. Animazioni aggiuntive e verifiche browser restano da completare.
 
 ## Progresso mercy per pacchetto
 
@@ -57,7 +57,7 @@ Il backend restituisce il progresso mercy insieme al risultato dell’apertura. 
 ## Da definire
 
 - Eventuali animazioni aggiuntive; il flusso attuale rivela le carte tramite selezione e comando “Rivela tutte”.
-- Contenuti effettivi dei prodotti; nessun prezzo o nome commerciale è fissato dagli esempi.
+- Bilanciamento dei nove prodotti seedati in V16; prezzi e nomi correnti sono quelli del catalogo, mentre gli esempi illustrativi non introducono prodotti ulteriori.
 - Verifica browser e integrazione contro un backend reale non eseguite.
 
 ## Collegamenti

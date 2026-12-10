@@ -143,7 +143,7 @@ Un errore interno relativo a snapshot incompleti o malformati non viene inoltrat
 
 ### Evento richiesto non attivo
 
-Esempio illustrativo del controllo eventi: nessuno dei cinque stage correnti richiede `BLOOD_MOON`.
+Esempio illustrativo del controllo eventi: nessuno dei sei stage correnti richiede `BLOOD_MOON`.
 
 ```json
 {

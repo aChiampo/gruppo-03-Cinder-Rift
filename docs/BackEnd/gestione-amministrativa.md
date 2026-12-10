@@ -8,7 +8,7 @@ client è descritto nell'[area FrontEnd](../FrontEnd/gestione-amministrativa.md#
 
 Aggiornamento F03 del **2026-11-26**: PUT e DELETE sono consentiti anche con possesso o mercy, secondo il [contratto canonico](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). PUT conserva il possesso ed elimina i progressi relativi; DELETE rimborsa le quantità al prezzo corrente in `cobalt_shards` ed elimina i riferimenti nella stessa transazione. Il catalogo ADMIN include tutti i pacchetti, senza paginazione. Restano slot ordinati, flag di acquisizione e distribuzioni referenziate immutabili; i tipi e le probabilità si configurano tramite database, senza endpoint HTTP aggiuntivi.
 
-Aggiornamento del **2026-11-27**: POST/PUT e apertura usano il validatore delle pescate condiviso. PUT/DELETE si coordinano con l’apertura tramite il lock della definizione, secondo il [contratto di concorrenza F03](acquisto-pacchetti.md#Lock%20semplice%20sulle%20aperture%20concorrenti). Le verifiche effettive sono riportate nel [README backend](../../springboot_app/app/README.md#verifica-dellapertura-f03-del-2026-11-27); acquisto e seed commerciale restano esclusi.
+Aggiornamento del **2026-11-27**: POST/PUT e apertura usano il validatore delle pescate condiviso. PUT/DELETE si coordinano con l’apertura tramite il lock della definizione, secondo il [contratto di concorrenza F03](acquisto-pacchetti.md#lock-semplice-sulle-aperture-concorrenti). Le verifiche effettive sono riportate nel [README backend](../../springboot_app/app/README.md#verifica-dellapertura-f03-del-2026-11-27); acquisto e seed commerciale restano esclusi.
 
 ## Gestione amministrativa utenti F01
 
@@ -30,11 +30,13 @@ Il DELETE restituisce `404` se l'account manca o è già cancellato e `409` se l
 
 Verifica del **2026-12-09**: `./mvnw test-compile` è terminato con `BUILD SUCCESS`; `./mvnw -Dtest=AdminUserControllerDatabaseTests test` ha superato **4 test** senza fallimenti, errori o casi saltati. Java 21.0.13.1 e PostgreSQL 18.7 in un container temporaneo isolato; Flyway ha validato le **16 migrazioni esistenti** fino a V19. Verificati autorizzazione, ricerca/filtro/paginazione, ruoli, auto-modifica, ultimo ADMIN e cancellazione Bearer senza CSRF. [Test d'integrazione](../../springboot_app/app/src/test/java/webapp/auth/AdminUserControllerDatabaseTests.java). La suite completa e il client non sono stati verificati.
 
+Allineamento documentale del **2026-12-10**: corretti riepiloghi di seed, acquisto, mercy pesato, profili slot e scritture F04 in base ai sorgenti. Nessuna nuova verifica backend o DB.
+
 ID: F10 · Perimetro: confermato; specifica in approfondimento.
 Implementazione: API CRUD dei cataloghi carte e pacchetti disponibili; la gestione utenti è implementata nel perimetro F01.
 Fonte: traccia, risposte e chiarimenti del gruppo; le decisioni note sono riportate sotto.
 Fonte dell'approfondimento: regolamento Versione 2.1, proposta per il prototipo e le prove di bilanciamento; integrazione documentale approvata, regole definitive da confermare.
-Ultimo aggiornamento significativo F10 il **2026-11-30**: il contratto F10 è allineato al backend consolidato. `./mvnw test` ha superato **633 test** senza fallimenti, errori o casi saltati su PostgreSQL 18.7 isolato, applicando le 14 migrazioni allora correnti; la classe d'integrazione carte ha inoltre superato 13 test mirati. Il **2026-11-26** sono state confermate visibilità e riconciliazione del CRUD pacchetti F03; il **2026-11-24** 244 test e il JAR avevano verificato il CRUD pacchetti/artwork su PostgreSQL 18.7 isolato, con [ambito e limiti](acquisto-pacchetti.md#Tipi%20e%20probabilit%C3%A0%20degli%20artwork). Le decisioni su permessi, dati e regolamento sono documentate nelle sezioni pertinenti. Altre funzioni di backoffice restano da verificare. L'aggiornamento F01 utenti e la verifica relativa sono del **2026-12-09**.
+Ultimo aggiornamento significativo F10 il **2026-11-30**: il contratto F10 è allineato al backend consolidato. `./mvnw test` ha superato **633 test** senza fallimenti, errori o casi saltati su PostgreSQL 18.7 isolato, applicando le 14 migrazioni allora correnti; la classe d'integrazione carte ha inoltre superato 13 test mirati. Il **2026-11-26** sono state confermate visibilità e riconciliazione del CRUD pacchetti F03; il **2026-11-24** 244 test e il JAR avevano verificato il CRUD pacchetti/artwork su PostgreSQL 18.7 isolato, con [ambito e limiti](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork). Le decisioni su permessi, dati e regolamento sono documentate nelle sezioni pertinenti. Altre funzioni di backoffice restano da verificare. L'aggiornamento F01 utenti e la verifica relativa sono del **2026-12-09**.
 Fonte dati: [specifica canonica v1.1](Database/database-schema-v1.1.md#dettaglio-struttura-delle-carte).
 
 Aggiornamento del **2026-11-21**: importate le API CRUD del catalogo da `feature/api-collezione-catalogo`; 8 test API superati il 2026-11-21 su JDK 21.0.11/PostgreSQL 18.6 isolato; JAR prodotto. Le prove non verificano il browser o le nuove immagini Compose.
@@ -48,21 +50,21 @@ Aggiornamento del **2026-11-21**: importate le API CRUD del catalogo da `feature
 - Le operazioni F10 descritte in questa pagina sono riservate ad `ADMIN`; `USER` non può accedere a `/api/admin/**`. I permessi per eventuali altre operazioni di backoffice restano **DA DEFINIRE**. [Ruoli F01](accesso-utenti.md#attori-autorizzazioni-e-precondizioni).
 - Il namespace `/api/admin/**` richiede il ruolo `ADMIN` per tutti i metodi HTTP. La regola di sicurezza è stata corretta il **2026-11-12**, su richiesta dell’utente di verificare le restrizioni amministrative in `SecurityConfiguration.java`. Sono disponibili le scritture carte F04/F10 e il CRUD pacchetti F03.
 
-I pacchetti richiedono la FK diretta `id_artwork_pull_rates` e restituiscono la configurazione in sola lettura; valori, campi e gestione delle configurazioni sono nel [contratto F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork). Non è introdotto un CRUD HTTP delle probabilità.
+I pacchetti richiedono la FK diretta `id_artwork_pull_rates` e restituiscono la configurazione in sola lettura; valori, campi e gestione delle configurazioni sono nel [contratto F03](acquisto-pacchetti.md#tipi-e-probabilità-degli-artwork). Le probabilità artwork restano in sola lettura; i profili slot hanno invece API di lettura e creazione, descritte sotto, senza modifica o cancellazione via HTTP.
 
 ## Cataloghi, vincoli e cancellazione
 
 - Gli ID autonomi di utenti, ruoli, carte, tipi, fazioni, rarità, espansioni, parole chiave, pacchetti e configurazioni sono `int` auto-incrementali. `CARDS_ARTS.id_art` è anch'esso generato e univoco; le FK sono intere senza sequenze autonome. Non si deducono permessi dal valore numerico del ruolo.
 - `CARD_TYPES.code` è obbligatorio univoco; i filtri dei pacchetti usano i codici dei cataloghi. Carta e arte sono distinte e vincolate tramite `(id_card, id_art)`. Ogni carta ha al massimo una lista JSONB di parole chiave, con ID interi annidati validati dal backend e range nullable in `KEYWORDS`.
-- `PACKS` conserva configurazione, filtri, descrizione JSONB e `pack_price int`; le migrazioni V13/V14 e il [CRUD F03](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api) sono disponibili, senza seed dei pacchetti; V13 inizializza la sola configurazione artwork approvata. La risorsa del prezzo è `cobalt_shards`; gli importi del seed e l’implementazione dell’acquisto restano da completare. `INVENTORY` distingue Scaglie (`cobalt_shards`), Nuclei Rift (`rift_cores`) e Rotami (`scraps`), tutti `int` obbligatori con default `0`. Questi saldi non autorizzano conversioni o trasferimenti impliciti, né nuovi permessi di accredito amministrativo. Ogni offerta contiene una sola unità di un pacchetto.
-- `PACKS.mercy_threshold` e `PACKS.mercy_rarity` sono configurazione nullable: mercy richiede entrambi. La rarità è una FK a `RARITIES.id`, esposta dal CRUD F03. `USER_MERCY` contiene solo FK utente/pacchetto e contatore. Una pesca uguale o superiore resetta il conto; alla scadenza senza pesca qualificante si sostituisce l’ultimo slot con la rarità esatta configurata, preservando i filtri. Apertura backend implementata; servizio di validazione delle pescate attivo su POST/PUT dei pacchetti. PUT/DELETE eliminano i progressi relativi; nessun nuovo permesso di modifica diretta dei progressi.
+- `PACKS` conserva configurazione, filtri, descrizione JSONB e `pack_price int`; V13/V14 definiscono schema e slot, V16 inizializza nove prodotti acquistabili e quattro profili. Catalogo, CRUD, acquisto e apertura sono implementati secondo il [contratto F03](acquisto-pacchetti.md#catalogo-implementato-migrazione-e-api). Il prezzo usa Scaglie (`cobalt_shards`); `INVENTORY` distingue Scaglie, Nuclei Rift (`rift_cores`) e Rotami (`scraps`), senza conversioni o accrediti amministrativi impliciti. Ogni offerta contiene una sola unità di un pacchetto.
+- `PACKS.mercy_threshold` e `PACKS.mercy_rarity` abilitano mercy quando entrambi sono non nulli; `mercy_slot_pull_type`, aggiunto da V16, seleziona un profilo pesato facoltativo per l’ultimo slot. Senza profilo resta la sostituzione a rarità esatta. `USER_MERCY` conserva soltanto utente, pacchetto e contatore. Reset, filtri, momento della garanzia e riconciliazione PUT/DELETE sono definiti nel [contratto canonico mercy](acquisto-pacchetti.md#mercy-sulle-aperture).
 - `ROUND_CONFIGURATIONS` definisce destinazioni univoche, parametri positivi e limiti di energia totale e numero di carte. L'immutabilità è una politica applicativa; valori iniziali e altre regole restano aperti. I cataloghi delle missioni hanno `is_deleted` e `progression_required > 0`; premi e comportamento dopo cancellazione logica restano da definire, senza attribuire nuovi permessi amministrativi.
 - Decisione dell’utente del **2026-11-30**, implementata: nella prima versione F06 cancellazioni carte e sostituzioni arti vengono rifiutate con `409` se esistono riferimenti in annunci/trattative aperti non scaduti, incluse le carte soltanto richieste e i pubblici senza hold. Restano i rifiuti correnti per carte in collezioni o mazzi. Il controllo e nuove offerte si coordinano tramite guard catalogo esclusivo/condiviso. Nessun annullamento o conversione automatici, né nuovi privilegi sugli annunci altrui; invalidazione forzata e conversione rinviate a una futura estensione. [Contratto F06](scambi-mercato.md#operazioni-esterne-e-invalidazione-forzata).
 - `NOTIFICATIONS` usa FK intere per mittente e destinatario, messaggio obbligatorio e stato `new`, `read` o `archived`. Invii di massa e regali richiedono autorizzazione backend e aggiornamenti economici separati dalla notifica.
 
 ## Separazione dei servizi
 
-F04 mantiene catalogo e collezione in package separati. `CardCatalogService` gestisce la consultazione; `CardManagementService` gestisce le scritture F10; `CollectionService` espone soltanto letture della collezione autenticata. Il controllo `ADMIN` è applicato dal namespace `/api/admin/**`.
+F04 mantiene catalogo e collezione in package separati. `CardCatalogService` gestisce la consultazione; `CardManagementService` gestisce le scritture F10; `CollectionService` espone letture e modifica della scambiabilità della variante posseduta dal principal, secondo [F04](collezione-carte.md#contratto-http-condiviso). Il controllo `ADMIN` è applicato dal namespace `/api/admin/**`.
 
 ## API utenti amministrative implementate
 
@@ -117,7 +119,7 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 - Matrice dei permessi e operazioni consentite su cataloghi già utilizzati.
 - Eventuali altre funzioni amministrative.
 - Compatibilità e versionamento delle modifiche con mazzi, partite e flussi futuri, in coordinamento con F03, F05, F06 e F07.
-- Altri endpoint amministrativi oltre a quelli utenti F01 e catalogo F03/F10; compatibilità dei futuri acquisti/aperture con la riconciliazione del CRUD F03.
+- Altri endpoint amministrativi oltre a quelli utenti F01 e catalogo F03/F10; eventuali nuove regole di riconciliazione oltre al contratto F03 corrente.
 
 ## Fuori dal perimetro F10
 
@@ -132,7 +134,7 @@ Il **2026-11-12**, `mvnw.cmd -o -Dtest=SecurityConfigurationTests test` ha super
 - [Accesso](accesso-utenti.md)
 - [Offerte di pacchetti](acquisto-pacchetti.md)
 - [Carte e identità](../Digital/lore-identita-carte.md)
-- [Regolamento Versione 2.0](../Digital/regolamento-base.md)
+- [Regolamento Versione 2.1](../Digital/regolamento-base.md)
 - [Catalogo e collezione F04](collezione-carte.md)
 - [Schema dati v1.1](Database/database-schema-v1.1.md)
 - [Mazzi](gestione-mazzi.md)

@@ -1,8 +1,10 @@
 # Lista di verifica della consegna
 
+Allineamento documentale del **2026-12-10**: stato corrente nell’[indice](README.md#stato-delle-funzionalità), inclusi client integrati e cleanup F01/F06/F13 implementato. Le caselle di consegna restano legate alle rispettive evidenze e non sono completate da questa revisione documentale o dai soli test frontend.
+
 Le caselle si completano solo con evidenze pertinenti; il superamento della suite backend non completa la consegna integrata. Collegare le evidenze nelle relative issue o pull request.
 
-Revisione del **2026-11-23**: documentazione confrontata con i sorgenti locali, con correzioni per integrazione React F01/F04/F05/F07, migrazioni V1–V10, backoffice carte e visualizzatore PvE della sessione. Superati 54 test frontend e build. [Report corrente e limiti](report/2026-11-23-allineamento-documentazione.md). Le caselle di consegna restano aperte: questa verifica non certifica l'intera applicazione o i materiali finali.
+Revisione del **2026-11-23**: documentazione confrontata con i sorgenti locali, con correzioni per integrazione React F01/F04/F05/F07, migrazioni V1–V10, backoffice carte e visualizzatore PvE della sessione. Superati 54 test frontend e build. [Report storico e limiti](report/2026-11-23-allineamento-documentazione.md). Le caselle di consegna restano aperte: questa verifica non certifica l'intera applicazione o i materiali finali.
 
 Aggiornamento implementativo del **2026-11-22**: completate le verifiche backend F13 e del cleanup amicizie F01 indicate sotto; frontend e cleanup scambi F06 restano esclusi. [Evidenze dell'attività](report/2026-11-22-implementazione-amicizie.md). Le note precedenti descrivono revisioni storiche.
 
@@ -19,7 +21,7 @@ La base backend del recupero password è stata aggiunta nello stesso giorno; com
 - [ ] Completare e confermare nome progetto, numero gruppo e account GitHub mancanti; nove membri e Team Leader sono già riportati nel README.
 - [ ] Confermare stack frontend e chiarimento PostgreSQL/MySQL rispetto alla traccia; lo stack backend è già configurato nel POM.
 - [ ] Completare lore, regolamento e valori numerici.
-- [ ] Risolvere F09 e decidere se confermare O01.
+- [ ] Finalizzare e verificare contenuti e contatti F09 della landing; decidere se confermare O01.
 
 ## Applicazioni e dati
 

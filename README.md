@@ -1,5 +1,9 @@
 # Gioco di carte collezionabili digitale
 
+Allineamento documentale del **2026-12-10** ai sorgenti locali: React integra accesso e profilo, cancellazione del proprio account, negozio e apertura pacchetti, collezione, mazzi, marketplace pubblico, PvE/PvP, storico, amicizie e backoffice. La campagna comprende sei stage; la catena Flyway comprende 16 migrazioni fino a V19. Stato, verifiche e limiti nell'[indice corrente](docs/README.md#stato-delle-funzionalità).
+
+Gli aggiornamenti datati seguenti conservano lo stato e le verifiche delle rispettive attività; non sostituiscono il riepilogo corrente.
+
 Aggiornamento F10/F04 del **2026-12-09**: importazione atomica di nuove carte da
 CSV disponibile nel backoffice, con effetti esistenti nella colonna finale
 facoltativa `effects`, modello scaricabile e diagnostica per record e parametro.
@@ -76,7 +80,7 @@ Verifica documentale del **2026-11-23** sulla copia locale `test-connessione`, b
 3. Apertura dei pacchetti e consultazione della collezione; composizione e validazione dei mazzi.
 4. Scambi privati o pubblici nel marketplace, con carte e crediti, consenso di entrambe le parti e durata di due giorni dalla creazione dell’annuncio, secondo il [contratto F06](docs/BackEnd/scambi-mercato.md).
 5. Sfide con scelta dei mazzi, simulazione sul server e storico con risultati turno per turno.
-6. Richieste e amicizie reciproche F13: `USER` e `ADMIN` gestiscono soltanto le proprie relazioni tramite Bearer JWT; elenchi completi senza paginazione, con nickname, icona e timestamp, dal più recente. Il [contratto API F13](docs/BackEnd/amicizie.md) è definito il **2026-11-20**. Backend, V11 e cleanup amicizie F01 implementati il **2026-11-22** nella copia di lavoro; frontend e F06 esclusi. [Report e verifiche](docs/report/2026-11-22-implementazione-amicizie.md).
+6. Richieste e amicizie reciproche F13: `USER` e `ADMIN` gestiscono soltanto le proprie relazioni tramite Bearer JWT; elenchi completi senza paginazione. Il pannello React integra elenchi, invio per nickname, accettazione, rifiuto, annullamento e rimozione; ricerca assistita e notifiche dedicate restano escluse. [Contratto API F13](docs/BackEnd/amicizie.md) · [Client e verifiche](docs/FrontEnd/amicizie.md).
 
 Aggiornamento F13/F01 del **2026-11-22**: il soft delete elimina richieste e amicizie nella stessa transazione. Dal 2026-11-30 il [cleanup F06](docs/BackEnd/accesso-utenti.md#integrazione-prevista-con-f13-e-f06) condivide questa transazione. Rimuovere una sola amicizia non introduce operazioni sugli scambi.
 
@@ -87,14 +91,14 @@ La registrazione assegna la [dotazione iniziale F01/F04/F05/D03](docs/BackEnd/ac
 | Termine | Significato | Esempio illustrativo, non configurazione approvata |
 | --- | --- | --- |
 | Offerta di un pacchetto | Crediti in cambio di una sola unità di un pacchetto | 1.000 crediti → 1 pacchetto «Rare» |
-| Pacchetto | Contenitore di carte con slot configurabili e apertura backend implementata; composizioni commerciali da definire | Un pacchetto del tipo «Rare» |
+| Pacchetto | Contenitore di carte con slot configurabili e apertura implementata; nove prodotti iniziali definiti nel seed V16 | Un pacchetto del tipo «Rare» |
 | Carta | Elemento della collezione utilizzabile nei mazzi | Creatura con attacco, difesa e fazione |
 
-Ogni offerta contiene esattamente un pacchetto; gli insiemi di più pacchetti non rientrano nel perimetro. Gli esempi non stabiliscono prezzi, nomi commerciali, rarità o quantità definitive. Catalogo, CRUD, inventario, acquisto e apertura F03 disponibili con il seed V16 e i limiti indicati nell’aggiornamento del 2026-12-01. [Contratto canonico](docs/BackEnd/acquisto-pacchetti.md).
+Ogni offerta contiene esattamente un pacchetto; gli insiemi di più pacchetti non rientrano nel perimetro. Gli esempi non stabiliscono prezzi, nomi commerciali, rarità o quantità definitive. Catalogo, CRUD, inventario, acquisto e apertura F03 disponibili con il seed V16 e i limiti indicati nell’aggiornamento del 2026-12-02. [Contratto canonico](docs/BackEnd/acquisto-pacchetti.md).
 
 ## Tecnologie
 
-Il backend usa Java 21, Spring Boot 4.1.2, Spring MVC, Spring Security e PostgreSQL tramite JDBC; sono implementati autenticazione e profili F01, catalogo e collezione F04, mazzi F05, PvE/PvP F07, storico F08, amicizie F13, scritture carte F10 e catalogo/inventario/apertura/acquisto F03. Le quindici migrazioni V1–V8, V11–V16 e V18 inizializzano questa base, includendo 90 carte CR01/CR02/CR03 e il seed V16 dei nove prodotti con mercy pesato, l’utente dimostrativo, effetti, amicizie, PvP/storico, pacchetti e ledger premi. I flussi Ranked e PvE persistono i report e assegnano Scaglie; Friendly non assegna premi. V3 definisce lo schema completo delle carte e V5 inserisce fazioni corrette, energia e arti `STANDARD` collegate alle illustrazioni WebP; gli ID carta sono generati dal database. V9/V10 sono state rimosse dalla catena corrente. V18 crea lo schema scambi F06; le quindici rotte, il regolamento e il cleanup account F06 sono implementati, con frontend rinviato. Il modello v1.1 completo resta parzialmente implementato. [Asset F04](docs/BackEnd/collezione-carte.md#immagini-del-set-cr01) · [Seed dimostrativo](springboot_app/app/README.md#set-iniziale-e-utente-dimostrativo-f01f05) · [Configurazione backend](springboot_app/app/README.md). Il client React integra F01/F04/F05 e PvE, ma non PvP, storico o F03. Il token interno app→motore non è implementato.
+Il backend usa Java 21, Spring Boot 4.1.2, Spring MVC, Spring Security e PostgreSQL tramite JDBC. Implementa F01, F03, F04, F05, F06, F07, F08, F10 e F13 secondo i [contratti canonici](docs/BackEnd/README.md). Le **16 migrazioni V1–V8, V11–V16, V18 e V19** includono 90 carte CR01/CR02/CR03, due account dimostrativi, effetti, amicizie, pacchetti, PvP/storico, premi e scambi. V19 conserva i delta ranking effettivi Ranked e impone punti non negativi; V9, V10 e V17 non sono presenti. Il client React integra questi flussi, con marketplace pubblico ma senza trattative private o storico completo F06. I report di battaglia archiviati sono consultati dal client; l'ultimo risultato resta anche in memoria. Il modello v1.1 completo resta parzialmente implementato e il token interno app→motore è assente. [Asset F04](docs/BackEnd/collezione-carte.md#immagini-del-set-cr01) · [Seed e compatibilità](springboot_app/app/README.md#set-iniziale-e-utente-dimostrativo-f01f05) · [Stato client](docs/FrontEnd/README.md).
 
 La traccia prevede GitHub, GitHub Projects, Swagger, JSDoc per JS/TS e motore Java isolato con test JUnit.
 

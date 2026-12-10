@@ -1,10 +1,10 @@
 # Catalogo e collezione delle carte
 
-Aggiornamento backend del **2026-12-07**: disponibile il [PATCH della scambiabilità della propria variante](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita), con vincoli di possesso e prenotazioni. L'interfaccia React non lo chiama ancora; modifica del contatore e gestione dei relativi errori restano da integrare nel client. Nessuna verifica frontend aggiunta da questa attività backend.
+Allineamento documentale del **2026-12-10**: il dettaglio della variante posseduta integra il [PATCH della scambiabilità](../BackEnd/collezione-carte.md#aggiornamento-della-scambiabilita). Il controllo «Copie da rendere scambiabili» accetta un intero da zero al possesso, disabilita il salvataggio senza modifiche valide o durante la richiesta e mostra esito o errore del server. Il client aggiorna la variante nella lista con la risposta autorevole. Controllo in [CardDetail](../../cinder-rift/src/components/collection/CardDetail.jsx), invio e aggiornamento in [useCardCollection](../../cinder-rift/src/hooks/useCardCollection.js). Nessuna nuova prova browser o API live in questa revisione.
 
 ID: F04 · Perimetro: confermato; contratto HTTP implementato.
 Implementazione: catalogo e collezione React collegati alle API backend esistenti.
-Ultimo aggiornamento significativo: **2026-11-30**, V5 comprende 90 carte CR01/CR02/CR03 e arti individuali. I 60 nuovi ritagli centrali WebP sono stati controllati visivamente; verifica nel browser non eseguita. Fonte canonica: [contratto BackEnd F04](../BackEnd/collezione-carte.md).
+Ultimo aggiornamento significativo: **2026-12-10**, allineamento documentale al controllo della scambiabilità già presente. V5 comprende 90 carte CR01/CR02/CR03 e arti individuali; i controlli visivi e i test datati sotto conservano il proprio ambito storico. Fonte canonica: [contratto BackEnd F04](../BackEnd/collezione-carte.md).
 
 ## Schermate e richieste
 
@@ -55,7 +55,7 @@ Verifica locale del **2026-11-22**, copia di lavoro di `test-connessione`: esami
 ## Integrazioni da completare
 
 - Layout definitivi dei quattro tipi di artwork nel selettore visivo F05, conservando la validazione del server.
-- Aggiornamento dopo apertura pacchetti F03 o scambi F06, quando i rispettivi flussi saranno disponibili.
+- Verifica integrata dell’aggiornamento della collezione dopo aperture F03, scambi F06 e modifica della scambiabilità; i relativi flussi sono presenti nei sorgenti.
 - Metadati completi dei filtri ed eventuali nuovi codici, da coordinare con F10.
 
 ## Collegamenti

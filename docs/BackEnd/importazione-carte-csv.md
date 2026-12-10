@@ -3,7 +3,7 @@
 ID: F10/F04. Ultimo aggiornamento: **2026-12-09**.
 Fonte: richiesta dell'utente di importare nuove carte dal backoffice.
 Questo è il contratto canonico dell'importazione; il CRUD resta descritto in
-[gestione amministrativa](gestione-amministrativa.md#api-del-catalogo-implementate).
+[gestione amministrativa](gestione-amministrativa.md#api-amministrative-dei-cataloghi-implementate).
 
 ## Formato adottato
 

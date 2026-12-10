@@ -2,9 +2,9 @@
 
 Aggiornamento F10/F04 del **2026-12-09**: implementati lettura e validazione CSV,
 creazione atomica e endpoint amministrativo per nuove carte, senza migrazioni.
-[Formato, API, 89 test mirati e limiti](importazione-carte-csv.md).
+[Formato, API, verifiche CSV ed effetti e limiti](importazione-carte-csv.md).
 
-Ultimo allineamento documentale: **2026-12-09**, includendo le API amministrative utenti F01 e la relativa verifica DB/API mirata. Questa pagina riepiloga il backend corrente e distingue implementazione ed evidenze datate; non classifica le implementazioni del client.
+Ultimo allineamento documentale: **2026-12-10**, sui sorgenti locali, includendo Starting Deck, seed V6, sei stage e contratti amministrativi. Le verifiche applicative datate sotto appartengono ad attività precedenti; questa revisione non esegue nuove prove backend o DB.
 
 ## Stato corrente
 
@@ -25,19 +25,19 @@ con il backend, come accettato dall'utente. Procedura e verifiche nella pagina c
 
 La catena sorgente comprende **16 migrazioni Flyway**: **V1–V8, V11–V16, V18 e V19**. Non sono presenti V9, V10 o V17. La [specifica autonoma](Database/database-schema-v1.1.md) descrive schema e invarianti; [db_schema-v1.1.dbml](Database/db_schema-v1.1.dbml) rappresenta il modello completo, comprese parti ancora non implementate.
 
-- **Carte e mazzi:** V3 contiene carte, arti, collezioni, mazzi e `decks.name`; V4 configura i limiti F05; V5 inizializza 90 carte CR01/CR02/CR03 con ID generati e arti Standard. V6 contiene l'utente dimostrativo e la sua collezione CR01, separati dalla dotazione della registrazione ordinaria.
+- **Carte e mazzi:** V3 contiene carte, arti, collezioni, mazzi e `decks.name`; V4 configura i limiti F05; V5 inizializza 90 carte CR01/CR02/CR03 con ID generati e arti Standard. V6 contiene due account dimostrativi: USER con 30 carte CR01 e ADMIN con una copia Standard posseduta e scambiabile di ciascuna delle 90 carte. I seed restano distinti dalla dotazione della registrazione ordinaria.
 - **Effetti:** V7 definisce effetti e associazioni; V8 contiene sette codici e venti associazioni per tutti i quindici equipaggiamenti CR01–CR03, inclusi effetti condizionali e minimo d'attacco. [Contratto degli effetti](app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 - **Relazioni e battaglie:** V11 crea le amicizie; V12 persiste coda Ranked, sfide Amichevoli e storico Ranked/Friendly/PvE. V15 registra i premi in `battle_rewards`, con unicità per partita, utente e risorsa. V19 impone `ranking_points >= 0` e conserva i delta ranking effettivi dei due giocatori.
 - **Pacchetti:** V13/V14 definiscono catalogo, probabilità, slot e possesso; V16 inizializza nove prodotti acquistabili e quattro profili, incluso il mercy pesato di Frattura Instabile. `USER_MERCY` conserva utente, pacchetto e contatore; rarità e profilo mercy sono configurati sul pacchetto. [Contratto F03](acquisto-pacchetti.md).
 - **Scambi:** V18 crea annunci, negoziazioni, storico e prenotazioni di carte e Scaglie. `INVENTORY` mantiene distinti `cobalt_shards`, `rift_cores` e `scraps`; gli hold monetari F06 riservano soltanto Scaglie. Il PATCH F04 aggiorna `tradable_replica` senza cambiare schema o possesso.
 
-V3, V8 e V16 sono state riscritte nelle attività documentate: una cronologia che abbia già applicato versioni diverse richiede un riallineamento concordato prima del deploy. Il numero di script presenti non dimostra la compatibilità di un database esistente; non usare `repair` o `outOfOrder` per nascondere differenze. [Compatibilità F05](gestione-mazzi.md) · [Compatibilità effetti](../report/2026-12-06-effetti-equipaggiamenti.md) · [Compatibilità F03](acquisto-pacchetti.md).
+V3, V5, V6, V8 e V16 sono state riscritte nelle attività documentate: una cronologia che abbia già applicato versioni diverse richiede un riallineamento concordato prima del deploy. Il numero di script presenti non dimostra la compatibilità di un database esistente; non usare `repair` o `outOfOrder` per nascondere differenze. [Compatibilità F05](gestione-mazzi.md) · [Compatibilità effetti](../report/2026-12-06-effetti-equipaggiamenti.md) · [Compatibilità F03](acquisto-pacchetti.md).
 
 ## Funzionalità
 
 | ID e riferimento | Implementazione backend corrente |
 | --- | --- |
-| [F01 — Accesso utenti](accesso-utenti.md) | Registrazione, login, profili, rinnovo/uscita, revoca e pulizia token, recupero password di base e soft delete account. Registrazione atomica con 500 Scaglie, cinque equipaggiamenti CR01 e 15 creature COMMON distinte con energia 1, Standard e inizialmente non scambiabili. Ricerca degli utenti attivi per prefisso nickname in `GET /api/users/search`, lettura pubblica e modifica del proprio profilo. Le API `/api/admin/users` elencano gli account, cambiano i ruoli e delegano il soft delete al cleanup F01/F13/F06, preservando l'ultimo ADMIN. [Controller profili e ricerca](../../springboot_app/app/src/main/java/webapp/user/UserController.java) · [Controller amministrativo](../../springboot_app/app/src/main/java/webapp/auth/AdminUserController.java). |
+| [F01 — Accesso utenti](accesso-utenti.md) | Registrazione, login, profili, rinnovo/uscita, revoca e pulizia token, recupero password di base e soft delete account. Registrazione atomica con 500 Scaglie e un Starting Deck fisso già giocabile di 30 copie e 45 punti: 20 creature energia 1, 5 energia 2 e cinque equipaggiamenti CR01, con copie Standard inizialmente non scambiabili. Ricerca degli utenti attivi per prefisso nickname in `GET /api/users/search`, lettura pubblica e modifica del proprio profilo. Le API `/api/admin/users` elencano gli account, cambiano i ruoli e delegano il soft delete al cleanup F01/F13/F06, preservando l'ultimo ADMIN. [Controller profili e ricerca](../../springboot_app/app/src/main/java/webapp/user/UserController.java) · [Controller amministrativo](../../springboot_app/app/src/main/java/webapp/auth/AdminUserController.java). |
 | [F01 — Invio mail](invio-mail.md) | Rinviato: dipendenze mail/Thymeleaf presenti, ma nessun servizio di consegna o rendering implementato. La risposta di recupero non attesta l'invio del messaggio. |
 | [F03 — Offerte e acquisto di pacchetti](acquisto-pacchetti.md) | Catalogo e CRUD amministrativo, inventario, acquisto e apertura atomici. Apertura di 1–10 copie con lock non attendente, filtri cumulativi, artwork e mercy; incremento del solo possesso delle carte. Acquisto con `DebitService` e `ReservationReader`, prezzo server e hold F06 preservati, senza cronologia acquisti o retry automatici. |
 | [F04 — Catalogo e collezione](collezione-carte.md) | Letture separate nei package `card` e `collection`. `PATCH /api/users/me/collections/{cardId}/{cardArtId}` imposta `tradableReplica` soltanto sulla variante posseduta dal principal, fra zero e possesso, senza ridurre il contatore sotto gli hold vivi. Nessun override di proprietà per ADMIN. |
@@ -59,7 +59,7 @@ La sola rimozione di un'amicizia conserva invece le trattative già esistenti. L
 
 ## Motore di gioco e limiti
 
-`springboot_app/game_engine/` è un'applicazione Spring Boot separata con motore stateless, API HTTP interne PvE/PvP, configurazione H2 predefinita e supporto Compose. Dal **2026-12-06**, gli stage di campagna sono cinque (`stage_01`–`stage_05`): Vance-Meridian Consortium, SENTINEL, Second Dawn, Atomic Eclipse e The Harvest. Il motore esegue anche gli effetti condizionali e il minimo d'attacco dei quindici equipaggiamenti CR01–CR03. Configurazioni e limiti sono nel [README del motore](../../springboot_app/game_engine/README.md#campagna) e nel [contratto degli effetti](app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
+`springboot_app/game_engine/` è un’applicazione Spring Boot separata con motore stateless, API HTTP interne PvE/PvP, configurazione H2 predefinita e supporto Compose. La campagna corrente comprende sei stage (`stage_01`–`stage_06`): THE EXECUTOR, THE BEHEMOTH, THE PROPHET, THE WARDEN, THE ARCHON e THE COBALT SOVEREIGN, con potenze 40/45/50/55/60/70. I filename dei primi cinque stage mantengono i nomi precedenti per compatibilità. Configurazioni, effetti e limiti sono nel [README del motore](../../springboot_app/game_engine/README.md#campagna) e nel [contratto degli effetti](app-battaglie.md#attivazione-e-responsabilità-degli-effetti).
 
 Identità, autorizzazione, validazione, snapshot, storico e premi sono responsabilità dell'applicazione. L'autenticazione con token di servizio app→motore è ancora assente: l'API interna del motore non autentica il chiamante. Il supporto Compose non sostituisce questa autenticazione. [API interne e limiti](app-battaglie.md#api-interna-del-motore-implementata).
 
@@ -67,7 +67,7 @@ Invio email, conversioni delle risorse, gestione forzata dei riferimenti di cata
 
 ## Verifiche disponibili
 
-Questa revisione del **2026-12-07** confronta sorgenti, configurazioni, migrazioni, contratti e report; controlla i collegamenti relativi, le ancore e `git diff --check`. Non compila il progetto, non avvia database o servizi e non riesegue test applicativi. Le evidenze seguenti provengono da attività distinte e conservano data, ambiente e limiti originali:
+La revisione documentale del **2026-12-10** confronta sorgenti, configurazioni, migrazioni, contratti e report; controlla i collegamenti relativi, le ancore e `git diff --check`. Non compila il progetto, non avvia database o servizi e non riesegue test backend. Il comando frontend corretto ha superato 11 test; [ambito e limiti](../../cinder-rift/README.md#verifiche). Le evidenze seguenti provengono da attività distinte e conservano data, ambiente e limiti originali:
 
 - **2026-12-07 — PATCH F04 e regressioni:** 137 test mirati superati su PostgreSQL 18.6 isolato, inclusi 27 nuovi casi del PATCH, 14 catalogo/collezione, 72 query F06 e 24 lock comuni. Un caso aggiorna la scambiabilità e completa una trattativa pubblica. Suite completa non rieseguita. [Comando, copertura e limiti](collezione-carte.md#verifica-patch-del-2026-12-07).
 - **2026-12-09 — Gestione utenti F01:** `./mvnw test-compile` superato; `./mvnw -Dtest=AdminUserControllerDatabaseTests test` ha superato 4 test su PostgreSQL 18.7 isolato, con le 16 migrazioni esistenti validate fino a V19. Verificati sicurezza ADMIN/USER, filtri e paginazione, cambi ruolo, ultimo amministratore e DELETE Bearer senza CSRF. Suite completa e client non rieseguiti. [Contratto, ambiente e limiti](gestione-amministrativa.md#gestione-amministrativa-utenti-f01).
