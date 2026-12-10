@@ -203,15 +203,16 @@ class BattleControllerTest {
 
     @ParameterizedTest
     @CsvSource({
-            "1, Vance-Meridian Consortium",
-            "2, SENTINEL",
-            "3, Second Dawn",
-            "4, Atomic Eclipse",
-            "5, The Harvest"
+            "1, THE EXECUTOR",
+            "2, THE BEHEMOTH",
+            "3, THE PROPHET",
+            "4, THE WARDEN",
+            "5, THE ARCHON",
+            "6, THE COBALT SOVEREIGN"
     })
     void executeBattle_loadsEachCampaignDeckWithoutAnEvent(int number, String name) throws Exception {
         String stageId = "stage_%02d".formatted(number);
-        mockMvc.perform(post("/api/battle/pve/" + stageId)
+        mockMvc.perform(post("/api/battle/pve/" + number)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(buildValidRequest())))
                 .andExpect(status().isOk())

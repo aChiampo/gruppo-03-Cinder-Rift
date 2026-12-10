@@ -194,7 +194,7 @@ export default function App() {
   const known = KNOWN_PAGES;
 
   return (
-    <div className={`app ${page === "gioca" ? "game-page" : ""}`}>
+    <div className={`app ${page === "gioca" ? "game-page" : page === "campagna" ? "campaign-page" : ""}`}>
       {showWelcome ? (
         <div className="welcome-overlay">
           <section className="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">

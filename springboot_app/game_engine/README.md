@@ -4,7 +4,7 @@
 
 > **Stato:** il modulo contiene il motore stateless e gli endpoint HTTP interni PvE/PvP. Il PvP `POST /api/battle/pvp` calcola il report senza autenticazione o persistenza: utenti, validazione, snapshot, concorrenza e storico sono responsabilità di `springboot_app/app`. Il modulo non costituisce l'implementazione completa di F05, F07 o F08 e non conferma le regole proposte come definitive.
 
-Ultimo aggiornamento significativo: **2026-12-06**, effetti condizionali e minimo d'attacco degli equipaggiamenti CR01–CR03.
+Ultimo aggiornamento significativo: **2026-12-10**, nomi dei miniboss e sesto stage THE COBALT SOVEREIGN.
 
 ## Motore di gioco
 
@@ -43,23 +43,26 @@ Verifica del **2026-11-22**, copia di lavoro con base `d2e81e2`, JDK 21 e H2: `m
 
 | Percorso | Contenuto |
 | --- | --- |
-| `stages/` | Cinque configurazioni `CampaignStage`, da `stage_01` a `stage_05` |
-| `decks/` | Cinque snapshot `PlayerDeck` referenziati da `enemyDeckPath` |
+| `stages/` | Sei configurazioni `CampaignStage`, da `stage_01` a `stage_06` |
+| `decks/` | Sei snapshot `PlayerDeck` referenziati da `enemyDeckPath` |
 | `../mocks/mirror.json`, `../mocks/demo.json` | Fixture CR01 per lo sfidante CLI, lo scontro dimostrativo e i test |
 
-Configurazione aggiornata il **2026-12-06**, su richiesta dell'utente: i due stage dimostrativi precedenti sono sostituiti dai cinque mazzi seguenti. Tutti usano `tutorialHints: []`, `requiredEventCode: null` e mescolamento ordinario (`deterministic: false`).
+Configurazione aggiornata il **2026-12-10**, su richiesta dell'utente: i cinque mazzi esistenti assumono i nomi dei miniboss di CAMPAGNA.pdf; si aggiunge il boss finale con un sesto mazzo. I filename e gli ID precedenti restano invariati per compatibilità. Tutti usano `tutorialHints: []`, `requiredEventCode: null` e mescolamento ordinario (`deterministic: false`).
 
 | Stage | Mazzo | Potenza creature per round | Equipaggiamenti | Totale |
 | --- | --- | --- | --- | --- |
-| `stage_01` | Vance-Meridian Consortium | 5 / 5 / 7 / 8 / 9 | 6 | 40 |
-| `stage_02` | SENTINEL | 6 / 6 / 8 / 8 / 10 | 7 | 45 |
-| `stage_03` | Second Dawn | 7 / 7 / 8 / 9 / 11 | 8 | 50 |
-| `stage_04` | Atomic Eclipse | 8 / 8 / 9 / 10 / 12 | 8 | 55 |
-| `stage_05` | The Harvest | 9 / 9 / 10 / 10 / 13 | 9 | 60 |
+| `stage_01` | THE EXECUTOR | 5 / 5 / 7 / 8 / 9 | 6 | 40 |
+| `stage_02` | THE BEHEMOTH | 6 / 6 / 8 / 8 / 10 | 7 | 45 |
+| `stage_03` | THE PROPHET | 7 / 7 / 8 / 9 / 11 | 8 | 50 |
+| `stage_04` | THE WARDEN | 8 / 8 / 9 / 10 / 12 | 8 | 55 |
+| `stage_05` | THE ARCHON | 9 / 9 / 10 / 10 / 13 | 9 | 60 |
+| `stage_06` | THE COBALT SOVEREIGN | 11 / 10 / 12 / 13 / 14 | 10 | 70 |
 
 Ogni mazzo contiene 25 creature (cinque per round) e cinque equipaggiamenti, nell'ordine della composizione fornita. Statistiche, fazioni e costi derivano da V5; gli effetti degli equipaggiamenti riproducono V8 nell'ordine di esecuzione. Gli ID carta sono identificativi numerici locali coerenti con le fixture, non riferimenti garantiti a un database applicativo; le copie della stessa carta mantengono lo stesso ID. Il formato `Equipment` contiene solo `id`, `name` ed `effects`, quindi energia, potenza e rarità degli equipaggiamenti vengono verificati contro il catalogo senza aggiungere campi incompatibili. Il supporto agli eventi rimane nel codice, con fixture dedicata esclusivamente ai test.
 
-Verifica del **2026-12-06**, branch locale `campaing_decks`, JDK 21.0.11 e H2: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean test` supera **80 test JUnit**, senza fallimenti, errori o casi saltati. I cinque casi parametrizzati di `BattleControllerTest` eseguono ogni stage tramite `POST /api/battle/pve/{stageId}` con risposta `200`; restano coperti CLI, mescolamento e rifiuto degli eventi inattivi. Controllati anche i cinque file di produzione, i percorsi dei mazzi, statistiche ed effetti contro V5/V8, potenze per round e totali, rarità, copie e soglie energetiche. Backend applicativo, browser e distribuzione non verificati in questa attività.
+Verifica del **2026-12-10**, branch locale `feature/layout_campagna`, JDK 21.0.11 e H2: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" test` supera **87 test JUnit**, senza fallimenti, errori o casi saltati. Coperti i sei stage tramite alias numerico HTTP, nomi nelle risposte, alias del boss finale, composizione e potenza superiore delle creature del boss in ogni round rispetto a tutti i miniboss, soglie energetiche, copie e mescolamento. Controllati separatamente statistiche, rarità e potenza del sesto mazzo contro V5 ed effetti degli equipaggiamenti contro gli snapshot V8 esistenti. Backend applicativo live, browser e distribuzione non verificati.
+
+Verifica storica del **2026-12-06**, branch locale `campaing_decks`, JDK 21.0.11 e H2: `mvnw.cmd -o "-Daether.syncContext.named.factory=rwlock-local" clean test` supera **80 test JUnit**, senza fallimenti, errori o casi saltati. I cinque casi parametrizzati di `BattleControllerTest` eseguono ogni stage tramite `POST /api/battle/pve/{stageId}` con risposta `200`; restano coperti CLI, mescolamento e rifiuto degli eventi inattivi. Controllati anche i cinque file di produzione, i percorsi dei mazzi, statistiche ed effetti contro V5/V8, potenze per round e totali, rarità, copie e soglie energetiche. Backend applicativo, browser e distribuzione non verificati in questa attività.
 
 ## API interne PvE e PvP
 
@@ -84,7 +87,7 @@ Dalla directory `springboot_app/game_engine/`:
 
 All'avvio il `CommandLineRunner` presenta un menu:
 
-1. **Campagna** — avvia Vance-Meridian Consortium (`stage_01_vance_meridian_consortium.json`).
+1. **Campagna** — avvia THE EXECUTOR (`stage_01_vance_meridian_consortium.json`).
 2. **Scontro online** — simula uno scontro usando i due mazzi dimostrativi JSON.
 
 Il menu è un flusso CLI dimostrativo, non un matchmaking online né un'interfaccia web. La scelta del giocatore determina quale flusso invocare; un input terminato prima della scelta produce un errore esplicito. Per disabilitare il prompt in un ambiente senza input interattivo, avviare con `--game-engine.cli.enabled=false`. I test verificano il caricamento del contesto, entrambe le scelte, l'input non valido e il caricamento e l'esecuzione degli stage.

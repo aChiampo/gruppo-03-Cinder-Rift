@@ -1,9 +1,9 @@
 {
   "stageId": "stage_03",
   "stageNumber": 3,
-  "title": "Second Dawn",
-  "description": "Face Second Dawn with a 50-power deck.",
-  "enemyName": "Second Dawn",
+  "title": "THE PROPHET",
+  "description": "Face THE PROPHET with a 50-power deck.",
+  "enemyName": "THE PROPHET",
   "enemyDeckPath": "campaign/decks/stage_03_second_dawn.json",
   "tutorialHints": [],
   "requiredEventCode": null

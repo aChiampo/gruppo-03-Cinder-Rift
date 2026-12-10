@@ -1,0 +1,10 @@
+{
+  "stageId": "stage_06",
+  "stageNumber": 6,
+  "title": "THE COBALT SOVEREIGN",
+  "description": "Face the final boss, THE COBALT SOVEREIGN, with a 70-power deck.",
+  "enemyName": "THE COBALT SOVEREIGN",
+  "enemyDeckPath": "campaign/decks/stage_06_the_cobalt_sovereign.json",
+  "tutorialHints": [],
+  "requiredEventCode": null
+}

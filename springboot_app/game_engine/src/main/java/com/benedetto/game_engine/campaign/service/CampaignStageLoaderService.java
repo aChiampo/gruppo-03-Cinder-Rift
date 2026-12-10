@@ -111,7 +111,8 @@ public class CampaignStageLoaderService {
                     "campaign/stages/stage_02_sentinel.json",
                     "campaign/stages/stage_03_second_dawn.json",
                     "campaign/stages/stage_04_atomic_eclipse.json",
-                    "campaign/stages/stage_05_the_harvest.json"
+                    "campaign/stages/stage_05_the_harvest.json",
+                    "campaign/stages/stage_06_the_cobalt_sovereign.json"
             );
             for (String path : defaultStagePaths) {
                 Resource res = resourceLoader.getResource("classpath:" + path);

@@ -2,13 +2,17 @@
 
 ID: F07 · Perimetro: confermato; client PvE, PvP/Ranked e Amichevoli integrati.
 Implementazione: React usa i contratti F07/F08 esistenti e conserva l'ultimo report in memoria. Responsabile: DA DEFINIRE (Web Developer).
-Ultimo aggiornamento significativo: **2026-12-09**, selezione della campagna e comportamento condiviso dei controlli replay.
+Ultimo aggiornamento significativo: **2026-12-10**, introduzione narrativa, schede delle missioni e sesto stage della campagna.
 
 ## Integrazione PvE implementata
 
 Per endpoint, header, payload, codici di errore e vincoli temporali usare esclusivamente [API delle battaglie PvE](../BackEnd/app-battaglie-api.md). `BattleScreen` e `battleService` chiamano l'endpoint applicativo con la sessione F01; questa pagina descrive soltanto il client. Orchestrazione, validazione, pulizia del resoconto, lock e recupero sono definiti in [App battaglie](../BackEnd/app-battaglie.md).
 
-La schermata carica i mazzi dell'utente e mostra nome e numero di carte, mantenendo l'ID solo come valore della richiesta. Lo stage è scelto da un menu con gli alias numerici documentati `1`–`5`, che inviano `POST /api/battle/pve/{stageId}`; non esiste un endpoint di scoperta degli stage. La mappa dei nomi e degli ID è definita nel [contratto API PvE](../BackEnd/app-battaglie-api.md). Al successo apre `BattleResultScreen`; il backend conserva l'esito e attribuisce il premio, mentre la lettura dello storico resta separata.
+La schermata carica i mazzi dell'utente e mostra nome e numero di carte, mantenendo l'ID solo come valore della richiesta. Lo stage è scelto da un menu con gli alias numerici documentati da `1` a `6`, che inviano `POST /api/battle/pve/{stageId}`; non esiste un endpoint di scoperta degli stage. La mappa dei nomi e degli ID è definita nel [contratto API PvE](../BackEnd/app-battaglie-api.md). Al successo apre `BattleResultScreen`; il backend conserva l'esito e attribuisce il premio, mentre la lettura dello storico resta separata.
+
+La pagina affianca l'introduzione di THE COBALT SOVEREIGN al pannello «NUOVA BATTAGLIA PvE» in due colonne di uguale larghezza; fino a 1100 px i pannelli sono impilati. Lo sfondo della sola pagina Campagna usa `public/img/Sfondi/fase-3.webp`, con un livello scuro per mantenere leggibili i contenuti. Il menu conserva la selezione del mazzo e propone i cinque miniboss e il boss finale. Dopo la selezione compaiono nome, area, fazione, ruolo e lore, senza il testo «Missione» della versione precedente, rimosso su richiesta dell'utente. «GESTISCI I MAZZI» precede il pulsante battaglia e usa lo stile delineato compatto; «BATTAGLIA» usa lo stile primario blu a tutta larghezza e resta associato al form anche se collocato dopo di esso. Il pulsante avvia lo stage selezionato ed è disabilitato senza mazzo o durante la simulazione. La lore resta consultabile anche senza mazzi disponibili; gli aggiornamenti narrativi sono annunciati tramite una regione live. [Fonte e adattamento narrativo](../Digital/lore-identita-carte.md#campagna-the-cobalt-sovereign).
+
+Verifica del **2026-12-10**: build Vite e quattro test esistenti di rendering/navigazione di `App` superati dopo lo scambio dei pulsanti e l'aggiunta dello sfondo. Rendering server con sessione e mazzi simulati: contenitore condiviso dei pannelli, corrispondenza dei sei nomi con le configurazioni del motore, lore di ogni selezione e assenza del testo «Missione», ordine e stili scambiati dei pulsanti, associazione del submit al form, pulsante disabilitato senza mazzo e durante la simulazione, consultazione della lore senza mazzi. Nella verifica iniziale erano superati anche 11 test frontend e 87 test JUnit del motore; la suite motore non è stata rieseguita per queste modifiche di presentazione. Browser non disponibile; interazioni reali, responsive visivo e flusso React/applicazione live non verificati.
 
 ## Flusso client PvP implementato
 

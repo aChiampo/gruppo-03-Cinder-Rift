@@ -41,7 +41,7 @@ class CampaignApplicationTests {
 
 		List<String> report = campaignService.executeStage(player, "stage_01_vance_meridian_consortium.json");
 
-		assertTrue(report.stream().anyMatch(line -> line.contains("Vance-Meridian Consortium")));
+		assertTrue(report.stream().anyMatch(line -> line.contains("THE EXECUTOR")));
 		assertTrue(report.stream().anyMatch(line -> line.contains("INIZIO PARTITA AUTOMATICA TCG")));
 	}
 

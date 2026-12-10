@@ -2,7 +2,7 @@
 
 Aggiornamento infrastrutturale del **2026-11-30**: preparazione snapshot con guard catalogo `(1806, 0)` condiviso e lock utenti/mazzo non attendenti; conflitti restituiscono `503 TEMPORARILY_UNAVAILABLE` prima della chiamata al motore. Conservati isolamento `REPEATABLE READ`, guard battaglia F07 e deadline esistenti; le carte prenotate restano giocabili. [Implementazione e prove](scambi-mercato.md#infrastruttura-lock-e-validazioni-del-2026-11-30).
 
-ID funzionalità: F07. Ultimo aggiornamento significativo: **2026-11-30**, aggiunta della proprietà `shardsAwarded` alla risposta delle battaglie PvE completate.
+ID funzionalità: F07. Ultimo aggiornamento significativo: **2026-12-10**, nomi narrativi della campagna e aggiunta dello stage finale.
 Stato: endpoint applicativo e chiamata React implementati nei sorgenti correnti. L'API interna del motore deriva dalla PR #36, integrata con `786707a`; include ID carta numerici, snapshot completi e deadline cooperativa, come descritto in [App battaglie](app-battaglie.md#api-interna-del-motore-implementata).
 
 Questo file è il riferimento canonico di endpoint, header e payload pubblici usati dal FrontEnd. [App battaglie](app-battaglie.md) contiene il comportamento server, il contratto interno del motore e le decisioni infrastrutturali. Il [client React](../FrontEnd/sfide-simulazione.md) applica la specifica; l'integrazione browser non è verificata in questa revisione.
@@ -45,19 +45,20 @@ Il body è un oggetto JSON con il solo campo `deckId`: body assente/null, campo 
 
 L'applicazione carica mazzo, copie e metadati dal server. Un mazzo inesistente e uno altrui restituiscono entrambi `404`, senza distinguerli. La giocabilità è rivalidata secondo F05; `is_challengeable` non è richiesto per PvE.
 
-Configurazione aggiornata il **2026-12-06** su richiesta dell'utente: sono disponibili `stage_01`–`stage_05`, rispettivamente Vance-Meridian Consortium, SENTINEL, Second Dawn, Atomic Eclipse e The Harvest, senza eventi richiesti. I mazzi hanno potenza totale 40, 45, 50, 55 e 60; i dettagli sono nella [configurazione del motore](app-battaglie.md#api-interna-del-motore-implementata). Gli alias numerici o basati su filename accettati dal motore non costituiscono una promessa del contratto frontend. L'API di scoperta degli stage è **DA DEFINIRE**.
+Configurazione aggiornata il **2026-12-10** su richiesta dell'utente: sono disponibili gli stage da `stage_01` a `stage_06`, senza eventi richiesti, con i nomi nella tabella seguente. I primi cinque mazzi conservano potenze totali 40, 45, 50, 55 e 60; il boss finale ha potenza 70. I dettagli sono nella [configurazione del motore](app-battaglie.md#api-interna-del-motore-implementata). Gli identificativi canonici restano stabili; il client usa gli alias numerici documentati. L'API di scoperta degli stage è **DA DEFINIRE**.
 
 Nella configurazione corrente, i numeri accettati nel percorso `/api/battle/pve/{stageId}` sono:
 
 | Nome dello stage | Numero da inserire nel percorso |
 | --- | --- |
-| Vance-Meridian Consortium | `1` |
-| SENTINEL | `2` |
-| Second Dawn | `3` |
-| Atomic Eclipse | `4` |
-| The Harvest | `5` |
+| THE EXECUTOR | `1` |
+| THE BEHEMOTH | `2` |
+| THE PROPHET | `3` |
+| THE WARDEN | `4` |
+| THE ARCHON | `5` |
+| THE COBALT SOVEREIGN | `6` |
 
-Esempio: `POST /api/battle/pve/1` avvia Vance-Meridian Consortium.
+Esempio: `POST /api/battle/pve/1` avvia THE EXECUTOR.
 
 ## Payload di risposta positiva
 

@@ -31,4 +31,30 @@
 .battle-latest h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
 .battle-latest h2 svg { color: var(--cyan); }
 
+.app.campaign-page { position: relative; isolation: isolate; min-height: 100vh; }
+.app.campaign-page::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(#151925b8, #151925d9), url('/img/Sfondi/fase-3.webp') center / cover no-repeat; pointer-events: none; }
+.campaign-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px; }
+.campaign-layout > .panel { min-width: 0; }
+.campaign-form > .btn-ghost { width: auto; }
+.campaign-battle-submit { width: 100%; justify-content: center; }
+.campaign-battle-submit svg:last-child { margin-left: 0; }
+.campaign-intro p { color: var(--muted); line-height: 1.65; margin-top: 14px; max-width: 100ch; }
+.campaign-stage { grid-column: 1 / -1; min-width: 0; }
+.campaign-stage:empty { display: none; }
+.campaign-stage section { padding: 22px; border: 1px solid var(--line); border-radius: 10px; background: #151925; }
+.campaign-stage__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.campaign-stage__heading h3 { font-size: 24px; color: var(--cyan); }
+.campaign-stage__badge { padding: 4px 10px; border: 1px solid var(--cyan); border-radius: 5px; color: var(--cyan); font-size: 13px; font-weight: 700; }
+.campaign-stage__meta { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 18px 0; }
+.campaign-stage__meta dt { color: var(--muted); font-size: 13px; }
+.campaign-stage__meta dd { margin: 4px 0 0; font-weight: 600; }
+.campaign-stage__copy h4 { margin-bottom: 8px; font-size: 17px; }
+.campaign-stage__copy p { color: var(--muted); line-height: 1.65; }
+@media (max-width: 1100px) {
+  .campaign-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .campaign-stage section { padding: 16px; }
+}
+
 @media (max-width: 760px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }

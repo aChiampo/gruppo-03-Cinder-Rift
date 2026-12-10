@@ -41,7 +41,7 @@ public class GameModeRunner implements CommandLineRunner {
     void run(BufferedReader input, PrintStream output) {
         while (true) {
             output.println("Scegli la modalità di gioco:");
-            output.println("1) Campagna - Vance-Meridian Consortium");
+            output.println("1) Campagna - THE EXECUTOR");
             output.println("2) Scontro online - simulazione con mazzi mock");
             output.print("> ");
             output.flush();
